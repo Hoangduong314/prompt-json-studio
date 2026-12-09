@@ -63,21 +63,14 @@ function nearestColorName(hex) {
 
 const SCHEMA = [
   {
-    id: "scene",
-    fields: [
-      { key: "description", type: "textarea", rows: 3, span: true, label: "scene.description", ph: "scene.description.ph" },
-      { key: "action", type: "textarea", rows: 2, span: true, label: "scene.action", ph: "scene.action.ph" },
-      { key: "mood", type: "text", label: "scene.mood", ph: "scene.mood.ph" }
-    ]
-  },
-  {
     id: "subjects",
     type: "subjects",
     fields: [
       { key: "subject", type: "text", label: "subjects.subject", ph: "subjects.subject.ph" },
       { key: "outfit", type: "text", label: "subjects.outfit", ph: "subjects.outfit.ph" },
       { key: "expression", type: "text", label: "subjects.expression", ph: "subjects.expression.ph" },
-      { key: "pose", type: "text", label: "subjects.pose", ph: "subjects.pose.ph" }
+      { key: "pose", type: "text", label: "subjects.pose", ph: "subjects.pose.ph" },
+      { key: "action", type: "textarea", rows: 2, span: true, label: "subjects.action", ph: "subjects.action.ph" }
     ]
   },
   {
@@ -115,16 +108,17 @@ const SCHEMA = [
     ]
   },
   {
-    id: "look",
+    id: "style",
     fields: [
-      { key: "art_movement", type: "text", label: "look.artMovement", ph: "look.artMovement.ph" },
-      { key: "reference_style", type: "text", label: "look.referenceStyle", ph: "look.referenceStyle.ph" },
-      { key: "artist_reference", type: "text", span: true, label: "look.artistReference", ph: "look.artistReference.ph" },
-      { key: "engine", type: "text", label: "look.engine", ph: "look.engine.ph" },
-      { key: "resolution", type: "text", label: "look.resolution", ph: "look.resolution.ph" },
-      { key: "detail_level", type: "text", span: true, label: "look.detailLevel", ph: "look.detailLevel.ph" },
-      { key: "global_illumination", type: "text", label: "look.globalIllumination", ph: "look.globalIllumination.ph" },
-      { key: "dynamic_range", type: "text", label: "look.dynamicRange", ph: "look.dynamicRange.ph" }
+      { key: "art_movement", type: "text", label: "style.artMovement", ph: "style.artMovement.ph" },
+      { key: "reference_style", type: "text", label: "style.referenceStyle", ph: "style.referenceStyle.ph" },
+      { key: "artist_reference", type: "text", span: true, label: "style.artistReference", ph: "style.artistReference.ph" },
+      { key: "engine", type: "text", label: "style.engine", ph: "style.engine.ph" },
+      { key: "resolution", type: "text", label: "style.resolution", ph: "style.resolution.ph" },
+      { key: "detail_level", type: "text", span: true, label: "style.detailLevel", ph: "style.detailLevel.ph" },
+      { key: "global_illumination", type: "text", label: "style.globalIllumination", ph: "style.globalIllumination.ph" },
+      { key: "mood", type: "text", label: "style.mood", ph: "style.mood.ph" },
+      { key: "dynamic_range", type: "text", label: "style.dynamicRange", ph: "style.dynamicRange.ph" }
     ]
   },
   {
@@ -150,15 +144,14 @@ const PRESERVE_SECTION = {
   environment: ["preserve original environment"],
   camera: ["preserve original camera setup"],
   lighting: ["preserve original lighting"],
-  look: ["preserve original look"],
+  style: ["preserve original style"],
   negative: ["preserve original negative prompt"],
   other: ["preserve original extra instructions"]
 };
 
 const PRESERVE_FIELD = {
-  "scene.description": ["preserve original scene description"],
-  "scene.action": ["preserve original main action"],
-  "scene.mood": ["preserve original mood"],
+  "subjects.action": ["preserve original main action"],
+  "style.mood": ["preserve original mood"],
   "environment.location": ["preserve original location"],
   "environment.weather": ["preserve original weather"],
   "environment.time_of_day": ["preserve original time of day"],
@@ -177,14 +170,14 @@ const PRESERVE_FIELD = {
   "lighting.light_source": ["preserve original light source"],
   "lighting.direction": ["preserve original light direction"],
   "lighting.color_palette": ["preserve original colour palette"],
-  "look.art_movement": ["preserve original art movement"],
-  "look.reference_style": ["preserve original reference style"],
-  "look.artist_reference": ["preserve original artist reference"],
-  "look.engine": ["preserve original render engine"],
-  "look.resolution": ["preserve original resolution"],
-  "look.detail_level": ["preserve original detail level"],
-  "look.global_illumination": ["preserve original global illumination"],
-  "look.dynamic_range": ["preserve original dynamic range"],
+  "style.art_movement": ["preserve original art movement"],
+  "style.reference_style": ["preserve original reference style"],
+  "style.artist_reference": ["preserve original artist reference"],
+  "style.engine": ["preserve original render engine"],
+  "style.resolution": ["preserve original resolution"],
+  "style.detail_level": ["preserve original detail level"],
+  "style.global_illumination": ["preserve original global illumination"],
+  "style.dynamic_range": ["preserve original dynamic range"],
   "other.text_in_image": ["preserve original text in image"],
   other: ["preserve original reference notes"]
 };
@@ -232,24 +225,21 @@ const I18N = {
     "empty.noShots": "No shots yet. Add one to start.",
     "empty.noItems": "No items yet.",
     "empty.noSubjects": "No subjects yet.",
-    "sec.scene": "Scene",
     "sec.subjects": "Subjects",
     "sec.environment": "Environment",
     "sec.camera": "Camera",
     "sec.lighting": "Lighting",
-    "sec.look": "Look",
+    "sec.style": "Style",
     "sec.negative": "Negative",
     "sec.other": "Other / Ref",
     "shot.renameTip": "Click ✎ or double-click the name to rename",
     "meta.name": "Name",
     "meta.name.ph": "Golden hour portrait",
     "camera.aspectRatio": "Aspect ratio",
-    "scene.description": "Overall scene",
-    "scene.description.ph": "Where and what we see.",
-    "scene.action": "Main action",
-    "scene.action.ph": "What is happening in the frame.",
-    "scene.mood": "Mood / atmosphere",
-    "scene.mood.ph": "calm, tense, nostalgic…",
+    "subjects.action": "Main action",
+    "subjects.action.ph": "What is happening in the frame.",
+            "style.mood": "Mood / atmosphere",
+    "style.mood.ph": "calm, tense, nostalgic…",
     "subjects.subject": "Subject",
     "subjects.subject.ph": "who or what is the focus",
     "subjects.outfit": "Outfit",
@@ -294,22 +284,22 @@ const I18N = {
     "lighting.direction.ph": "side light, backlit, top-down…",
     "lighting.colorPalette": "Colour palette",
     "lighting.colorPalette.ph": "pick a colour",
-    "look.artMovement": "Art movement",
-    "look.artMovement.ph": "minimalist tropical modernism, brutalist…",
-    "look.referenceStyle": "Reference style",
-    "look.referenceStyle.ph": "ArchDaily editorial photography…",
-    "look.artistReference": "Artist reference",
-    "look.artistReference.ph": "in the style of …",
-    "look.engine": "Render engine",
-    "look.engine.ph": "Octane, Unreal, Cycles…",
-    "look.resolution": "Resolution",
-    "look.resolution.ph": "8k",
-    "look.detailLevel": "Detail treatment",
-    "look.detailLevel.ph": "micro-textures on stone and plaster…",
-    "look.globalIllumination": "Global illumination",
-    "look.globalIllumination.ph": "multi-bounce GI, ray tracing…",
-    "look.dynamicRange": "Dynamic range",
-    "look.dynamicRange.ph": "HDR with preserved highlights…",
+    "style.artMovement": "Art movement",
+    "style.artMovement.ph": "minimalist tropical modernism, brutalist…",
+    "style.referenceStyle": "Reference style",
+    "style.referenceStyle.ph": "ArchDaily editorial photography…",
+    "style.artistReference": "Artist reference",
+    "style.artistReference.ph": "in the style of …",
+    "style.engine": "Render engine",
+    "style.engine.ph": "Octane, Unreal, Cycles…",
+    "style.resolution": "Resolution",
+    "style.resolution.ph": "8k",
+    "style.detailLevel": "Detail treatment",
+    "style.detailLevel.ph": "micro-textures on stone and plaster…",
+    "style.globalIllumination": "Global illumination",
+    "style.globalIllumination.ph": "multi-bounce GI, ray tracing…",
+    "style.dynamicRange": "Dynamic range",
+    "style.dynamicRange.ph": "HDR with preserved highlights…",
     "negative.items": "Excluded elements",
     "negative.items.ph": "distorted perspective, warped verticals…",
     "other.textInImage": "Text in image",
@@ -386,24 +376,21 @@ const I18N = {
     "empty.noShots": "Chưa có shot nào. Bấm Thêm shot để bắt đầu.",
     "empty.noItems": "Chưa có mục nào.",
     "empty.noSubjects": "Chưa có đối tượng nào.",
-    "sec.scene": "Bối cảnh",
     "sec.subjects": "Đối tượng",
     "sec.environment": "Môi trường",
     "sec.camera": "Máy ảnh",
     "sec.lighting": "Ánh sáng",
-    "sec.look": "Hình thức",
+    "sec.style": "Style",
     "sec.negative": "Loại trừ",
     "sec.other": "Khác / Tham chiếu",
     "shot.renameTip": "Bấm ✎ hoặc nhấp đúp vào tên để đổi tên",
     "meta.name": "Tên",
     "meta.name.ph": "Chân dung giờ vàng",
     "camera.aspectRatio": "Tỷ lệ khung hình",
-    "scene.description": "Bối cảnh tổng thể",
-    "scene.description.ph": "Ở đâu và nhìn thấy gì.",
-    "scene.action": "Hành động chính",
-    "scene.action.ph": "Điều gì đang diễn ra trong khung hình.",
-    "scene.mood": "Mood / không khí",
-    "scene.mood.ph": "yên tĩnh, căng thẳng, hoài niệm…",
+    "subjects.action": "Hành động chính",
+    "subjects.action.ph": "Điều gì đang diễn ra trong khung hình.",
+            "style.mood": "Mood / không khí",
+    "style.mood.ph": "yên tĩnh, căng thẳng, hoài niệm…",
     "subjects.subject": "Nhân vật / vật thể",
     "subjects.subject.ph": "ai hoặc cái gì là tâm điểm",
     "subjects.outfit": "Trang phục",
@@ -448,22 +435,22 @@ const I18N = {
     "lighting.direction.ph": "sáng bên, ngược sáng, từ trên xuống…",
     "lighting.colorPalette": "Tông màu chủ đạo",
     "lighting.colorPalette.ph": "chọn một màu",
-    "look.artMovement": "Trường phái nghệ thuật",
-    "look.artMovement.ph": "modernism nhiệt đới tối giản, brutalist…",
-    "look.referenceStyle": "Phong cách tham chiếu",
-    "look.referenceStyle.ph": "nhiếp ảnh biên tập kiểu ArchDaily…",
-    "look.artistReference": "Hoạ sĩ tham chiếu",
-    "look.artistReference.ph": "theo phong cách của …",
-    "look.engine": "Engine render",
-    "look.engine.ph": "Octane, Unreal, Cycles…",
-    "look.resolution": "Độ phân giải",
-    "look.resolution.ph": "8k",
-    "look.detailLevel": "Xử lý chi tiết",
-    "look.detailLevel.ph": "vi bề mặt trên đá và vữa…",
-    "look.globalIllumination": "Chiếu sáng toàn cục",
-    "look.globalIllumination.ph": "GI đa lần nảy, ray tracing…",
-    "look.dynamicRange": "Dải tương phản",
-    "look.dynamicRange.ph": "HDR giữ chi tiết vùng sáng…",
+    "style.artMovement": "Trường phái nghệ thuật",
+    "style.artMovement.ph": "modernism nhiệt đới tối giản, brutalist…",
+    "style.referenceStyle": "Phong cách tham chiếu",
+    "style.referenceStyle.ph": "nhiếp ảnh biên tập kiểu ArchDaily…",
+    "style.artistReference": "Hoạ sĩ tham chiếu",
+    "style.artistReference.ph": "theo phong cách của …",
+    "style.engine": "Engine render",
+    "style.engine.ph": "Octane, Unreal, Cycles…",
+    "style.resolution": "Độ phân giải",
+    "style.resolution.ph": "8k",
+    "style.detailLevel": "Xử lý chi tiết",
+    "style.detailLevel.ph": "vi bề mặt trên đá và vữa…",
+    "style.globalIllumination": "Chiếu sáng toàn cục",
+    "style.globalIllumination.ph": "GI đa lần nảy, ray tracing…",
+    "style.dynamicRange": "Dải tương phản",
+    "style.dynamicRange.ph": "HDR giữ chi tiết vùng sáng…",
     "negative.items": "Các yếu tố loại trừ",
     "negative.items.ph": "méo phối cảnh, đường đứng nghiêng…",
     "other.textInImage": "Chữ trong ảnh",
@@ -502,7 +489,7 @@ const I18N = {
   }
 };
 
-const state = { shots: [], activeId: null, tab: "scene", field: null, subjectIndex: 0, collapsed: {}, lang: "en" };
+const state = { shots: [], activeId: null, tab: "subjects", field: null, subjectIndex: 0, collapsed: {}, lang: "en" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
@@ -538,7 +525,7 @@ function cacheElements() {
 
 const TAG_LIBRARY = {
   "camera.aspect_ratio": ["1:1", "3:2", "2:3", "4:3", "16:9", "9:16", "21:9"],
-  "scene.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
+  "style.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
   "subjects.expression": ["neutral", "subtle smile", "pensive", "laughing", "looking away", "eyes closed"],
   "subjects.pose": ["standing", "leaning", "mid-stride", "seated", "turning back", "hand on object"],
   "subjects.outfit": ["linen shirt", "wool coat", "tailored suit", "flowing dress", "workwear", "knitwear"],
@@ -558,14 +545,14 @@ const TAG_LIBRARY = {
   "camera.shot_type": ["extreme wide", "wide", "medium", "close-up", "detail"],
   "lighting.light_source": ["soft daylight", "hard midday sun", "tungsten lamp", "neon sign", "candlelight", "overcast sky"],
   "lighting.direction": ["side light", "backlit", "front fill", "top-down", "rim light", "grazing light"],
-  "look.art_movement": ["minimalist tropical modernism", "brutalism", "art nouveau", "bauhaus", "japandi", "industrial"],
-  "look.reference_style": ["ArchDaily editorial", "Kinfolk magazine", "architectural digest", "cinematic still", "documentary photo"],
-  "look.artist_reference": ["in the style of Tadao Ando", "in the style of Peter Zumthor", "in the style of Gregory Crewdson"],
-  "look.engine": ["Octane", "Unreal Engine", "Cycles", "V-Ray", "Corona", "photorealistic"],
-  "look.resolution": ["2k", "4k", "8k"],
-  "look.detail_level": ["micro-textures on stone", "clean minimal surfaces", "fine fabric weave", "highly detailed"],
-  "look.global_illumination": ["multi-bounce GI", "ray tracing", "ambient occlusion", "soft env light"],
-  "look.dynamic_range": ["HDR with preserved highlights", "filmic rolloff", "flat log"],
+  "style.art_movement": ["minimalist tropical modernism", "brutalism", "art nouveau", "bauhaus", "japandi", "industrial"],
+  "style.reference_style": ["ArchDaily editorial", "Kinfolk magazine", "architectural digest", "cinematic still", "documentary photo"],
+  "style.artist_reference": ["in the style of Tadao Ando", "in the style of Peter Zumthor", "in the style of Gregory Crewdson"],
+  "style.engine": ["Octane", "Unreal Engine", "Cycles", "V-Ray", "Corona", "photorealistic"],
+  "style.resolution": ["2k", "4k", "8k"],
+  "style.detail_level": ["micro-textures on stone", "clean minimal surfaces", "fine fabric weave", "highly detailed"],
+  "style.global_illumination": ["multi-bounce GI", "ray tracing", "ambient occlusion", "soft env light"],
+  "style.dynamic_range": ["HDR with preserved highlights", "filmic rolloff", "flat log"],
   "negative.negative_prompt": [
     "distorted perspective", "crooked vertical lines", "blurry textures", "cartoonish",
     "oversaturated", "watermark", "floating objects", "extra fingers", "text artifacts",
@@ -783,7 +770,7 @@ function bindToolbar() {
     const shot = blankShot(state.shots.length + 1);
     state.shots.push(shot);
     state.activeId = shot.id;
-    state.tab = "scene";
+    state.tab = "subjects";
     renderAll();
     persist(t("msg.addedShot"));
   });
@@ -829,7 +816,7 @@ function bindToolbar() {
     if (!confirm(t("msg.resetConfirm"))) return;
     state.shots = defaultShots();
     state.activeId = state.shots[0].id;
-    state.tab = "scene";
+    state.tab = "subjects";
     state.field = null;
     renderAll();
     persist(t("msg.reset"));
@@ -852,7 +839,7 @@ function bindToolbar() {
     if (imported.length) {
       state.shots = imported;
       state.activeId = imported[0].id;
-      state.tab = "scene";
+      state.tab = "subjects";
       renderAll();
       persist(`${t("msg.imported")} (${imported.length})`);
     }
@@ -884,7 +871,7 @@ function loadState() {
   if (saved && Array.isArray(saved.shots) && saved.shots.length) {
     state.shots = saved.shots.map((s) => normalizeShot(s, ""));
     state.activeId = saved.activeId ?? state.shots[0].id;
-    state.tab = saved.tab || "scene";
+    state.tab = saved.tab || "subjects";
     state.field = saved.field || null;
     state.collapsed = saved.collapsed && typeof saved.collapsed === "object" ? saved.collapsed : {};
     state.lang = saved.lang === "vi" ? "vi" : "en";
@@ -1578,9 +1565,6 @@ function buildJson(shot) {
   const title = (d.meta?.name || "").trim();
   if (title) out.name = title;
 
-  if (shot.enabled.scene) {
-    out.scene = sectionGuard("scene") ? "[Preserve Original]" : buildSection("scene");
-  }
 
   if (shot.enabled.subjects) {
     const fieldsOn = SCHEMA.find((s) => s.id === "subjects").fields.filter((f) =>
@@ -1595,7 +1579,7 @@ function buildJson(shot) {
         });
   }
 
-  ["environment", "camera", "lighting", "look"].forEach((id) => {
+  ["environment", "camera", "lighting", "style"].forEach((id) => {
     if (!shot.enabled[id]) return;
     out[id] = sectionGuard(id) ? "[Preserve Original]" : buildSection(id);
   });
@@ -1643,7 +1627,7 @@ function blankSectionData(id) {
 }
 
 function blankSubject() {
-  return { subject: "", outfit: "", expression: "", pose: "" };
+  return { subject: "", outfit: "", expression: "", pose: "", action: "" };
 }
 
 function blankShot(index) {
@@ -1668,15 +1652,14 @@ function defaultShots() {
   const s1 = blankShot(1);
   s1.data.meta.name = "Chân dung giờ vàng";
   s1.data.camera.aspect_ratio = "4:5";
-  s1.data.scene.description = "Khu vườn nhiệt đới ven phố, nắng chiều xiên qua tán lá.";
-  s1.data.scene.action = "Nhân vật đứng nghiêng, tay chạm nhẹ vào lá.";
-  s1.data.scene.mood = "yên tĩnh, hoài niệm, ấm áp";
+  s1.data.style.mood = "yên tĩnh, hoài niệm, ấm áp";
   s1.data.subjects = [
     {
       subject: "nữ, 25 tuổi, tóc dài đen",
       outfit: "sơ mi linen trắng, quần ống rộng màu be",
       expression: "mắt nhìn xa, môi hơi mỉm",
-      pose: "đứng nghiêng, vai thả lỏng"
+      pose: "đứng nghiêng, vai thả lỏng",
+      action: "Nhân vật đứng nghiêng, tay chạm nhẹ vào lá."
     }
   ];
   s1.data.environment.location = "khu vườn nhiệt đới ven phố";
@@ -1697,29 +1680,28 @@ function defaultShots() {
   s1.data.lighting.light_source = "nắng chiều tự nhiên";
   s1.data.lighting.direction = "sáng xiên từ phải, ngược nhẹ";
   s1.data.lighting.color_palette = ["#F4E3C8", "#C08B5C", "#3D5A40", "#E8DDD0", "#2B2B2B"];
-  s1.data.look.art_movement = "nhiếp ảnh hiện thực đương đại";
-  s1.data.look.reference_style = "biên tập tạp chí Kinfolk";
-  s1.data.look.artist_reference = "";
-  s1.data.look.engine = "photorealistic";
-  s1.data.look.resolution = "8k";
-  s1.data.look.detail_level = "chi tiết cao, da và vải rõ thớ";
-  s1.data.look.global_illumination = "ánh sáng môi trường mềm";
-  s1.data.look.dynamic_range = "HDR giữ chi tiết vùng sáng";
+  s1.data.style.art_movement = "nhiếp ảnh hiện thực đương đại";
+  s1.data.style.reference_style = "biên tập tạp chí Kinfolk";
+  s1.data.style.artist_reference = "";
+  s1.data.style.engine = "photorealistic";
+  s1.data.style.resolution = "8k";
+  s1.data.style.detail_level = "chi tiết cao, da và vải rõ thớ";
+  s1.data.style.global_illumination = "ánh sáng môi trường mềm";
+  s1.data.style.dynamic_range = "HDR giữ chi tiết vùng sáng";
   s1.data.negative = ["blurry", "extra fingers", "watermark", "oversaturated"];
   s1.enabled.negative = true;
 
   const s2 = blankShot(2);
   s2.data.meta.name = "Kiến trúc góc thấp";
   s2.data.camera.aspect_ratio = "4:5";
-  s2.data.scene.description = "Biệt thự nhà phố 3 tầng hiện đại tối giản nhìn từ góc đường.";
-  s2.data.scene.action = "Tĩnh vật kiến trúc, không có chuyển động.";
-  s2.data.scene.mood = "hiện đại, sạch, sang trọng";
+  s2.data.style.mood = "hiện đại, sạch, sang trọng";
   s2.data.subjects = [
     {
       subject: "biệt thự 3 tầng khối hộp",
       outfit: "tường trắng, khung kim loại đen, vách kính lớn",
       expression: "",
-      pose: "chiếm trung tâm khung hình"
+      pose: "chiếm trung tâm khung hình",
+      action: "Tĩnh vật kiến trúc, không có chuyển động."
     }
   ];
   s2.data.environment.location = "khu phố nhiệt đới";
@@ -1740,14 +1722,14 @@ function defaultShots() {
   s2.data.lighting.light_source = "ánh sáng ban ngày tự nhiên";
   s2.data.lighting.direction = "sáng bên, khối kiến trúc nổi rõ";
   s2.data.lighting.color_palette = ["#F8F9FA", "#E9ECEF", "#1F2124", "#3D6B4F", "#A0C4D8"];
-  s2.data.look.art_movement = "modernism nhiệt đới tối giản";
-  s2.data.look.reference_style = "nhiếp ảnh kiến trúc biên tập";
-  s2.data.look.artist_reference = "";
-  s2.data.look.engine = "Octane";
-  s2.data.look.resolution = "8k";
-  s2.data.look.detail_level = "vi bề mặt đá và vữa";
-  s2.data.look.global_illumination = "GI đa lần nảy";
-  s2.data.look.dynamic_range = "HDR giữ chi tiết vùng sáng";
+  s2.data.style.art_movement = "modernism nhiệt đới tối giản";
+  s2.data.style.reference_style = "nhiếp ảnh kiến trúc biên tập";
+  s2.data.style.artist_reference = "";
+  s2.data.style.engine = "Octane";
+  s2.data.style.resolution = "8k";
+  s2.data.style.detail_level = "vi bề mặt đá và vữa";
+  s2.data.style.global_illumination = "GI đa lần nảy";
+  s2.data.style.dynamic_range = "HDR giữ chi tiết vùng sáng";
   s2.data.negative = [
     "distorted perspective",
     "crooked vertical lines",
@@ -1780,13 +1762,18 @@ function normalizeShot(raw, fallbackName) {
   const readSection = (id, keys) => {
     const block = src[id];
     if (!block || typeof block !== "object" || Array.isArray(block)) return null;
+    /* only keys the file actually carries, so a later legacy block cannot blank an earlier one */
     const out = {};
-    keys.forEach((k) => (out[k] = block[k] ?? ""));
+    keys.forEach((k) => {
+      if (block[k] !== undefined) out[k] = block[k];
+    });
     return out;
   };
 
-  const scene = readSection("scene", ["description", "action", "mood"]);
-  if (scene) shot.data.scene = { ...shot.data.scene, ...scene };
+  /* scene is gone: its mood joins style, its action joins each subject */
+  const scene = readSection("scene", ["mood", "action"]);
+  if (scene?.mood) shot.data.style.mood = scene.mood;
+  var legacyAction = scene?.action || "";
 
   const environment = readSection("environment", ["location", "weather", "time_of_day"]);
   if (environment) {
@@ -1827,20 +1814,9 @@ function normalizeShot(raw, fallbackName) {
       .filter(Boolean);
   }
 
-  /* older files kept look keys in separate style / rendering blocks */
-  const style = readSection("style", ["art_movement", "reference_style", "artist_reference"]);
-  if (style) shot.data.look = { ...shot.data.look, ...style };
-
-  const rendering = readSection("rendering", [
-    "engine",
-    "resolution",
-    "detail_level",
-    "global_illumination",
-    "dynamic_range"
-  ]);
-  if (rendering) shot.data.look = { ...shot.data.look, ...rendering };
-
-  const look = readSection("look", [
+  /* older files kept these keys in style / rendering / look blocks */
+  /* style arrives as one block now; older files spread it over style / rendering / look */
+  const STYLE_KEYS = [
     "art_movement",
     "reference_style",
     "artist_reference",
@@ -1848,9 +1824,13 @@ function normalizeShot(raw, fallbackName) {
     "resolution",
     "detail_level",
     "global_illumination",
-    "dynamic_range"
-  ]);
-  if (look) shot.data.look = { ...shot.data.look, ...look };
+    "dynamic_range",
+    "mood"
+  ];
+  ["style", "rendering", "look"].forEach((blockId) => {
+    const block = readSection(blockId, STYLE_KEYS);
+    if (block) shot.data.style = { ...shot.data.style, ...block };
+  });
 
   const other = readSection("other", ["text_in_image", "notes"]);
   if (other) {
@@ -1862,13 +1842,14 @@ function normalizeShot(raw, fallbackName) {
 
   if (Array.isArray(src.subjects) && src.subjects.length) {
     if (typeof src.subjects[0] === "string") {
-      shot.data.subjects = [{ subject: src.subjects[0], outfit: "", expression: "", pose: "" }];
+      shot.data.subjects = [{ subject: src.subjects[0], outfit: "", expression: "", pose: "", action: legacyAction }];
     } else {
       shot.data.subjects = src.subjects.map((s) => ({
         subject: s.subject ?? s.type ?? s.description ?? "",
         outfit: s.outfit ?? "",
         expression: s.expression ?? "",
-        pose: s.pose ?? s.position ?? ""
+        pose: s.pose ?? s.position ?? "",
+        action: s.action ?? legacyAction
       }));
     }
   }
@@ -1883,8 +1864,8 @@ function normalizeShot(raw, fallbackName) {
     SCHEMA.filter((s) => !s.alwaysEmitted).forEach((s) => {
       const block = src[s.id];
       const present =
-        s.id === "look"
-          ? [src.look, src.style, src.rendering].some((b) => b !== undefined && b !== null)
+        s.id === "style"
+          ? [src.style, src.style, src.rendering].some((b) => b !== undefined && b !== null)
           : block !== undefined && block !== null;
       shot.enabled[s.id] = present;
     });

@@ -11,7 +11,7 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 - A shot owns exactly one editable property, its **name**: click **✎** (or double-click the name) to rename in place, **✕** deletes, **Add shot** appends. Everything else about a shot is edited in the middle column.
 
 **Middle — the document**
-- The active shot as a YAML-like outline: `section:` headers with their `key: value` children, starting at **scene**. The shot's name is the only root-level key, and it is set in the shots column.
+- The active shot as a YAML-like outline: `section:` headers with their `key: value` children, starting at **subjects**. The shot's name is the only root-level key, and it is set in the shots column.
 - Every value is a **chip**, including single-value keys. Each chip has an **×** to remove it — there are no input boxes inside the document.
 - Every row carries two small buttons on the right:
   - **eye** — include this key in the emitted prompt, or drop it.
@@ -27,12 +27,11 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 
 | Section | Keys |
 |---|---|
-| **scene** | description, action, mood |
-| **subjects** | per subject: subject, outfit, expression, pose |
+| **subjects** | per subject: subject, outfit, expression, pose, action |
 | **environment** | location, weather, time_of_day, entourage |
 | **camera** | camera_type, angle, lens, focal_length, aperture, shutter_speed, height, shot_type, aspect_ratio, framing, focal_point, depth_of_field |
 | **lighting** | light_source, direction, color_palette |
-| **look** | art_movement, reference_style, artist_reference *(aesthetics)* + engine, resolution, detail_level, global_illumination, dynamic_range *(rendering craft)* |
+| **style** | art_movement, reference_style, artist_reference, mood *(aesthetics)* + engine, resolution, detail_level, global_illumination, dynamic_range *(rendering craft)* |
 | **negative** | negative_prompt |
 | **other** | text_in_image, references, notes |
 
@@ -49,15 +48,12 @@ There is no preview panel: the tree *is* the document, and the toolbar exports i
 
 ```yaml
 name: Golden hour portrait
-scene:
-  description: …
-  action: …
-  mood: …
 subjects:
   - subject: …
     outfit: …
     expression: …
     pose: …
+    action: …
 camera:
   camera_type: mirrorless full-frame
   angle: low angle looking up
@@ -67,8 +63,9 @@ camera:
   focal_point: the doorway
   depth_of_field: shallow
   …
-look:
+style:
   art_movement: minimalist tropical modernism
+  mood: calm, nostalgic
   engine: Octane
   resolution: 8k
 lighting:
