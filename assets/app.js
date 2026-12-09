@@ -128,14 +128,6 @@ const SCHEMA = [
     ]
   },
   {
-    id: "controlnet",
-    fields: [
-      { key: "input_image", type: "text", span: true, label: "controlnet.inputImage", ph: "controlnet.inputImage.ph" },
-      { key: "control_type", type: "select", label: "controlnet.controlType", options: ["", "canny", "depth", "mlsd", "lineart", "normal", "seg"] },
-      { key: "control_weight", type: "number", step: 0.05, min: 0, max: 2, label: "controlnet.controlWeight", ph: "0.85" }
-    ]
-  },
-  {
     id: "negative",
     type: "list",
     fields: [
@@ -159,7 +151,6 @@ const PRESERVE_SECTION = {
   camera: ["preserve original camera setup"],
   lighting: ["preserve original lighting"],
   look: ["preserve original look"],
-  controlnet: ["preserve original structure reference"],
   negative: ["preserve original negative prompt"],
   other: ["preserve original extra instructions"]
 };
@@ -194,9 +185,6 @@ const PRESERVE_FIELD = {
   "look.detail_level": ["preserve original detail level"],
   "look.global_illumination": ["preserve original global illumination"],
   "look.dynamic_range": ["preserve original dynamic range"],
-  "controlnet.input_image": ["preserve original structure input"],
-  "controlnet.control_type": ["preserve original control type"],
-  "controlnet.control_weight": ["preserve original control weight"],
   "other.text_in_image": ["preserve original text in image"],
   other: ["preserve original reference notes"]
 };
@@ -252,7 +240,6 @@ const I18N = {
     "sec.camera": "Camera",
     "sec.lighting": "Lighting",
     "sec.look": "Look",
-    "sec.controlnet": "ControlNet",
     "sec.negative": "Negative",
     "sec.other": "Other / Ref",
     "shot.renameTip": "Click ✎ or double-click the name to rename",
@@ -325,10 +312,6 @@ const I18N = {
     "look.globalIllumination.ph": "multi-bounce GI, ray tracing…",
     "look.dynamicRange": "Dynamic range",
     "look.dynamicRange.ph": "HDR with preserved highlights…",
-    "controlnet.inputImage": "Structure input image",
-    "controlnet.inputImage.ph": "URL or file name of the sketch / 3D view",
-    "controlnet.controlType": "Control type",
-    "controlnet.controlWeight": "Control weight",
     "negative.items": "Excluded elements",
     "negative.items.ph": "distorted perspective, warped verticals…",
     "other.textInImage": "Text in image",
@@ -413,7 +396,6 @@ const I18N = {
     "sec.camera": "Máy ảnh",
     "sec.lighting": "Ánh sáng",
     "sec.look": "Hình thức",
-    "sec.controlnet": "ControlNet",
     "sec.negative": "Loại trừ",
     "sec.other": "Khác / Tham chiếu",
     "shot.renameTip": "Bấm ✎ hoặc nhấp đúp vào tên để đổi tên",
@@ -486,10 +468,6 @@ const I18N = {
     "look.globalIllumination.ph": "GI đa lần nảy, ray tracing…",
     "look.dynamicRange": "Dải tương phản",
     "look.dynamicRange.ph": "HDR giữ chi tiết vùng sáng…",
-    "controlnet.inputImage": "Ảnh cấu trúc đầu vào",
-    "controlnet.inputImage.ph": "URL hoặc tên tệp ảnh nét vẽ / khối 3D",
-    "controlnet.controlType": "Kiểu điều khiển",
-    "controlnet.controlWeight": "Trọng số điều khiển",
     "negative.items": "Các yếu tố loại trừ",
     "negative.items.ph": "méo phối cảnh, đường đứng nghiêng…",
     "other.textInImage": "Chữ trong ảnh",
@@ -597,7 +575,6 @@ const TAG_LIBRARY = {
   "look.detail_level": ["micro-textures on stone", "clean minimal surfaces", "fine fabric weave", "highly detailed"],
   "look.global_illumination": ["multi-bounce GI", "ray tracing", "ambient occlusion", "soft env light"],
   "look.dynamic_range": ["HDR with preserved highlights", "filmic rolloff", "flat log"],
-  "controlnet.control_type": ["canny", "depth", "mlsd", "lineart", "normal", "seg"],
   "negative.negative_prompt": [
     "distorted perspective", "crooked vertical lines", "blurry textures", "cartoonish",
     "oversaturated", "watermark", "floating objects", "extra fingers", "text artifacts",
@@ -1639,16 +1616,6 @@ function buildJson(shot) {
     out[id] = sectionGuard(id) ? "[Preserve Original]" : buildSection(id);
   });
 
-  const cn = d.controlnet;
-  const cnOn = (k) => isOn("controlnet", k);
-  if (shot.enabled.controlnet && (cn.input_image || cn.control_type || cn.control_weight !== "")) {
-    const ref = {};
-    if (cnOn("input_image")) ref.input_image = guard(cn.input_image, "controlnet", "input_image");
-    if (cnOn("control_type")) ref.control_type = guard(cn.control_type, "controlnet", "control_type");
-    if (cnOn("control_weight")) ref.control_weight = guard(num(cn.control_weight), "controlnet", "control_weight");
-    out.reference = sectionGuard("controlnet") ? "[Preserve Original]" : ref;
-  }
-
   if (shot.enabled.negative) {
     const negativeOn = isOn("negative", "negative_prompt");
     if (negativeOn) {
@@ -1713,7 +1680,6 @@ function blankSectionData(id) {
   if (id === "negative") return [];
   if (id === "lighting") return { light_source: "", direction: "", color_palette: [] };
   if (id === "environment") return { location: "", weather: "", time_of_day: "", entourage: [] };
-  if (id === "controlnet") return { input_image: "", control_type: "", control_weight: "" };
   if (id === "other") return { text_in_image: "", references: [], notes: "" };
 
   const section = SCHEMA.find((s) => s.id === id);
@@ -1734,7 +1700,6 @@ function blankShot(index) {
   const enabled = {};
   SCHEMA.filter((s) => !s.alwaysEmitted).forEach((s) => (enabled[s.id] = true));
   enabled.negative = false;
-  enabled.controlnet = false;
 
   return {
     id: `s${Date.now()}${Math.floor(Math.random() * 100000)}`,
@@ -1829,9 +1794,6 @@ function defaultShots() {
   s2.data.look.detail_level = "vi bề mặt đá và vữa";
   s2.data.look.global_illumination = "GI đa lần nảy";
   s2.data.look.dynamic_range = "HDR giữ chi tiết vùng sáng";
-  s2.data.controlnet.input_image = "revit-view-01.png";
-  s2.data.controlnet.control_type = "mlsd";
-  s2.data.controlnet.control_weight = "0.85";
   s2.data.negative = [
     "distorted perspective",
     "crooked vertical lines",
@@ -1843,7 +1805,6 @@ function defaultShots() {
   ];
   s2.data.other.notes = "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính";
   s2.enabled.negative = true;
-  s2.enabled.controlnet = true;
 
   return [s1, s2];
 }
@@ -1937,13 +1898,6 @@ function normalizeShot(raw, fallbackName) {
   ]);
   if (look) shot.data.look = { ...shot.data.look, ...look };
 
-  const ref = src.reference || src.controlnet;
-  if (ref && typeof ref === "object" && !Array.isArray(ref)) {
-    shot.data.controlnet.input_image = ref.input_image ?? "";
-    shot.data.controlnet.control_type = ref.control_type ?? "";
-    shot.data.controlnet.control_weight = String(ref.control_weight ?? "");
-  }
-
   const other = readSection("other", ["text_in_image", "notes"]);
   if (other) {
     shot.data.other = { ...shot.data.other, ...other };
@@ -1973,8 +1927,7 @@ function normalizeShot(raw, fallbackName) {
     });
   } else {
     SCHEMA.filter((s) => !s.alwaysEmitted).forEach((s) => {
-      const lookup = s.id === "controlnet" ? "reference" : s.id;
-      const block = src[lookup];
+      const block = src[s.id];
       const present =
         s.id === "look"
           ? [src.look, src.style, src.rendering].some((b) => b !== undefined && b !== null)

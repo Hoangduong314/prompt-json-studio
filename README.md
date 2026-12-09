@@ -33,7 +33,6 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 | **camera** | camera_type, angle, lens, focal_length, aperture, shutter_speed, height, shot_type, aspect_ratio, framing, focal_point, depth_of_field |
 | **lighting** | light_source, direction, color_palette |
 | **look** | art_movement, reference_style, artist_reference *(aesthetics)* + engine, resolution, detail_level, global_illumination, dynamic_range *(rendering craft)* |
-| **controlnet** | input_image, control_type, control_weight → emitted as `reference` |
 | **negative** | negative_prompt |
 | **other** | text_in_image, references, notes |
 
@@ -46,7 +45,7 @@ There is no preview panel: the tree *is* the document, and the toolbar exports i
 - **Copy** — YAML to the clipboard.
 - **Download** — `.yaml` file.
 - **JSON** — `.json` file, for tools that want JSON.
-- **Import** — `.json` or `.yaml`; understands the exported shape, the older flat shape, and `reference` as an alias for the ControlNet block.
+- **Import** — `.json` or `.yaml`; understands the exported shape and the older flat shape (retired blocks such as `reference` / `controlnet` are ignored).
 
 ```yaml
 name: Golden hour portrait
