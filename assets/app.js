@@ -90,7 +90,7 @@ const TEXT_BINDINGS = [
   ["renderingDynamicRange", (shot, v) => (shot.prompt.rendering.dynamicRange = v)]
 ];
 
-const state = { shots: [], activeShotId: null, collapsed: {} };
+const state = { shots: [], activeShotId: null, collapsed: {}, view: "json" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
@@ -103,8 +103,10 @@ document.addEventListener("DOMContentLoaded", () => {
   decorateCollapsibles();
   bindToolbar();
   bindTabs();
+  bindViewSwitch();
   renderSectionToggles();
   loadState();
+  applyView(state.view || "json");
   renderAll();
 });
 
@@ -124,7 +126,8 @@ function cacheElements() {
     "renderingDetailLevel", "renderingGlobalIllumination", "renderingDynamicRange",
     "subjectsList", "sectionToggles", "addShotBtn", "addSubjectBtn",
     "copyBtn", "downloadBtn", "resetBtn", "importInput", "addColorBtn",
-    "newColorValue", "newColorPreview", "toast", "tabs", "panels"
+    "newColorValue", "newColorPreview", "toast", "tabs", "panels",
+    "yamlPreview", "viewSwitch", "viewJson", "viewYaml"
   ];
   ids.forEach((id) => (el[id] = document.getElementById(id)));
 }
@@ -229,11 +232,11 @@ function bindToolbar() {
   el.copyBtn.addEventListener("click", async () => {
     const shot = activeShot();
     if (!shot) return;
-    const text = JSON.stringify(buildJson(shot), null, 2);
+    const text = outputText(shot);
     try {
       await navigator.clipboard.writeText(text);
-      toast("JSON copied to clipboard");
-      setStatus("Copied the active shot's JSON.");
+      toast(`${currentView().toUpperCase()} copied to clipboard`);
+      setStatus(`Copied the active shot's ${currentView().toUpperCase()}.`);
     } catch {
       // Clipboard API needs a secure context; fall back to a temporary textarea.
       const ta = document.createElement("textarea");
@@ -244,16 +247,18 @@ function bindToolbar() {
       ta.select();
       const ok = document.execCommand("copy");
       document.body.removeChild(ta);
-      toast(ok ? "JSON copied to clipboard" : "Copy blocked — select the JSON panel instead");
-      setStatus(ok ? "Copied the active shot's JSON." : "Browser blocked clipboard access.");
+      toast(ok ? `${currentView().toUpperCase()} copied` : "Copy blocked — select the output panel instead");
+      setStatus(ok ? `Copied the active shot's ${currentView().toUpperCase()}.` : "Browser blocked clipboard access.");
     }
   });
 
   el.downloadBtn.addEventListener("click", () => {
     const shot = activeShot();
     if (!shot) return;
-    const name = `${slugify(shot.name || "prompt")}.json`;
-    const blob = new Blob([JSON.stringify(buildJson(shot), null, 2)], { type: "application/json" });
+    const view = currentView();
+    const name = `${slugify(shot.name || "prompt")}.${view === "yaml" ? "yaml" : "json"}`;
+    const type = view === "yaml" ? "text/yaml;charset=utf-8" : "application/json";
+    const blob = new Blob([outputText(shot)], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -350,6 +355,42 @@ function bindTabs() {
   });
 }
 
+function bindViewSwitch() {
+  const setView = (view) => {
+    el.viewSwitch.querySelectorAll(".seg-btn").forEach((b) => {
+      const on = b.dataset.view === view;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    el.viewJson.classList.toggle("is-hidden", view !== "json");
+    el.viewYaml.classList.toggle("is-hidden", view !== "yaml");
+    state.view = view;
+  };
+
+  applyView = setView;
+
+  el.viewSwitch.querySelectorAll(".seg-btn").forEach((button) => {
+    button.addEventListener("click", () => {
+      setView(button.dataset.view);
+      persistQuiet();
+      setStatus(`Output shown as ${button.dataset.view.toUpperCase()}.`);
+    });
+  });
+
+  setView(state.view || "json");
+}
+
+let applyView = () => {};
+
+function currentView() {
+  return state.view === "yaml" ? "yaml" : "json";
+}
+
+function outputText(shot) {
+  const obj = buildJson(shot);
+  return currentView() === "yaml" ? toYaml(obj) : JSON.stringify(obj, null, 2);
+}
+
 function renderSectionToggles() {
   el.sectionToggles.innerHTML = "";
   SECTION_TOGGLES.forEach((section) => {
@@ -390,6 +431,7 @@ function loadState() {
     state.shots = saved.shots.map(normalizeShot);
     state.activeShotId = saved.activeShotId ?? state.shots[0].shotId;
     state.collapsed = saved.collapsed ?? {};
+    state.view = saved.view === "yaml" ? "yaml" : "json";
     setStatus("Restored your last session from this browser.");
   } else {
     const defaults = defaultShots();
@@ -408,7 +450,7 @@ function persistQuiet() {
   try {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ shots: state.shots, activeShotId: state.activeShotId, collapsed: state.collapsed })
+      JSON.stringify({ shots: state.shots, activeShotId: state.activeShotId, collapsed: state.collapsed, view: state.view })
     );
   } catch {
     setStatus("Could not save locally — storage is full or blocked.");
@@ -765,12 +807,99 @@ function renderJson() {
   const shot = activeShot();
   if (!shot) {
     el.jsonPreview.textContent = "{}";
+    el.yamlPreview.textContent = "";
     el.jsonMeta.textContent = "";
     return;
   }
   const obj = buildJson(shot);
   el.jsonPreview.innerHTML = highlight(JSON.stringify(obj, null, 2));
+  el.yamlPreview.innerHTML = highlightYaml(toYaml(obj));
   el.jsonMeta.textContent = `${Object.keys(obj).length} keys`;
+}
+
+/* ── YAML view: plain key: value, no flow styles ──────── */
+
+const YAML_PLAIN = /^[A-Za-z0-9_][A-Za-z0-9 _\-.,/%()+#]*$/;
+const YAML_RESERVED = /^(true|false|null|yes|no|on|off|~|\d+(\.\d+)?)$/i;
+
+function yamlScalar(value) {
+  if (value === null || value === undefined) return "null";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "boolean") return value ? "true" : "false";
+  const text = String(value);
+  if (text === "") return '""';
+  if (YAML_PLAIN.test(text) && !YAML_RESERVED.test(text)) return text;
+  return JSON.stringify(text);
+}
+
+function toYaml(value, indent = 0) {
+  const pad = "  ".repeat(indent);
+  const lines = [];
+
+  if (Array.isArray(value)) {
+    if (!value.length) return `${pad}[]`;
+    value.forEach((item) => {
+      if (item && typeof item === "object" && !Array.isArray(item)) {
+        const nested = toYaml(item, indent + 1).split("\n");
+        lines.push(`${pad}- ${nested[0].trimStart()}`);
+        lines.push(...nested.slice(1));
+      } else if (Array.isArray(item)) {
+        lines.push(`${pad}-`);
+        lines.push(toYaml(item, indent + 1));
+      } else {
+        lines.push(`${pad}- ${yamlScalar(item)}`);
+      }
+    });
+    return lines.join("\n");
+  }
+
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value);
+    if (!entries.length) return `${pad}{}`;
+    entries.forEach(([key, val]) => {
+      const isBlock = val && typeof val === "object";
+      if (!isBlock) {
+        lines.push(`${pad}${key}: ${yamlScalar(val)}`);
+        return;
+      }
+      if (Array.isArray(val) && !val.length) {
+        lines.push(`${pad}${key}: []`);
+        return;
+      }
+      if (!Array.isArray(val) && !Object.keys(val).length) {
+        lines.push(`${pad}${key}: {}`);
+        return;
+      }
+      lines.push(`${pad}${key}:`);
+      lines.push(toYaml(val, indent + 1));
+    });
+    return lines.join("\n");
+  }
+
+  return `${pad}${yamlScalar(value)}`;
+}
+
+function highlightYaml(text) {
+  const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return esc
+    .split("\n")
+    .map((line) => {
+      const m = line.match(/^(\s*)(-\s+)?([^:]+):(.*)$/);
+      if (!m) {
+        if (/^\s*-\s/.test(line)) {
+          return line.replace(/^(\s*)(-\s+)/, '$1<span class="y-dash">$2</span>');
+        }
+        return line;
+      }
+      const [, spaces, dash = "", key, rest] = m;
+      const dashHtml = dash ? `<span class="y-dash">${dash}</span>` : "";
+      const restHtml = rest.replace(
+        /(\btrue\b|\bfalse\b|\bnull\b)|(-?\d+(?:\.\d+)?)/g,
+        (mm, lit, num) => (lit ? `<span class="y-bool">${lit}</span>` : `<span class="y-num">${num}</span>`)
+      );
+      return `${spaces}${dashHtml}<span class="y-key">${key}</span>:${restHtml}`;
+    })
+    .join("\n");
 }
 
 function highlight(text) {

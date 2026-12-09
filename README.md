@@ -8,8 +8,7 @@ A static web tool for building **image-generation prompts as structured JSON**. 
 - **Ten sections** — scene, subjects, environment, lighting, camera, style, composition, rendering, modifications, plus meta.
 - **Section toggles** — turn a section off and it is omitted from the output JSON entirely.
 - **Preserve locks** — lock a section or a single field and that value is emitted as `"[Preserve Original]"`, with matching entries in `preserve[]` and `strict_preserve: true`. Use this for img2img work where part of the reference image must not change.
-- **Live JSON** — the output updates as you type, with syntax highlighting and a key count.
-- **Copy / Download** — copy the active shot's JSON to the clipboard, or download it as `<shot-name>.json`. `Ctrl/⌘ + S` also downloads.
+- **Live output** — the JSON updates as you type, with syntax highlighting and a key count. A **JSON / YAML** switch in the panel header flips the same data into plain `key: value` YAML for reading; Copy and Download follow whichever view is active (Download saves `.json` or `.yaml` accordingly). The chosen view is remembered.
 - **Import** — load one or more existing prompt `.json` files. Both the flat export shape (`scene`, `lighting`, `camera`…) and the nested form (`prompt.scene`…) are understood.
 - **Local persistence** — the working state is saved to `localStorage`, so a reload keeps your edits. "Reset shots" restores the three built-in examples.
 

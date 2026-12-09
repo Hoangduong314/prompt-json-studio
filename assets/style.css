@@ -561,6 +561,38 @@ input[type="number"].input { font-family: var(--mono); font-size: 12.5px; }
   padding-right: 16px;
 }
 
+/* segmented JSON / YAML switch */
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--ground-deep);
+  margin-left: auto;
+}
+.seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background 110ms ease, color 110ms ease;
+}
+.seg-btn:hover { color: var(--text-dim); }
+.seg-btn.is-active { background: var(--surface-2); color: var(--amber); }
+
+.is-hidden { display: none !important; }
+
+.yaml .y-key { color: var(--amber); }
+.yaml .y-dash { color: #5f6a74; }
+.yaml .y-num { color: #d8a6c8; }
+.yaml .y-bool { color: var(--copper); }
+
 .status-tip {
   font-family: var(--mono);
   font-size: 10px;

@@ -305,11 +305,18 @@
         <!-- ── output ────────────────────────────────── -->
         <aside class="col output">
           <div class="col-head">
-            <h2>Live JSON</h2>
+            <h2>Output</h2>
+            <div class="seg" id="viewSwitch" role="tablist" aria-label="Output format">
+              <button class="seg-btn is-active" data-view="json" type="button" role="tab">JSON</button>
+              <button class="seg-btn" data-view="yaml" type="button" role="tab">YAML</button>
+            </div>
             <span class="count" id="jsonMeta"></span>
           </div>
-          <div class="json-wrap">
+          <div class="json-wrap" id="viewJson">
             <pre class="json" id="jsonPreview">{}</pre>
+          </div>
+          <div class="json-wrap is-hidden" id="viewYaml">
+            <pre class="json yaml" id="yamlPreview"></pre>
           </div>
         </aside>
       </main>
