@@ -29,7 +29,7 @@ Every key in the output is `snake_case`.
 
 - **Section toggles** — turn a section off and it disappears from the output.
 - **Preserve locks** — lock a section or a single field; that value is emitted as `"[Preserve Original]"` with matching `preserve[]` entries and `strict_preserve: true`. Made for img2img work on a reference image.
-- **Live output** — JSON or YAML in the same panel, syntax highlighted, with a key count. Copy and Download follow the active view (`.json` / `.yaml`). `Ctrl/⌘ + S` downloads.
+- **Live output** — **YAML is the default view**; JSON sits one click away for when a tool needs it. Syntax highlighted, with a key count. Copy and Download follow the active view (`.yaml` by default, `.json` when the JSON tab is open). `Ctrl/⌘ + S` downloads. The output panel is read-only — every change goes through the form.
 - **Colour palette with picker** — a native colour picker plus a hex field; the nearest colour name is shown live (`#2C6E6B` → teal) and emitted next to the hex, because most models read colour words better than hex codes.
 - **Vietnamese warning** — a banner lists which fields still contain Vietnamese text, since Flux / Midjourney / SDXL read English most reliably.
 - **Import** — `.json` and `.yaml`. Understands the exported shape, the older flat shape, and `reference` as an alias for the ControlNet block.

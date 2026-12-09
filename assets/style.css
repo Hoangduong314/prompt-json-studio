@@ -18,9 +18,9 @@
   --copper: #7fb2a6;
   --copper-wash: rgba(127, 178, 166, 0.14);
   --danger: #e0715f;
-  --display: "Instrument Serif", "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --ui: "Inter Tight", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --display: "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  --ui: "Roboto Condensed", "Arial Narrow", system-ui, -apple-system, sans-serif;
+  --mono: "Roboto Condensed", ui-monospace, "Segoe UI", sans-serif;
   --r-sm: 4px;
   --r-md: 7px;
   color-scheme: dark;
@@ -511,6 +511,54 @@ input[type="number"].input { font-family: var(--mono); font-size: 12.5px; }
 
 .inline-add { display: flex; gap: 6px; margin-top: 7px; }
 .inline-add .input { flex: 1; }
+
+/* ── section on/off switch (in each card head) ───────── */
+
+.sec-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  cursor: pointer;
+  user-select: none;
+  padding: 3px 9px 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--ground-deep);
+  transition: border-color 110ms ease, background 110ms ease;
+}
+.sec-switch:hover { border-color: #3d4954; }
+.sec-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+
+.sec-switch-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 12px;
+  border-radius: 20px;
+  background: #2a333c;
+  transition: background 130ms ease;
+}
+.sec-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px; left: 2px;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: #6d7781;
+  transition: transform 130ms ease, background 130ms ease;
+}
+.sec-switch.is-on .sec-switch-track { background: rgba(227, 164, 78, 0.35); }
+.sec-switch.is-on .sec-switch-track::after { transform: translateX(10px); background: var(--amber); }
+
+.sec-switch-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.sec-switch.is-on .sec-switch-label { color: var(--amber); }
 
 /* ── section toggles ─────────────────────────────────── */
 

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="assets/style.css" />
@@ -90,16 +90,16 @@
           <div class="col-head">
             <h2 data-i18n="col.output">Output</h2>
             <div class="seg" id="viewSwitch" role="group" aria-label="Output format">
-              <button class="seg-btn" data-view="json" type="button">JSON</button>
               <button class="seg-btn" data-view="yaml" type="button">YAML</button>
+              <button class="seg-btn" data-view="json" type="button">JSON</button>
             </div>
             <span class="count" id="jsonMeta"></span>
           </div>
-          <div class="json-wrap" id="viewJson">
-            <pre class="json" id="jsonPreview">{}</pre>
-          </div>
-          <div class="json-wrap is-hidden" id="viewYaml">
+          <div class="json-wrap" id="viewYaml">
             <pre class="json yaml" id="yamlPreview"></pre>
+          </div>
+          <div class="json-wrap is-hidden" id="viewJson">
+            <pre class="json" id="jsonPreview">{}</pre>
           </div>
         </aside>
       </main>

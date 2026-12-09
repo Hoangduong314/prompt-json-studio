@@ -249,6 +249,7 @@ const I18N = {
     "btn.resetPalette": "Default palette",
     "status.tip": "Ctrl / ⌘ + S downloads",
     "hint.alwaysEmitted": "always emitted",
+    "switch.inOutput": "In output",
     "hint.toggleOff": "off = omitted",
     "hint.preserve": "Lock a section or a field to emit it as “Preserve Original”.",
     "hint.noDuplicates": "Each idea lives in one section only — angle in Camera, layering in Composition, aesthetic in Style, output quality in Rendering.",
@@ -406,6 +407,7 @@ const I18N = {
     "btn.resetPalette": "Bảng màu mặc định",
     "status.tip": "Ctrl / ⌘ + S để tải xuống",
     "hint.alwaysEmitted": "luôn có trong kết quả",
+    "switch.inOutput": "Có trong kết quả",
     "hint.toggleOff": "tắt = bỏ khỏi kết quả",
     "hint.preserve": "Khoá một mục hoặc một trường để xuất thành “Preserve Original”.",
     "hint.noDuplicates": "Mỗi ý chỉ nằm ở một mục — góc máy ở Camera, lớp cảnh ở Bố cục, thẩm mỹ ở Phong cách, chất lượng ở Kết xuất.",
@@ -546,7 +548,7 @@ const I18N = {
   }
 };
 
-const state = { shots: [], activeId: null, tab: "meta", view: "json", lang: "en" };
+const state = { shots: [], activeId: null, tab: "meta", view: "yaml", lang: "en" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
@@ -750,7 +752,7 @@ function loadState() {
     state.shots = saved.shots.map((s) => normalizeShot(s, ""));
     state.activeId = saved.activeId ?? state.shots[0].id;
     state.tab = saved.tab || "meta";
-    state.view = saved.view === "yaml" ? "yaml" : "json";
+    state.view = saved.view === "json" ? "json" : "yaml";
     state.lang = saved.lang === "vi" ? "vi" : "en";
     state.restored = true;
   } else {
@@ -903,7 +905,6 @@ function renderPanels() {
 
     if (section.id === "meta") {
       panel.appendChild(buildFieldsCard(section, shot));
-      panel.appendChild(buildTogglesCard(shot));
     } else if (section.type === "subjects") {
       panel.appendChild(buildSubjectsCard(section, shot));
     } else {
@@ -936,6 +937,35 @@ function makeLockButton(shot, type, key, onChange) {
   return b;
 }
 
+function makeSectionToggle(shot, sectionId, onChange) {
+  const wrap = document.createElement("label");
+  wrap.className = "sec-switch";
+  const on = Boolean(shot.enabled[sectionId]);
+
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = on;
+
+  const track = document.createElement("span");
+  track.className = "sec-switch-track";
+
+  const text = document.createElement("span");
+  text.className = "sec-switch-label";
+  text.textContent = t("switch.inOutput");
+
+  wrap.classList.toggle("is-on", on);
+  input.addEventListener("change", (event) => {
+    shot.enabled[sectionId] = event.target.checked;
+    wrap.classList.toggle("is-on", event.target.checked);
+    renderJson();
+    persist(event.target.checked ? t("msg.included") : t("msg.excluded"));
+    onChange();
+  });
+
+  wrap.append(input, track, text);
+  return wrap;
+}
+
 function buildFieldsCard(section, shot) {
   const card = document.createElement("div");
   card.className = "card";
@@ -955,6 +985,8 @@ function buildFieldsCard(section, shot) {
     hint.className = "card-hint";
     hint.textContent = t("hint.alwaysEmitted");
     head.appendChild(hint);
+  } else {
+    head.appendChild(makeSectionToggle(shot, section.id, () => renderPanels()));
   }
   card.appendChild(head);
 
@@ -962,6 +994,13 @@ function buildFieldsCard(section, shot) {
   grid.className = "fields";
   section.fields.forEach((field) => grid.appendChild(buildField(section, field, shot)));
   card.appendChild(grid);
+
+  if (section.alwaysEmitted) {
+    const note = document.createElement("p");
+    note.className = "card-hint card-hint--block";
+    note.textContent = t("hint.noDuplicates");
+    card.appendChild(note);
+  }
 
   if (section.id === "negative") {
     const hint = document.createElement("p");
@@ -1228,56 +1267,6 @@ function buildListEditor(field, items, disabled, swatch, onChange) {
   return box;
 }
 
-function buildTogglesCard(shot) {
-  const card = document.createElement("div");
-  card.className = "card";
-
-  const head = document.createElement("div");
-  head.className = "card-head";
-  const h3 = document.createElement("h3");
-  h3.textContent = t("card.sections");
-  head.appendChild(h3);
-  const hint = document.createElement("span");
-  hint.className = "card-hint";
-  hint.textContent = t("hint.toggleOff");
-  head.appendChild(hint);
-  card.appendChild(head);
-
-  const grid = document.createElement("div");
-  grid.className = "toggle-grid";
-
-  SCHEMA.filter((s) => !s.alwaysEmitted).forEach((section) => {
-    const on = Boolean(shot.enabled[section.id]);
-    const chip = document.createElement("label");
-    chip.className = `toggle${on ? " is-on" : ""}`;
-
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.checked = on;
-    input.addEventListener("change", (event) => {
-      shot.enabled[section.id] = event.target.checked;
-      chip.classList.toggle("is-on", event.target.checked);
-      renderJson();
-      persist(event.target.checked ? t("msg.included") : t("msg.excluded"));
-    });
-
-    const text = document.createElement("span");
-    text.textContent = t(`sec.${section.id}`);
-
-    chip.append(input, text);
-    grid.appendChild(chip);
-  });
-
-  card.appendChild(grid);
-
-  const note = document.createElement("p");
-  note.className = "card-hint card-hint--block";
-  note.textContent = t("hint.noDuplicates");
-  card.appendChild(note);
-
-  return card;
-}
-
 function buildSubjectsCard(section, shot) {
   const card = document.createElement("div");
   card.className = "card";
@@ -1291,6 +1280,7 @@ function buildSubjectsCard(section, shot) {
   const h3 = document.createElement("h3");
   h3.textContent = t("sec.subjects");
   head.appendChild(h3);
+  head.appendChild(makeSectionToggle(shot, section.id, () => renderPanels()));
 
   const addBtn = document.createElement("button");
   addBtn.type = "button";
