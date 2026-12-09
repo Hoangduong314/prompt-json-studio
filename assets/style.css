@@ -236,6 +236,9 @@ h1, h2, h3, p { margin: 0; }
   padding: 1px 0;
 }
 .doc-sec:hover { border-color: var(--line-soft); }
+/* flat block: the shot's own top-level keys, no section header */
+.doc-sec--flat { border-color: transparent; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.doc-sec--flat:hover { border-color: transparent; }
 .doc-sec.is-off { opacity: 0.42; }
 .doc-sec.is-locked > .doc-row--sec .doc-key--sec { color: var(--copper); }
 

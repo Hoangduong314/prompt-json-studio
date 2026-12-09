@@ -66,11 +66,11 @@ const SCHEMA = [
     id: "meta",
     alwaysEmitted: true,
     lockable: false,
+    flat: true,
     fields: [
       { key: "name", type: "text", label: "meta.name", ph: "meta.name.ph" },
       { key: "description", type: "textarea", rows: 2, span: true, label: "meta.description", ph: "meta.description.ph" },
       { key: "target_model", type: "text", label: "meta.targetModel", ph: "meta.targetModel.ph" },
-      { key: "aspect_ratio", type: "text", label: "meta.aspectRatio", ph: "16:9", list: "aspectRatios" },
       { key: "mode", type: "select", label: "meta.mode", options: ["txt2img", "img2img", "inpaint", "controlnet"] },
       { key: "strength", type: "number", step: 0.05, min: 0, max: 1, label: "meta.strength", ph: "1" },
       { key: "seed", type: "number", label: "meta.seed", ph: "-1" },
@@ -122,7 +122,8 @@ const SCHEMA = [
       { key: "aperture", type: "text", label: "camera.aperture", ph: "camera.aperture.ph" },
       { key: "shutter_speed", type: "text", label: "camera.shutterSpeed", ph: "camera.shutterSpeed.ph" },
       { key: "height", type: "text", label: "camera.height", ph: "camera.height.ph" },
-      { key: "shot_type", type: "text", label: "camera.shotType", ph: "camera.shotType.ph" }
+      { key: "shot_type", type: "text", label: "camera.shotType", ph: "camera.shotType.ph" },
+      { key: "aspect_ratio", type: "text", label: "camera.aspectRatio", ph: "16:9", list: "aspectRatios" }
     ]
   },
   {
@@ -290,7 +291,7 @@ const I18N = {
     "meta.description.ph": "One or two sentences about what the image is.",
     "meta.targetModel": "Target model",
     "meta.targetModel.ph": "Midjourney v6, SDXL, Flux",
-    "meta.aspectRatio": "Aspect ratio",
+    "camera.aspectRatio": "Aspect ratio",
     "meta.mode": "Mode",
     "meta.strength": "Denoise strength",
     "meta.seed": "Seed",
@@ -461,7 +462,7 @@ const I18N = {
     "meta.description.ph": "Một hai câu mô tả bức ảnh là gì.",
     "meta.targetModel": "Model mục tiêu",
     "meta.targetModel.ph": "Midjourney v6, SDXL, Flux",
-    "meta.aspectRatio": "Tỷ lệ khung hình",
+    "camera.aspectRatio": "Tỷ lệ khung hình",
     "meta.mode": "Chế độ",
     "meta.strength": "Độ biến đổi (strength)",
     "meta.seed": "Seed",
@@ -615,7 +616,7 @@ function cacheElements() {
 
 const TAG_LIBRARY = {
   "meta.mode": ["img2img", "txt2img", "inpaint", "controlnet"],
-  "meta.aspect_ratio": ["1:1", "3:2", "2:3", "4:3", "16:9", "9:16", "21:9"],
+  "camera.aspect_ratio": ["1:1", "3:2", "2:3", "4:3", "16:9", "9:16", "21:9"],
   "meta.target_model": ["Midjourney v6", "Flux.1", "SDXL", "SD 1.5", "DALL·E 3"],
   "scene.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
   "subjects.expression": ["neutral", "subtle smile", "pensive", "laughing", "looking away", "eyes closed"],
@@ -1044,7 +1045,17 @@ function renderDoc() {
 
 function buildSectionBlock(section, shot) {
   const block = document.createElement("div");
-  block.className = "doc-sec";
+  block.className = section.flat ? "doc-sec doc-sec--flat" : "doc-sec";
+
+  /* flat sections (the shot's own identity/settings) have no "meta:" header —
+     their keys are top-level in the exported document, so show them that way */
+  if (section.flat) {
+    const body = document.createElement("div");
+    body.className = "doc-body";
+    section.fields.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+    block.appendChild(body);
+    return block;
+  }
 
   const secOn = section.alwaysEmitted ? true : Boolean(shot.enabled[section.id]);
   const secLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
@@ -1462,7 +1473,7 @@ function renderShotList() {
     name.textContent = shot.data.meta.name || "—";
     const meta = document.createElement("div");
     meta.className = "frame-angle";
-    const bits = [shot.data.meta.aspect_ratio, shot.data.meta.target_model].filter(Boolean);
+    const bits = [shot.data.camera.aspect_ratio, shot.data.meta.target_model].filter(Boolean);
     meta.textContent = bits.length ? bits.join(" · ") : "—";
     main.append(name, meta);
 
@@ -1734,7 +1745,7 @@ function defaultShots() {
   s1.data.meta.name = "Chân dung giờ vàng";
   s1.data.meta.description = "Nửa thân nhân vật nữ trong giờ vàng, nắng xiên qua tán lá.";
   s1.data.meta.target_model = "Midjourney v6";
-  s1.data.meta.aspect_ratio = "4:5";
+  s1.data.camera.aspect_ratio = "4:5";
   s1.data.scene.description = "Khu vườn nhiệt đới ven phố, nắng chiều xiên qua tán lá.";
   s1.data.scene.action = "Nhân vật đứng nghiêng, tay chạm nhẹ vào lá.";
   s1.data.scene.mood = "yên tĩnh, hoài niệm, ấm áp";
@@ -1779,7 +1790,7 @@ function defaultShots() {
   s2.data.meta.name = "Kiến trúc góc thấp";
   s2.data.meta.description = "Biệt thự phố 3 tầng nhìn từ góc thấp, cây nhiệt đới viền khung.";
   s2.data.meta.target_model = "Flux.1";
-  s2.data.meta.aspect_ratio = "4:5";
+  s2.data.camera.aspect_ratio = "4:5";
   s2.data.meta.mode = "controlnet";
   s2.data.scene.description = "Biệt thự nhà phố 3 tầng hiện đại tối giản nhìn từ góc đường.";
   s2.data.scene.action = "Tĩnh vật kiến trúc, không có chuyển động.";
@@ -1853,7 +1864,6 @@ function normalizeShot(raw, fallbackName) {
   shot.data.meta.name = meta.name || raw.name || raw.ui?.name || fallbackName || "Shot";
   shot.data.meta.description = meta.description || raw.description || "";
   shot.data.meta.target_model = meta.target_model || raw.target_model || raw.model || "";
-  shot.data.meta.aspect_ratio = meta.aspect_ratio || raw.aspect_ratio || "";
   shot.data.meta.mode = meta.mode || raw.mode || "img2img";
   shot.data.meta.strength = String(meta.strength ?? raw.strength ?? "1");
   shot.data.meta.seed = String(meta.seed ?? (raw.seed === undefined || raw.seed === null ? "-1" : raw.seed));
@@ -1880,6 +1890,9 @@ function normalizeShot(raw, fallbackName) {
 
   const composition = readSection("composition", ["framing", "focal_point", "depth_of_field"]);
   if (composition) shot.data.composition = { ...shot.data.composition, ...composition };
+
+  const legacyAspect = meta.aspect_ratio || raw.aspect_ratio || src.camera?.aspect_ratio || "";
+  shot.data.camera.aspect_ratio = String(legacyAspect || "");
 
   const camera = readSection("camera", [
     "camera_type",

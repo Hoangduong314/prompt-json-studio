@@ -11,7 +11,7 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 - Click a shot to edit it; **Add shot** appends a fresh one.
 
 **Middle — the document**
-- The active shot as a YAML-like outline: `section:` headers with their `key: value` children.
+- The active shot as a YAML-like outline: the shot's own keys (`name`, `description`, `target_model`, `mode`, `strength`, `seed`, `guidance_scale`) sit at the top with no header, since they are top-level in the export; real sections then follow as `section:` headers with their `key: value` children.
 - Every value is a **chip**, including single-value keys. Each chip has an **×** to remove it — there are no input boxes inside the document.
 - Every row carries two small buttons on the right:
   - **eye** — include this key in the emitted prompt, or drop it.
@@ -27,12 +27,12 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 
 | Section | Keys |
 |---|---|
-| **meta** | name, description, target_model, aspect_ratio, mode, strength, seed, guidance_scale |
+| *(top level, no header)* | name, description, target_model, mode, strength, seed, guidance_scale |
 | **scene** | description, action, mood |
 | **subjects** | per subject: subject, outfit, expression, pose |
 | **environment** | location, weather, time_of_day, entourage |
 | **composition** | framing, focal_point, depth_of_field — *no camera angle* |
-| **camera** | camera_type, angle, lens, focal_length, aperture, shutter_speed, height, shot_type |
+| **camera** | camera_type, angle, lens, focal_length, aperture, shutter_speed, height, shot_type, aspect_ratio |
 | **lighting** | light_source, direction, color_palette |
 | **style** | art_movement, reference_style, artist_reference — *aesthetics only* |
 | **rendering** | engine, resolution, detail_level, global_illumination, dynamic_range — *output quality only* |
@@ -55,7 +55,6 @@ There is no preview panel: the tree *is* the document, and the toolbar exports i
 name: Golden hour portrait
 description: …
 target_model: Midjourney v6
-aspect_ratio: "4:5"
 mode: img2img
 strength: 1
 seed: -1
@@ -73,6 +72,7 @@ camera:
   camera_type: mirrorless full-frame
   angle: low angle looking up
   lens: 85mm prime
+  aspect_ratio: "4:5"
   …
 lighting:
   light_source: soft daylight
