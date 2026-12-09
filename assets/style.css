@@ -223,7 +223,9 @@ h1, h2, h3, p { margin: 0; }
 .frame.is-active .frame-name { color: var(--text); }
 .frame-angle { font-size: 13px; color: var(--text-dim); letter-spacing: 0.03em; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.frame-remove { opacity: 0; transition: opacity 110ms ease; }
+/* shot actions stay visible: rename and delete both live in this column */
+.frame-actions { display: flex; align-items: center; gap: 4px; }
+.frame-remove { opacity: 0.55; transition: opacity 110ms ease; }
 .frame:hover .frame-remove, .frame:focus-within .frame-remove { opacity: 1; }
 
 /* ── document tree (middle column) ───────────────────── */
@@ -560,9 +562,33 @@ h1, h2, h3, p { margin: 0; }
   .doc-act svg { width: 13px; height: 13px; }
   .doc-acts { min-width: 64px; gap: 5px; }
   .tag { padding: 8px 13px; font-size: 15px; }
+  .frame-edit, .frame-remove { min-width: 32px; min-height: 32px; font-size: 14px; }
   .doc-row { padding: 5px 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 1ms !important; animation-duration: 1ms !important; }
 }
+
+/* ── inline shot rename in the shots column ──────────── */
+.frame-rename {
+  width: 100%;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--ground-deep);
+  border: 1px solid var(--amber);
+  border-radius: 4px;
+  padding: 2px 6px;
+  outline: none;
+}
+.frame-edit {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--text-dim);
+  background: transparent;
+  border-color: var(--line);
+}
+.frame-edit:hover:not(:disabled) { color: var(--amber); border-color: var(--amber-dim); }

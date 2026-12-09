@@ -63,21 +63,6 @@ function nearestColorName(hex) {
 
 const SCHEMA = [
   {
-    id: "meta",
-    alwaysEmitted: true,
-    lockable: false,
-    flat: true,
-    fields: [
-      { key: "name", type: "text", label: "meta.name", ph: "meta.name.ph" },
-      { key: "description", type: "textarea", rows: 2, span: true, label: "meta.description", ph: "meta.description.ph" },
-      { key: "target_model", type: "text", label: "meta.targetModel", ph: "meta.targetModel.ph" },
-      { key: "mode", type: "select", label: "meta.mode", options: ["txt2img", "img2img", "inpaint", "controlnet"] },
-      { key: "strength", type: "number", step: 0.05, min: 0, max: 1, label: "meta.strength", ph: "1" },
-      { key: "seed", type: "number", label: "meta.seed", ph: "-1" },
-      { key: "guidance_scale", type: "number", step: 0.5, min: 0, max: 30, label: "meta.cfg", ph: "7" }
-    ]
-  },
-  {
     id: "scene",
     fields: [
       { key: "description", type: "textarea", rows: 3, span: true, label: "scene.description", ph: "scene.description.ph" },
@@ -105,14 +90,6 @@ const SCHEMA = [
     ]
   },
   {
-    id: "composition",
-    fields: [
-      { key: "framing", type: "text", span: true, label: "composition.framing", ph: "composition.framing.ph" },
-      { key: "focal_point", type: "text", label: "composition.focalPoint", ph: "composition.focalPoint.ph" },
-      { key: "depth_of_field", type: "text", label: "composition.depthOfField", ph: "composition.depthOfField.ph" }
-    ]
-  },
-  {
     id: "camera",
     fields: [
       { key: "camera_type", type: "text", label: "camera.cameraType", ph: "camera.cameraType.ph" },
@@ -123,7 +100,10 @@ const SCHEMA = [
       { key: "shutter_speed", type: "text", label: "camera.shutterSpeed", ph: "camera.shutterSpeed.ph" },
       { key: "height", type: "text", label: "camera.height", ph: "camera.height.ph" },
       { key: "shot_type", type: "text", label: "camera.shotType", ph: "camera.shotType.ph" },
-      { key: "aspect_ratio", type: "text", label: "camera.aspectRatio", ph: "16:9", list: "aspectRatios" }
+      { key: "aspect_ratio", type: "text", label: "camera.aspectRatio", ph: "16:9", list: "aspectRatios" },
+      { key: "framing", type: "text", span: true, label: "camera.framing", ph: "camera.framing.ph" },
+      { key: "focal_point", type: "text", label: "camera.focalPoint", ph: "camera.focalPoint.ph" },
+      { key: "depth_of_field", type: "text", label: "camera.depthOfField", ph: "camera.depthOfField.ph" }
     ]
   },
   {
@@ -135,21 +115,16 @@ const SCHEMA = [
     ]
   },
   {
-    id: "style",
+    id: "look",
     fields: [
-      { key: "art_movement", type: "text"                     , label: "style.artMovement", ph: "style.artMovement.ph" },
-      { key: "reference_style", type: "text", label: "style.referenceStyle", ph: "style.referenceStyle.ph" },
-      { key: "artist_reference", type: "text", span: true, label: "style.artistReference", ph: "style.artistReference.ph" }
-    ]
-  },
-  {
-    id: "rendering",
-    fields: [
-      { key: "engine", type: "text", label: "rendering.engine", ph: "rendering.engine.ph" },
-      { key: "resolution", type: "text", label: "rendering.resolution", ph: "rendering.resolution.ph" },
-      { key: "detail_level", type: "text", span: true, label: "rendering.detailLevel", ph: "rendering.detailLevel.ph" },
-      { key: "global_illumination", type: "text", label: "rendering.globalIllumination", ph: "rendering.globalIllumination.ph" },
-      { key: "dynamic_range", type: "text", label: "rendering.dynamicRange", ph: "rendering.dynamicRange.ph" }
+      { key: "art_movement", type: "text", label: "look.artMovement", ph: "look.artMovement.ph" },
+      { key: "reference_style", type: "text", label: "look.referenceStyle", ph: "look.referenceStyle.ph" },
+      { key: "artist_reference", type: "text", span: true, label: "look.artistReference", ph: "look.artistReference.ph" },
+      { key: "engine", type: "text", label: "look.engine", ph: "look.engine.ph" },
+      { key: "resolution", type: "text", label: "look.resolution", ph: "look.resolution.ph" },
+      { key: "detail_level", type: "text", span: true, label: "look.detailLevel", ph: "look.detailLevel.ph" },
+      { key: "global_illumination", type: "text", label: "look.globalIllumination", ph: "look.globalIllumination.ph" },
+      { key: "dynamic_range", type: "text", label: "look.dynamicRange", ph: "look.dynamicRange.ph" }
     ]
   },
   {
@@ -181,11 +156,9 @@ const PRESERVE_SECTION = {
   scene: ["preserve original scene"],
   subjects: ["preserve original subject identity"],
   environment: ["preserve original environment"],
-  composition: ["preserve original composition"],
   camera: ["preserve original camera setup"],
   lighting: ["preserve original lighting"],
-  style: ["preserve original style"],
-  rendering: ["preserve original rendering"],
+  look: ["preserve original look"],
   controlnet: ["preserve original structure reference"],
   negative: ["preserve original negative prompt"],
   other: ["preserve original extra instructions"]
@@ -199,9 +172,9 @@ const PRESERVE_FIELD = {
   "environment.weather": ["preserve original weather"],
   "environment.time_of_day": ["preserve original time of day"],
   "environment.entourage": ["preserve original entourage"],
-  "composition.framing": ["preserve original framing"],
-  "composition.focal_point": ["preserve original focal point"],
-  "composition.depth_of_field": ["preserve original depth of field"],
+  "camera.framing": ["preserve original framing"],
+  "camera.focal_point": ["preserve original focal point"],
+  "camera.depth_of_field": ["preserve original depth of field"],
   "camera.camera_type": ["preserve original camera type"],
   "camera.angle": ["preserve original camera angle"],
   "camera.lens": ["preserve original lens"],
@@ -213,14 +186,14 @@ const PRESERVE_FIELD = {
   "lighting.light_source": ["preserve original light source"],
   "lighting.direction": ["preserve original light direction"],
   "lighting.color_palette": ["preserve original colour palette"],
-  "style.art_movement": ["preserve original art movement"],
-  "style.reference_style": ["preserve original reference style"],
-  "style.artist_reference": ["preserve original artist reference"],
-  "rendering.engine": ["preserve original render engine"],
-  "rendering.resolution": ["preserve original resolution"],
-  "rendering.detail_level": ["preserve original detail level"],
-  "rendering.global_illumination": ["preserve original global illumination"],
-  "rendering.dynamic_range": ["preserve original dynamic range"],
+  "look.art_movement": ["preserve original art movement"],
+  "look.reference_style": ["preserve original reference style"],
+  "look.artist_reference": ["preserve original artist reference"],
+  "look.engine": ["preserve original render engine"],
+  "look.resolution": ["preserve original resolution"],
+  "look.detail_level": ["preserve original detail level"],
+  "look.global_illumination": ["preserve original global illumination"],
+  "look.dynamic_range": ["preserve original dynamic range"],
   "controlnet.input_image": ["preserve original structure input"],
   "controlnet.control_type": ["preserve original control type"],
   "controlnet.control_weight": ["preserve original control weight"],
@@ -273,29 +246,19 @@ const I18N = {
     "empty.noShots": "No shots yet. Add one to start.",
     "empty.noItems": "No items yet.",
     "empty.noSubjects": "No subjects yet.",
-    "sec.meta": "Meta",
     "sec.scene": "Scene",
     "sec.subjects": "Subjects",
     "sec.environment": "Environment",
-    "sec.composition": "Composition",
     "sec.camera": "Camera",
     "sec.lighting": "Lighting",
-    "sec.style": "Style",
-    "sec.rendering": "Rendering",
+    "sec.look": "Look",
     "sec.controlnet": "ControlNet",
     "sec.negative": "Negative",
     "sec.other": "Other / Ref",
+    "shot.renameTip": "Click ✎ or double-click the name to rename",
     "meta.name": "Name",
     "meta.name.ph": "Golden hour portrait",
-    "meta.description": "Description",
-    "meta.description.ph": "One or two sentences about what the image is.",
-    "meta.targetModel": "Target model",
-    "meta.targetModel.ph": "Midjourney v6, SDXL, Flux",
     "camera.aspectRatio": "Aspect ratio",
-    "meta.mode": "Mode",
-    "meta.strength": "Denoise strength",
-    "meta.seed": "Seed",
-    "meta.cfg": "Guidance scale (CFG)",
     "scene.description": "Overall scene",
     "scene.description.ph": "Where and what we see.",
     "scene.action": "Main action",
@@ -318,12 +281,12 @@ const I18N = {
     "environment.timeOfDay.ph": "golden hour, noon, night…",
     "environment.entourage": "Entourage / scale elements",
     "environment.entourage.ph": "walking pedestrians, passing cars…",
-    "composition.framing": "Framing & layout",
-    "composition.framing.ph": "rule of thirds, subject right of centre, layered planes…",
-    "composition.focalPoint": "Focal point",
-    "composition.focalPoint.ph": "the glass facade, the subject's hands…",
-    "composition.depthOfField": "Depth of field",
-    "composition.depthOfField.ph": "shallow, deep, foreground bokeh…",
+    "camera.framing": "Framing & layout",
+    "camera.framing.ph": "rule of thirds, subject right of centre, layered planes…",
+    "camera.focalPoint": "Focal point",
+    "camera.focalPoint.ph": "the glass facade, the subject's hands…",
+    "camera.depthOfField": "Depth of field",
+    "camera.depthOfField.ph": "shallow, deep, foreground bokeh…",
     "camera.cameraType": "Camera type",
     "camera.cameraType.ph": "DSLR, medium format, drone…",
     "camera.angle": "Camera angle",
@@ -346,22 +309,22 @@ const I18N = {
     "lighting.direction.ph": "side light, backlit, top-down…",
     "lighting.colorPalette": "Colour palette",
     "lighting.colorPalette.ph": "pick a colour",
-    "style.artMovement": "Art movement",
-    "style.artMovement.ph": "minimalist tropical modernism, brutalist…",
-    "style.referenceStyle": "Reference style",
-    "style.referenceStyle.ph": "ArchDaily editorial photography…",
-    "style.artistReference": "Artist reference",
-    "style.artistReference.ph": "in the style of …",
-    "rendering.engine": "Render engine",
-    "rendering.engine.ph": "Octane, Unreal, Cycles…",
-    "rendering.resolution": "Resolution",
-    "rendering.resolution.ph": "8k",
-    "rendering.detailLevel": "Detail treatment",
-    "rendering.detailLevel.ph": "micro-textures on stone and plaster…",
-    "rendering.globalIllumination": "Global illumination",
-    "rendering.globalIllumination.ph": "multi-bounce GI, ray tracing…",
-    "rendering.dynamicRange": "Dynamic range",
-    "rendering.dynamicRange.ph": "HDR with preserved highlights…",
+    "look.artMovement": "Art movement",
+    "look.artMovement.ph": "minimalist tropical modernism, brutalist…",
+    "look.referenceStyle": "Reference style",
+    "look.referenceStyle.ph": "ArchDaily editorial photography…",
+    "look.artistReference": "Artist reference",
+    "look.artistReference.ph": "in the style of …",
+    "look.engine": "Render engine",
+    "look.engine.ph": "Octane, Unreal, Cycles…",
+    "look.resolution": "Resolution",
+    "look.resolution.ph": "8k",
+    "look.detailLevel": "Detail treatment",
+    "look.detailLevel.ph": "micro-textures on stone and plaster…",
+    "look.globalIllumination": "Global illumination",
+    "look.globalIllumination.ph": "multi-bounce GI, ray tracing…",
+    "look.dynamicRange": "Dynamic range",
+    "look.dynamicRange.ph": "HDR with preserved highlights…",
     "controlnet.inputImage": "Structure input image",
     "controlnet.inputImage.ph": "URL or file name of the sketch / 3D view",
     "controlnet.controlType": "Control type",
@@ -444,29 +407,19 @@ const I18N = {
     "empty.noShots": "Chưa có shot nào. Bấm Thêm shot để bắt đầu.",
     "empty.noItems": "Chưa có mục nào.",
     "empty.noSubjects": "Chưa có đối tượng nào.",
-    "sec.meta": "Thông tin",
     "sec.scene": "Bối cảnh",
     "sec.subjects": "Đối tượng",
     "sec.environment": "Môi trường",
-    "sec.composition": "Bố cục",
     "sec.camera": "Máy ảnh",
     "sec.lighting": "Ánh sáng",
-    "sec.style": "Phong cách",
-    "sec.rendering": "Kết xuất",
+    "sec.look": "Hình thức",
     "sec.controlnet": "ControlNet",
     "sec.negative": "Loại trừ",
     "sec.other": "Khác / Tham chiếu",
+    "shot.renameTip": "Bấm ✎ hoặc nhấp đúp vào tên để đổi tên",
     "meta.name": "Tên",
     "meta.name.ph": "Chân dung giờ vàng",
-    "meta.description": "Mô tả",
-    "meta.description.ph": "Một hai câu mô tả bức ảnh là gì.",
-    "meta.targetModel": "Model mục tiêu",
-    "meta.targetModel.ph": "Midjourney v6, SDXL, Flux",
     "camera.aspectRatio": "Tỷ lệ khung hình",
-    "meta.mode": "Chế độ",
-    "meta.strength": "Độ biến đổi (strength)",
-    "meta.seed": "Seed",
-    "meta.cfg": "Guidance scale (CFG)",
     "scene.description": "Bối cảnh tổng thể",
     "scene.description.ph": "Ở đâu và nhìn thấy gì.",
     "scene.action": "Hành động chính",
@@ -489,12 +442,12 @@ const I18N = {
     "environment.timeOfDay.ph": "giờ vàng, giữa trưa, ban đêm…",
     "environment.entourage": "Người / xe tạo tỷ lệ",
     "environment.entourage.ph": "người đi bộ mờ chuyển động, xe đỗ ven đường…",
-    "composition.framing": "Bố cục khung hình",
-    "composition.framing.ph": "một phần ba, chủ thể lệch phải, lớp cảnh rõ…",
-    "composition.focalPoint": "Điểm nhấn",
-    "composition.focalPoint.ph": "mặt kính công trình, đôi tay nhân vật…",
-    "composition.depthOfField": "Độ sâu trường ảnh",
-    "composition.depthOfField.ph": "nông, sâu, tiền cảnh xoá…",
+    "camera.framing": "Bố cục khung hình",
+    "camera.framing.ph": "một phần ba, chủ thể lệch phải, lớp cảnh rõ…",
+    "camera.focalPoint": "Điểm nhấn",
+    "camera.focalPoint.ph": "mặt kính công trình, đôi tay nhân vật…",
+    "camera.depthOfField": "Độ sâu trường ảnh",
+    "camera.depthOfField.ph": "nông, sâu, tiền cảnh xoá…",
     "camera.cameraType": "Loại máy ảnh",
     "camera.cameraType.ph": "DSLR, medium format, drone…",
     "camera.angle": "Góc máy",
@@ -517,22 +470,22 @@ const I18N = {
     "lighting.direction.ph": "sáng bên, ngược sáng, từ trên xuống…",
     "lighting.colorPalette": "Tông màu chủ đạo",
     "lighting.colorPalette.ph": "chọn một màu",
-    "style.artMovement": "Trường phái nghệ thuật",
-    "style.artMovement.ph": "modernism nhiệt đới tối giản, brutalist…",
-    "style.referenceStyle": "Phong cách tham chiếu",
-    "style.referenceStyle.ph": "nhiếp ảnh biên tập kiểu ArchDaily…",
-    "style.artistReference": "Hoạ sĩ tham chiếu",
-    "style.artistReference.ph": "theo phong cách của …",
-    "rendering.engine": "Engine render",
-    "rendering.engine.ph": "Octane, Unreal, Cycles…",
-    "rendering.resolution": "Độ phân giải",
-    "rendering.resolution.ph": "8k",
-    "rendering.detailLevel": "Xử lý chi tiết",
-    "rendering.detailLevel.ph": "vi bề mặt trên đá và vữa…",
-    "rendering.globalIllumination": "Chiếu sáng toàn cục",
-    "rendering.globalIllumination.ph": "GI đa lần nảy, ray tracing…",
-    "rendering.dynamicRange": "Dải tương phản",
-    "rendering.dynamicRange.ph": "HDR giữ chi tiết vùng sáng…",
+    "look.artMovement": "Trường phái nghệ thuật",
+    "look.artMovement.ph": "modernism nhiệt đới tối giản, brutalist…",
+    "look.referenceStyle": "Phong cách tham chiếu",
+    "look.referenceStyle.ph": "nhiếp ảnh biên tập kiểu ArchDaily…",
+    "look.artistReference": "Hoạ sĩ tham chiếu",
+    "look.artistReference.ph": "theo phong cách của …",
+    "look.engine": "Engine render",
+    "look.engine.ph": "Octane, Unreal, Cycles…",
+    "look.resolution": "Độ phân giải",
+    "look.resolution.ph": "8k",
+    "look.detailLevel": "Xử lý chi tiết",
+    "look.detailLevel.ph": "vi bề mặt trên đá và vữa…",
+    "look.globalIllumination": "Chiếu sáng toàn cục",
+    "look.globalIllumination.ph": "GI đa lần nảy, ray tracing…",
+    "look.dynamicRange": "Dải tương phản",
+    "look.dynamicRange.ph": "HDR giữ chi tiết vùng sáng…",
     "controlnet.inputImage": "Ảnh cấu trúc đầu vào",
     "controlnet.inputImage.ph": "URL hoặc tên tệp ảnh nét vẽ / khối 3D",
     "controlnet.controlType": "Kiểu điều khiển",
@@ -575,7 +528,7 @@ const I18N = {
   }
 };
 
-const state = { shots: [], activeId: null, tab: "meta", field: null, subjectIndex: 0, collapsed: {}, lang: "en" };
+const state = { shots: [], activeId: null, tab: "scene", field: null, subjectIndex: 0, collapsed: {}, lang: "en" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
@@ -615,9 +568,7 @@ function cacheElements() {
 /* ── tag library ──────────────────────────────────────── */
 
 const TAG_LIBRARY = {
-  "meta.mode": ["img2img", "txt2img", "inpaint", "controlnet"],
   "camera.aspect_ratio": ["1:1", "3:2", "2:3", "4:3", "16:9", "9:16", "21:9"],
-  "meta.target_model": ["Midjourney v6", "Flux.1", "SDXL", "SD 1.5", "DALL·E 3"],
   "scene.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
   "subjects.expression": ["neutral", "subtle smile", "pensive", "laughing", "looking away", "eyes closed"],
   "subjects.pose": ["standing", "leaning", "mid-stride", "seated", "turning back", "hand on object"],
@@ -625,9 +576,9 @@ const TAG_LIBRARY = {
   "environment.weather": ["clear", "overcast", "light rain", "fog", "snow", "hazy"],
   "environment.time_of_day": ["golden hour", "blue hour", "midday", "dusk", "night", "dawn"],
   "environment.entourage": ["motion-blurred pedestrians", "passing cars", "parked bicycles", "birds in flight", "street vendor"],
-  "composition.framing": ["rule of thirds", "centred", "symmetrical", "layered planes", "tight crop", "wide establishing"],
-  "composition.focal_point": ["glass facade", "subject's hands", "doorway", "horizon line", "central stair"],
-  "composition.depth_of_field": ["shallow", "deep", "foreground bokeh", "tilt-shift miniature"],
+  "camera.framing": ["rule of thirds", "centred", "symmetrical", "layered planes", "tight crop", "wide establishing"],
+  "camera.focal_point": ["glass facade", "subject's hands", "doorway", "horizon line", "central stair"],
+  "camera.depth_of_field": ["shallow", "deep", "foreground bokeh", "tilt-shift miniature"],
   "camera.camera_type": ["DSLR", "mirrorless", "medium format", "drone", "cinema camera", "phone"],
   "camera.angle": ["eye level", "low angle looking up", "high angle", "bird's eye", "dutch tilt", "worm's eye"],
   "camera.lens": ["tilt-shift", "prime", "macro", "anamorphic", "wide zoom", "telephoto"],
@@ -638,14 +589,14 @@ const TAG_LIBRARY = {
   "camera.shot_type": ["extreme wide", "wide", "medium", "close-up", "detail"],
   "lighting.light_source": ["soft daylight", "hard midday sun", "tungsten lamp", "neon sign", "candlelight", "overcast sky"],
   "lighting.direction": ["side light", "backlit", "front fill", "top-down", "rim light", "grazing light"],
-  "style.art_movement": ["minimalist tropical modernism", "brutalism", "art nouveau", "bauhaus", "japandi", "industrial"],
-  "style.reference_style": ["ArchDaily editorial", "Kinfolk magazine", "architectural digest", "cinematic still", "documentary photo"],
-  "style.artist_reference": ["in the style of Tadao Ando", "in the style of Peter Zumthor", "in the style of Gregory Crewdson"],
-  "rendering.engine": ["Octane", "Unreal Engine", "Cycles", "V-Ray", "Corona", "photorealistic"],
-  "rendering.resolution": ["2k", "4k", "8k"],
-  "rendering.detail_level": ["micro-textures on stone", "clean minimal surfaces", "fine fabric weave", "highly detailed"],
-  "rendering.global_illumination": ["multi-bounce GI", "ray tracing", "ambient occlusion", "soft env light"],
-  "rendering.dynamic_range": ["HDR with preserved highlights", "filmic rolloff", "flat log"],
+  "look.art_movement": ["minimalist tropical modernism", "brutalism", "art nouveau", "bauhaus", "japandi", "industrial"],
+  "look.reference_style": ["ArchDaily editorial", "Kinfolk magazine", "architectural digest", "cinematic still", "documentary photo"],
+  "look.artist_reference": ["in the style of Tadao Ando", "in the style of Peter Zumthor", "in the style of Gregory Crewdson"],
+  "look.engine": ["Octane", "Unreal Engine", "Cycles", "V-Ray", "Corona", "photorealistic"],
+  "look.resolution": ["2k", "4k", "8k"],
+  "look.detail_level": ["micro-textures on stone", "clean minimal surfaces", "fine fabric weave", "highly detailed"],
+  "look.global_illumination": ["multi-bounce GI", "ray tracing", "ambient occlusion", "soft env light"],
+  "look.dynamic_range": ["HDR with preserved highlights", "filmic rolloff", "flat log"],
   "controlnet.control_type": ["canny", "depth", "mlsd", "lineart", "normal", "seg"],
   "negative.negative_prompt": [
     "distorted perspective", "crooked vertical lines", "blurry textures", "cartoonish",
@@ -866,7 +817,7 @@ function bindToolbar() {
     const shot = blankShot(state.shots.length + 1);
     state.shots.push(shot);
     state.activeId = shot.id;
-    state.tab = "meta";
+    state.tab = "scene";
     renderAll();
     persist(t("msg.addedShot"));
   });
@@ -912,7 +863,7 @@ function bindToolbar() {
     if (!confirm(t("msg.resetConfirm"))) return;
     state.shots = defaultShots();
     state.activeId = state.shots[0].id;
-    state.tab = "meta";
+    state.tab = "scene";
     state.field = null;
     renderAll();
     persist(t("msg.reset"));
@@ -935,7 +886,7 @@ function bindToolbar() {
     if (imported.length) {
       state.shots = imported;
       state.activeId = imported[0].id;
-      state.tab = "meta";
+      state.tab = "scene";
       renderAll();
       persist(`${t("msg.imported")} (${imported.length})`);
     }
@@ -967,7 +918,7 @@ function loadState() {
   if (saved && Array.isArray(saved.shots) && saved.shots.length) {
     state.shots = saved.shots.map((s) => normalizeShot(s, ""));
     state.activeId = saved.activeId ?? state.shots[0].id;
-    state.tab = saved.tab || "meta";
+    state.tab = saved.tab || "scene";
     state.field = saved.field || null;
     state.collapsed = saved.collapsed && typeof saved.collapsed === "object" ? saved.collapsed : {};
     state.lang = saved.lang === "vi" ? "vi" : "en";
@@ -1449,6 +1400,47 @@ function download(name, text, type) {
   toast(`${t("msg.downloadToast")} ${name}`);
 }
 
+/* Rename a shot in place, in the shots column — the only editable shot property. */
+function beginShotRename(shotId) {
+  const shot = state.shots.find((s) => s.id === shotId);
+  const row = el.shotList.querySelector(`.frame[data-shot-id="${shotId}"]`);
+  if (!shot || !row || row.querySelector(".frame-rename")) return;
+  const name = row.querySelector(".frame-name");
+  if (!name) return;
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "frame-rename";
+  input.value = shot.data.meta.name || "";
+  input.placeholder = t("meta.name.ph");
+  input.spellcheck = false;
+
+  let settled = false;
+  const finish = (save) => {
+    if (settled) return;
+    settled = true;
+    const next = input.value.trim();
+    if (save && next) shot.data.meta.name = next;
+    renderShotList();
+    renderJson();
+    renderWarn();
+    persistQuiet();
+  };
+
+  input.addEventListener("click", (e) => e.stopPropagation());
+  input.addEventListener("dblclick", (e) => e.stopPropagation());
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+  });
+  input.addEventListener("blur", () => finish(true));
+
+  name.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
 function renderShotList() {
   el.shotList.innerHTML = "";
   if (!state.shots.length) {
@@ -1459,6 +1451,7 @@ function renderShotList() {
   state.shots.forEach((shot, index) => {
     const row = document.createElement("div");
     row.className = `frame${shot.id === state.activeId ? " is-active" : ""}`;
+    row.dataset.shotId = shot.id;
     row.tabIndex = 0;
     row.setAttribute("role", "button");
 
@@ -1468,14 +1461,36 @@ function renderShotList() {
 
     const main = document.createElement("div");
     main.className = "frame-main";
+
     const name = document.createElement("div");
     name.className = "frame-name";
     name.textContent = shot.data.meta.name || "—";
-    const meta = document.createElement("div");
-    meta.className = "frame-angle";
-    const bits = [shot.data.camera.aspect_ratio, shot.data.meta.target_model].filter(Boolean);
-    meta.textContent = bits.length ? bits.join(" · ") : "—";
-    main.append(name, meta);
+    name.title = t("shot.renameTip");
+    name.addEventListener("dblclick", (event) => {
+      event.stopPropagation();
+      beginShotRename(shot.id);
+    });
+
+    main.append(name);
+
+    const select = () => {
+      if (state.activeId === shot.id) return;
+      state.activeId = shot.id;
+      renderAll();
+      persist();
+    };
+
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "btn btn--sm frame-edit";
+    edit.textContent = "✎";
+    edit.title = t("shot.renameTip");
+    edit.setAttribute("aria-label", t("shot.renameTip"));
+    edit.addEventListener("click", (event) => {
+      event.stopPropagation();
+      select();
+      beginShotRename(shot.id);
+    });
 
     const remove = document.createElement("button");
     remove.type = "button";
@@ -1487,12 +1502,6 @@ function renderShotList() {
       removeShot(shot.id);
     });
 
-    const select = () => {
-      if (state.activeId === shot.id) return;
-      state.activeId = shot.id;
-      renderAll();
-      persist();
-    };
     row.addEventListener("click", select);
     row.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
@@ -1501,7 +1510,11 @@ function renderShotList() {
       }
     });
 
-    row.append(num, main, remove);
+    const actions = document.createElement("div");
+    actions.className = "frame-actions";
+    actions.append(edit, remove);
+
+    row.append(num, main, actions);
     el.shotList.appendChild(row);
   });
 }
@@ -1599,14 +1612,10 @@ function buildJson(shot) {
     return true;
   };
 
-  /* meta is flattened at the root */
+  /* the shot title is the only root-level key; everything else is a section */
   const out = {};
-  SCHEMA.find((s) => s.id === "meta").fields.forEach((field) => {
-    if (!isOn("meta", field.key)) return;
-    let value = d.meta[field.key];
-    if (field.type === "number") value = field.key === "seed" && (value === "" || value === null) ? -1 : num(value);
-    out[field.key] = value;
-  });
+  const title = (d.meta?.name || "").trim();
+  if (title) out.name = title;
 
   if (shot.enabled.scene) {
     out.scene = sectionGuard("scene") ? "[Preserve Original]" : buildSection("scene");
@@ -1625,7 +1634,7 @@ function buildJson(shot) {
         });
   }
 
-  ["environment", "composition", "camera", "lighting", "style", "rendering"].forEach((id) => {
+  ["environment", "camera", "lighting", "look"].forEach((id) => {
     if (!shot.enabled[id]) return;
     out[id] = sectionGuard(id) ? "[Preserve Original]" : buildSection(id);
   });
@@ -1720,11 +1729,7 @@ function blankSubject() {
 function blankShot(index) {
   const data = {};
   SCHEMA.forEach((section) => (data[section.id] = blankSectionData(section.id)));
-  data.meta.name = `Shot ${index}`;
-  data.meta.mode = "img2img";
-  data.meta.strength = "1";
-  data.meta.seed = "-1";
-  data.meta.guidance_scale = "7";
+  data.meta = { name: `Shot ${index}` };
 
   const enabled = {};
   SCHEMA.filter((s) => !s.alwaysEmitted).forEach((s) => (enabled[s.id] = true));
@@ -1743,8 +1748,6 @@ function blankShot(index) {
 function defaultShots() {
   const s1 = blankShot(1);
   s1.data.meta.name = "Chân dung giờ vàng";
-  s1.data.meta.description = "Nửa thân nhân vật nữ trong giờ vàng, nắng xiên qua tán lá.";
-  s1.data.meta.target_model = "Midjourney v6";
   s1.data.camera.aspect_ratio = "4:5";
   s1.data.scene.description = "Khu vườn nhiệt đới ven phố, nắng chiều xiên qua tán lá.";
   s1.data.scene.action = "Nhân vật đứng nghiêng, tay chạm nhẹ vào lá.";
@@ -1761,9 +1764,9 @@ function defaultShots() {
   s1.data.environment.weather = "trời quang, gió nhẹ";
   s1.data.environment.time_of_day = "giờ vàng, khoảng 17h30";
   s1.data.environment.entourage = ["vài tia nắng xuyên lá", "bóng đổ dài trên lối đá"];
-  s1.data.composition.framing = "chủ thể lệch phải theo một phần ba, tiền cảnh lá mờ";
-  s1.data.composition.focal_point = "khuôn mặt và bàn tay chạm lá";
-  s1.data.composition.depth_of_field = "nông, hậu cảnh xoá mềm";
+  s1.data.camera.framing = "chủ thể lệch phải theo một phần ba, tiền cảnh lá mờ";
+  s1.data.camera.focal_point = "khuôn mặt và bàn tay chạm lá";
+  s1.data.camera.depth_of_field = "nông, hậu cảnh xoá mềm";
   s1.data.camera.camera_type = "mirrorless full-frame";
   s1.data.camera.angle = "ngang tầm mắt, hơi thấp";
   s1.data.camera.lens = "85mm prime";
@@ -1775,23 +1778,20 @@ function defaultShots() {
   s1.data.lighting.light_source = "nắng chiều tự nhiên";
   s1.data.lighting.direction = "sáng xiên từ phải, ngược nhẹ";
   s1.data.lighting.color_palette = ["#F4E3C8", "#C08B5C", "#3D5A40", "#E8DDD0", "#2B2B2B"];
-  s1.data.style.art_movement = "nhiếp ảnh hiện thực đương đại";
-  s1.data.style.reference_style = "biên tập tạp chí Kinfolk";
-  s1.data.style.artist_reference = "";
-  s1.data.rendering.engine = "photorealistic";
-  s1.data.rendering.resolution = "8k";
-  s1.data.rendering.detail_level = "chi tiết cao, da và vải rõ thớ";
-  s1.data.rendering.global_illumination = "ánh sáng môi trường mềm";
-  s1.data.rendering.dynamic_range = "HDR giữ chi tiết vùng sáng";
+  s1.data.look.art_movement = "nhiếp ảnh hiện thực đương đại";
+  s1.data.look.reference_style = "biên tập tạp chí Kinfolk";
+  s1.data.look.artist_reference = "";
+  s1.data.look.engine = "photorealistic";
+  s1.data.look.resolution = "8k";
+  s1.data.look.detail_level = "chi tiết cao, da và vải rõ thớ";
+  s1.data.look.global_illumination = "ánh sáng môi trường mềm";
+  s1.data.look.dynamic_range = "HDR giữ chi tiết vùng sáng";
   s1.data.negative = ["blurry", "extra fingers", "watermark", "oversaturated"];
   s1.enabled.negative = true;
 
   const s2 = blankShot(2);
   s2.data.meta.name = "Kiến trúc góc thấp";
-  s2.data.meta.description = "Biệt thự phố 3 tầng nhìn từ góc thấp, cây nhiệt đới viền khung.";
-  s2.data.meta.target_model = "Flux.1";
   s2.data.camera.aspect_ratio = "4:5";
-  s2.data.meta.mode = "controlnet";
   s2.data.scene.description = "Biệt thự nhà phố 3 tầng hiện đại tối giản nhìn từ góc đường.";
   s2.data.scene.action = "Tĩnh vật kiến trúc, không có chuyển động.";
   s2.data.scene.mood = "hiện đại, sạch, sang trọng";
@@ -1807,9 +1807,9 @@ function defaultShots() {
   s2.data.environment.weather = "trời quang, sáng dịu";
   s2.data.environment.time_of_day = "giữa trưa";
   s2.data.environment.entourage = ["người đi bộ mờ chuyển động ở tiền cảnh", "xe hơi đỗ ven đường"];
-  s2.data.composition.framing = "công trình neo giữa, cây viền hai bên, lớp cảnh rõ";
-  s2.data.composition.focal_point = "mảng kính lớn của tầng hai";
-  s2.data.composition.depth_of_field = "sâu, toàn khung nét";
+  s2.data.camera.framing = "công trình neo giữa, cây viền hai bên, lớp cảnh rõ";
+  s2.data.camera.focal_point = "mảng kính lớn của tầng hai";
+  s2.data.camera.depth_of_field = "sâu, toàn khung nét";
   s2.data.camera.camera_type = "DSLR full-frame";
   s2.data.camera.angle = "góc thấp nhìn lên";
   s2.data.camera.lens = "tilt-shift";
@@ -1821,14 +1821,14 @@ function defaultShots() {
   s2.data.lighting.light_source = "ánh sáng ban ngày tự nhiên";
   s2.data.lighting.direction = "sáng bên, khối kiến trúc nổi rõ";
   s2.data.lighting.color_palette = ["#F8F9FA", "#E9ECEF", "#1F2124", "#3D6B4F", "#A0C4D8"];
-  s2.data.style.art_movement = "modernism nhiệt đới tối giản";
-  s2.data.style.reference_style = "nhiếp ảnh kiến trúc biên tập";
-  s2.data.style.artist_reference = "";
-  s2.data.rendering.engine = "Octane";
-  s2.data.rendering.resolution = "8k";
-  s2.data.rendering.detail_level = "vi bề mặt đá và vữa";
-  s2.data.rendering.global_illumination = "GI đa lần nảy";
-  s2.data.rendering.dynamic_range = "HDR giữ chi tiết vùng sáng";
+  s2.data.look.art_movement = "modernism nhiệt đới tối giản";
+  s2.data.look.reference_style = "nhiếp ảnh kiến trúc biên tập";
+  s2.data.look.artist_reference = "";
+  s2.data.look.engine = "Octane";
+  s2.data.look.resolution = "8k";
+  s2.data.look.detail_level = "vi bề mặt đá và vữa";
+  s2.data.look.global_illumination = "GI đa lần nảy";
+  s2.data.look.dynamic_range = "HDR giữ chi tiết vùng sáng";
   s2.data.controlnet.input_image = "revit-view-01.png";
   s2.data.controlnet.control_type = "mlsd";
   s2.data.controlnet.control_weight = "0.85";
@@ -1857,19 +1857,10 @@ function normalizeShot(raw, fallbackName) {
   const src = raw.data && typeof raw.data === "object" ? raw.data : raw;
 
   if (raw.ui && typeof raw.ui === "object") {
-    shot.data.meta.name = raw.ui.name || "";
   }
 
   const meta = src.meta || {};
-  shot.data.meta.name = meta.name || raw.name || raw.ui?.name || fallbackName || "Shot";
-  shot.data.meta.description = meta.description || raw.description || "";
-  shot.data.meta.target_model = meta.target_model || raw.target_model || raw.model || "";
-  shot.data.meta.mode = meta.mode || raw.mode || "img2img";
-  shot.data.meta.strength = String(meta.strength ?? raw.strength ?? "1");
-  shot.data.meta.seed = String(meta.seed ?? (raw.seed === undefined || raw.seed === null ? "-1" : raw.seed));
-  shot.data.meta.guidance_scale = String(
-    meta.guidance_scale ?? raw.guidance_scale ?? raw.cfg_scale ?? ""
-  );
+  shot.data.meta = { name: meta.name || raw.name || raw.ui?.name || fallbackName || "Shot" };
 
   const readSection = (id, keys) => {
     const block = src[id];
@@ -1888,9 +1879,6 @@ function normalizeShot(raw, fallbackName) {
     shot.data.environment.entourage = toStringArray(src.environment?.entourage);
   }
 
-  const composition = readSection("composition", ["framing", "focal_point", "depth_of_field"]);
-  if (composition) shot.data.composition = { ...shot.data.composition, ...composition };
-
   const legacyAspect = meta.aspect_ratio || raw.aspect_ratio || src.camera?.aspect_ratio || "";
   shot.data.camera.aspect_ratio = String(legacyAspect || "");
 
@@ -1902,9 +1890,19 @@ function normalizeShot(raw, fallbackName) {
     "aperture",
     "shutter_speed",
     "height",
-    "shot_type"
+    "shot_type",
+    "framing",
+    "focal_point",
+    "depth_of_field"
   ]);
   if (camera) shot.data.camera = { ...shot.data.camera, ...camera };
+
+  /* older files kept framing / focal point / depth of field in their own block */
+  if (src.composition && typeof src.composition === "object") {
+    ["framing", "focal_point", "depth_of_field"].forEach((k) => {
+      if (!shot.data.camera[k] && src.composition[k]) shot.data.camera[k] = src.composition[k];
+    });
+  }
 
   const lighting = readSection("lighting", ["light_source", "direction"]);
   if (lighting) shot.data.lighting = { ...shot.data.lighting, ...lighting };
@@ -1914,8 +1912,9 @@ function normalizeShot(raw, fallbackName) {
       .filter(Boolean);
   }
 
+  /* older files kept look keys in separate style / rendering blocks */
   const style = readSection("style", ["art_movement", "reference_style", "artist_reference"]);
-  if (style) shot.data.style = { ...shot.data.style, ...style };
+  if (style) shot.data.look = { ...shot.data.look, ...style };
 
   const rendering = readSection("rendering", [
     "engine",
@@ -1924,7 +1923,19 @@ function normalizeShot(raw, fallbackName) {
     "global_illumination",
     "dynamic_range"
   ]);
-  if (rendering) shot.data.rendering = { ...shot.data.rendering, ...rendering };
+  if (rendering) shot.data.look = { ...shot.data.look, ...rendering };
+
+  const look = readSection("look", [
+    "art_movement",
+    "reference_style",
+    "artist_reference",
+    "engine",
+    "resolution",
+    "detail_level",
+    "global_illumination",
+    "dynamic_range"
+  ]);
+  if (look) shot.data.look = { ...shot.data.look, ...look };
 
   const ref = src.reference || src.controlnet;
   if (ref && typeof ref === "object" && !Array.isArray(ref)) {
@@ -1962,8 +1973,13 @@ function normalizeShot(raw, fallbackName) {
     });
   } else {
     SCHEMA.filter((s) => !s.alwaysEmitted).forEach((s) => {
-      const block = src[s.id === "controlnet" ? "reference" : s.id];
-      shot.enabled[s.id] = block !== undefined && block !== null;
+      const lookup = s.id === "controlnet" ? "reference" : s.id;
+      const block = src[lookup];
+      const present =
+        s.id === "look"
+          ? [src.look, src.style, src.rendering].some((b) => b !== undefined && b !== null)
+          : block !== undefined && block !== null;
+      shot.enabled[s.id] = present;
     });
   }
 
