@@ -233,6 +233,28 @@ const I18N = {
   en: {
     "app.subtitle": "SHOT SHEET → STRUCTURED PROMPT",
     "col.shots": "Shots",
+    "col.outline": "Outline",
+    "col.tags": "Tags",
+    "tags.hint": "Pick a field in the outline, then tap a tag to fill it.",
+    "tags.none": "Select a field first.",
+    "tree.always": "always",
+    "tree.expand": "Expand or collapse",
+    "tree.toggleTip": "Include in prompt",
+    "tree.lockTip": "Preserve — lock this value",
+    "btn.json": "JSON",
+    "btn.json.title": "Export the shot as JSON",
+    "col.patterns": "Patterns",
+    "btn.savePattern": "Save",
+    "btn.savePattern.title": "Save the current shot as a reusable pattern",
+    "patterns.empty": "No patterns yet. Save one to reuse its settings.",
+    "patterns.applyTip": "Apply this pattern to the current shot",
+    "tags.noPresets": "No preset values for this key yet — add one below.",
+    "tags.newPlaceholder": "New value tag",
+    "msg.tagAdded": "Value tag added.",
+    "msg.patternSaved": "Pattern saved.",
+    "msg.patternDeleted": "Pattern deleted.",
+    "msg.patternApplied": "Pattern applied:",
+    "msg.untitled": "Untitled",
     "col.output": "Output",
     "btn.reset": "Reset",
     "btn.reset.title": "Discard your edits and restore the built-in shots",
@@ -391,6 +413,28 @@ const I18N = {
   vi: {
     "app.subtitle": "BẢNG SHOT → PROMPT CÓ CẤU TRÚC",
     "col.shots": "Danh sách shot",
+    "col.outline": "Cấu trúc",
+    "col.tags": "Thẻ gợi ý",
+    "tags.hint": "Chọn một trường ở cột cấu trúc, rồi bấm thẻ để điền.",
+    "tags.none": "Chọn một trường trước.",
+    "tree.always": "luôn có",
+    "tree.expand": "Mở hoặc thu gọn",
+    "tree.toggleTip": "Đưa vào prompt",
+    "tree.lockTip": "Giữ nguyên — khoá giá trị này",
+    "btn.json": "JSON",
+    "btn.json.title": "Xuất shot ra JSON",
+    "col.patterns": "Mẫu cấu hình",
+    "btn.savePattern": "Lưu",
+    "btn.savePattern.title": "Lưu shot hiện tại thành mẫu dùng lại",
+    "patterns.empty": "Chưa có mẫu nào. Lưu một mẫu để dùng lại thiết lập.",
+    "patterns.applyTip": "Áp mẫu này cho shot hiện tại",
+    "tags.noPresets": "Chưa có tag sẵn cho khoá này — thêm ở dưới.",
+    "tags.newPlaceholder": "Tag giá trị mới",
+    "msg.tagAdded": "Đã thêm tag giá trị.",
+    "msg.patternSaved": "Đã lưu mẫu.",
+    "msg.patternDeleted": "Đã xoá mẫu.",
+    "msg.patternApplied": "Đã áp mẫu:",
+    "msg.untitled": "Chưa đặt tên",
     "col.output": "Kết quả",
     "btn.reset": "Khôi phục",
     "btn.reset.title": "Bỏ các thay đổi và khôi phục các shot có sẵn",
@@ -548,7 +592,7 @@ const I18N = {
   }
 };
 
-const state = { shots: [], activeId: null, tab: "meta", view: "yaml", lang: "en" };
+const state = { shots: [], activeId: null, tab: "meta", field: null, collapsed: {}, lang: "en" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
@@ -570,23 +614,292 @@ document.addEventListener("DOMContentLoaded", () => {
   cacheElements();
   bindToolbar();
   bindLangSwitch();
-  bindViewSwitch();
+  bindTagPanel();
   loadState();
   applyI18n();
-  applyView();
   renderAll();
 });
 
 function cacheElements() {
   [
-    "shotList", "editorTitle", "editorMeta", "jsonPreview", "yamlPreview", "jsonMeta",
-    "statusText", "tabs", "panels", "toast", "addShotBtn", "resetBtn", "importInput",
-    "copyBtn", "downloadBtn", "viewSwitch", "viewJson", "viewYaml", "langSwitch",
-    "warnBanner", "warnText"
+    "shotList", "editorTitle", "editorMeta", "statusText", "doc", "toast",
+    "addShotBtn", "resetBtn", "importInput", "copyBtn", "downloadBtn", "jsonBtn",
+    "langSwitch", "warnBanner", "warnText", "patternList", "savePatternBtn",
+    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
 
-/* ── i18n ─────────────────────────────────────────────── */
+/* ── tag library ──────────────────────────────────────── */
+
+const TAG_LIBRARY = {
+  "meta.mode": ["img2img", "txt2img", "inpaint", "controlnet"],
+  "meta.aspect_ratio": ["1:1", "3:2", "2:3", "4:3", "16:9", "9:16", "21:9"],
+  "meta.target_model": ["Midjourney v6", "Flux.1", "SDXL", "SD 1.5", "DALL·E 3"],
+  "scene.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
+  "subjects.expression": ["neutral", "subtle smile", "pensive", "laughing", "looking away", "eyes closed"],
+  "subjects.pose": ["standing", "leaning", "mid-stride", "seated", "turning back", "hand on object"],
+  "subjects.outfit": ["linen shirt", "wool coat", "tailored suit", "flowing dress", "workwear", "knitwear"],
+  "environment.weather": ["clear", "overcast", "light rain", "fog", "snow", "hazy"],
+  "environment.time_of_day": ["golden hour", "blue hour", "midday", "dusk", "night", "dawn"],
+  "environment.entourage": ["motion-blurred pedestrians", "passing cars", "parked bicycles", "birds in flight", "street vendor"],
+  "composition.framing": ["rule of thirds", "centred", "symmetrical", "layered planes", "tight crop", "wide establishing"],
+  "composition.focal_point": ["glass facade", "subject's hands", "doorway", "horizon line", "central stair"],
+  "composition.depth_of_field": ["shallow", "deep", "foreground bokeh", "tilt-shift miniature"],
+  "camera.camera_type": ["DSLR", "mirrorless", "medium format", "drone", "cinema camera", "phone"],
+  "camera.angle": ["eye level", "low angle looking up", "high angle", "bird's eye", "dutch tilt", "worm's eye"],
+  "camera.lens": ["tilt-shift", "prime", "macro", "anamorphic", "wide zoom", "telephoto"],
+  "camera.focal_length": ["16mm", "24mm", "35mm", "50mm", "85mm", "135mm", "200mm"],
+  "camera.aperture": ["f/1.4", "f/1.8", "f/2.8", "f/4", "f/8", "f/11"],
+  "camera.shutter_speed": ["1/60s", "1/125s", "1/250s", "1/500s", "1/1000s", "long exposure"],
+  "camera.height": ["0.8 m", "1.2 m", "1.5 m", "1.7 m", "3 m", "12 m drone"],
+  "camera.shot_type": ["extreme wide", "wide", "medium", "close-up", "detail"],
+  "lighting.light_source": ["soft daylight", "hard midday sun", "tungsten lamp", "neon sign", "candlelight", "overcast sky"],
+  "lighting.direction": ["side light", "backlit", "front fill", "top-down", "rim light", "grazing light"],
+  "style.art_movement": ["minimalist tropical modernism", "brutalism", "art nouveau", "bauhaus", "japandi", "industrial"],
+  "style.reference_style": ["ArchDaily editorial", "Kinfolk magazine", "architectural digest", "cinematic still", "documentary photo"],
+  "style.artist_reference": ["in the style of Tadao Ando", "in the style of Peter Zumthor", "in the style of Gregory Crewdson"],
+  "rendering.engine": ["Octane", "Unreal Engine", "Cycles", "V-Ray", "Corona", "photorealistic"],
+  "rendering.resolution": ["2k", "4k", "8k"],
+  "rendering.detail_level": ["micro-textures on stone", "clean minimal surfaces", "fine fabric weave", "highly detailed"],
+  "rendering.global_illumination": ["multi-bounce GI", "ray tracing", "ambient occlusion", "soft env light"],
+  "rendering.dynamic_range": ["HDR with preserved highlights", "filmic rolloff", "flat log"],
+  "controlnet.control_type": ["canny", "depth", "mlsd", "lineart", "normal", "seg"],
+  "negative.negative_prompt": [
+    "distorted perspective", "crooked vertical lines", "blurry textures", "cartoonish",
+    "oversaturated", "watermark", "floating objects", "extra fingers", "text artifacts",
+    "low resolution", "jpeg artifacts"
+  ],
+  "other.text_in_image": ["no text", "signage only"],
+  "other.notes": ["keep geometry true to the 3D model", "do not add or remove openings"]
+};
+
+function bindTagPanel() {
+  el.tagAddBtn.addEventListener("click", () => {
+    const value = el.tagNewInput.value.trim();
+    if (!value || !state.field) return;
+    const store = loadCustomTags();
+    const list = store[state.field] || [];
+    if (!list.includes(value)) list.push(value);
+    store[state.field] = list;
+    saveCustomTags(store);
+    el.tagNewInput.value = "";
+    renderTags();
+    setStatus(t("msg.tagAdded"));
+  });
+
+  el.tagNewInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") el.tagAddBtn.click();
+  });
+}
+
+/* ── custom value tags (per key, kept in localStorage) ── */
+
+const CUSTOM_TAG_KEY = "prompt-json-studio-tags-v1";
+
+function loadCustomTags() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_TAG_KEY) || "{}");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveCustomTags(store) {
+  try {
+    localStorage.setItem(CUSTOM_TAG_KEY, JSON.stringify(store));
+  } catch {
+    /* storage full or blocked — tags stay in memory for this session */
+  }
+}
+
+/* ── right column: value tags for the selected key ────── */
+
+function renderTags() {
+  const shot = activeShot();
+  el.tagList.innerHTML = "";
+
+  if (!shot) {
+    el.tagTarget.textContent = "";
+    el.tagHint.classList.remove("is-hidden");
+    el.tagAdd.classList.add("is-hidden");
+    return;
+  }
+
+  const key = state.field;
+  const sectionId = key ? key.split(".")[0] : state.tab;
+  const fieldName = key ? key.split(".")[1] : null;
+  const section = SCHEMA.find((s) => s.id === sectionId);
+  const field = section?.fields.find((f) => f.key === fieldName);
+
+  if (!key || !field) {
+    el.tagTarget.textContent = "";
+    el.tagHint.classList.remove("is-hidden");
+    el.tagAdd.classList.add("is-hidden");
+    return;
+  }
+
+  el.tagTarget.textContent = t(field.label);
+  el.tagHint.classList.add("is-hidden");
+  el.tagAdd.classList.remove("is-hidden");
+
+  const isList = field.type === "list" || field.type === "colors";
+  const current = section.type === "subjects" ? "" : getFieldValue(shot, section, field);
+  const custom = loadCustomTags()[key] || [];
+  const presets = [...(TAG_LIBRARY[key] || []), ...custom];
+
+  if (!presets.length) {
+    const hint = document.createElement("p");
+    hint.className = "tag-hint";
+    hint.textContent = t("tags.noPresets");
+    el.tagList.appendChild(hint);
+    return;
+  }
+
+  const group = document.createElement("div");
+  group.className = "tag-group";
+
+  presets.forEach((tag) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "tag";
+    chip.textContent = tag;
+
+    const active = isList
+      ? Array.isArray(current) && current.includes(tag)
+      : String(current || "") === tag;
+    if (active) chip.classList.add("is-on");
+
+    chip.addEventListener("click", () => {
+      if (isList) {
+        const list = Array.isArray(current) ? [...current] : [];
+        const at = list.indexOf(tag);
+        if (at >= 0) list.splice(at, 1);
+        else list.push(tag);
+        setFieldValue(shot, section, field, list);
+      } else {
+        setFieldValue(shot, section, field, active ? "" : tag);
+      }
+      renderDoc();
+      renderTags();
+      renderJson();
+      persistQuiet();
+    });
+
+    group.appendChild(chip);
+  });
+
+  el.tagList.appendChild(group);
+}
+
+const PATTERN_KEY = "prompt-json-studio-patterns-v1";
+
+function loadPatterns() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PATTERN_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePatterns(list) {
+  try {
+    localStorage.setItem(PATTERN_KEY, JSON.stringify(list));
+  } catch {
+    setStatus(t("msg.savedFailed"));
+  }
+}
+
+function renderPatternList() {
+  const patterns = loadPatterns();
+  el.patternList.innerHTML = "";
+
+  if (!patterns.length) {
+    const empty = document.createElement("p");
+    empty.className = "pattern-empty";
+    empty.textContent = t("patterns.empty");
+    el.patternList.appendChild(empty);
+    return;
+  }
+
+  patterns.forEach((pattern) => {
+    const item = document.createElement("div");
+    item.className = "pattern";
+
+    const apply = document.createElement("button");
+    apply.type = "button";
+    apply.className = "pattern-apply";
+    apply.title = t("patterns.applyTip");
+    const nm = document.createElement("span");
+    nm.className = "pattern-name";
+    nm.textContent = pattern.name;
+    const ct = document.createElement("span");
+    ct.className = "pattern-meta";
+    ct.textContent = pattern.meta || "";
+    apply.append(nm, ct);
+    apply.addEventListener("click", () => applyPattern(pattern));
+    item.appendChild(apply);
+
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "chip-x";
+    del.innerHTML = "&times;";
+    del.title = t("btn.remove");
+    del.addEventListener("click", () => {
+      savePatterns(loadPatterns().filter((p) => p.id !== pattern.id));
+      renderPatternList();
+      setStatus(t("msg.patternDeleted"));
+    });
+    item.appendChild(del);
+
+    el.patternList.appendChild(item);
+  });
+}
+
+function saveCurrentPattern() {
+  const shot = activeShot();
+  if (!shot) return;
+
+  const name = shot.data.meta.name || t("msg.untitled");
+  const list = loadPatterns();
+  list.unshift({
+    id: `p${Date.now()}`,
+    name,
+    meta: [shot.data.meta.aspect_ratio, shot.data.meta.target_model].filter(Boolean).join(" · "),
+    data: JSON.parse(JSON.stringify(shot.data)),
+    enabled: { ...shot.enabled },
+    fields: { ...shot.fields },
+    locks: {
+      section: { ...shot.locks.section },
+      field: { ...shot.locks.field }
+    }
+  });
+  savePatterns(list.slice(0, 40));
+  renderPatternList();
+  setStatus(t("msg.patternSaved"));
+}
+
+function applyPattern(pattern) {
+  const shot = activeShot();
+  if (!shot) return;
+
+  shot.data = JSON.parse(JSON.stringify(pattern.data));
+  shot.enabled = { ...pattern.enabled };
+  shot.fields = { ...(pattern.fields || {}) };
+  shot.locks = {
+    section: { ...(pattern.locks?.section || {}) },
+    field: { ...(pattern.locks?.field || {}) }
+  };
+
+  renderShotList();
+  renderDoc();
+  renderTags();
+  renderJson();
+  persist(`${t("msg.patternApplied")} ${pattern.name}`);
+}
+
+/* ── i18n application ─────────────────────────────────── */
 
 function applyI18n() {
   document.documentElement.lang = state.lang;
@@ -628,10 +941,10 @@ function bindToolbar() {
   el.copyBtn.addEventListener("click", async () => {
     const shot = activeShot();
     if (!shot) return;
-    const text = outputText(shot);
+    const text = outputText(shot, "yaml");
     try {
       await navigator.clipboard.writeText(text);
-      toast(`${t("msg.copiedToast")} · ${currentView().toUpperCase()}`);
+      toast(`${t("msg.copiedToast")} · YAML`);
       setStatus(t("msg.copied"));
     } catch {
       const ta = document.createElement("textarea");
@@ -642,29 +955,23 @@ function bindToolbar() {
       ta.select();
       const ok = document.execCommand("copy");
       document.body.removeChild(ta);
-      toast(ok ? `${t("msg.copiedToast")} · ${currentView().toUpperCase()}` : t("msg.copyBlocked"));
+      toast(ok ? `${t("msg.copiedToast")} · YAML` : t("msg.copyBlocked"));
       setStatus(ok ? t("msg.copied") : t("msg.copyBlocked"));
     }
+  });
+
+  el.jsonBtn.addEventListener("click", () => {
+    const shot = activeShot();
+    if (!shot) return;
+    download(`${slugify(shot.data.meta.name || "prompt")}.json`, outputText(shot, "json"), "application/json");
+    setStatus(t("msg.jsonExported"));
   });
 
   el.downloadBtn.addEventListener("click", () => {
     const shot = activeShot();
     if (!shot) return;
-    const view = currentView();
-    const base = slugify(shot.data.meta.name || "prompt");
-    const name = `${base}.${view === "yaml" ? "yaml" : "json"}`;
-    const blob = new Blob([outputText(shot)], {
-      type: view === "yaml" ? "text/yaml;charset=utf-8" : "application/json"
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(`${t("msg.downloadToast")} ${name}`);
+    const name = `${slugify(shot.data.meta.name || "prompt")}.yaml`;
+    download(name, outputText(shot, "yaml"), "text/yaml;charset=utf-8");
     setStatus(`${t("msg.downloaded")} ${name}.`);
   });
 
@@ -673,9 +980,12 @@ function bindToolbar() {
     state.shots = defaultShots();
     state.activeId = state.shots[0].id;
     state.tab = "meta";
+    state.field = null;
     renderAll();
     persist(t("msg.reset"));
   });
+
+  el.savePatternBtn.addEventListener("click", saveCurrentPattern);
 
   el.importInput.addEventListener("change", async (event) => {
     const files = Array.from(event.target.files || []);
@@ -709,34 +1019,9 @@ function bindToolbar() {
   });
 }
 
-function currentView() {
-  return state.view === "yaml" ? "yaml" : "json";
-}
-
-function applyView() {
-  el.viewSwitch.querySelectorAll(".seg-btn").forEach((b) => {
-    const on = b.dataset.view === currentView();
-    b.classList.toggle("is-active", on);
-    b.setAttribute("aria-pressed", String(on));
-  });
-  el.viewJson.classList.toggle("is-hidden", currentView() !== "json");
-  el.viewYaml.classList.toggle("is-hidden", currentView() !== "yaml");
-}
-
-function bindViewSwitch() {
-  el.viewSwitch.querySelectorAll(".seg-btn").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.view = button.dataset.view === "yaml" ? "yaml" : "json";
-      applyView();
-      persistQuiet();
-      setStatus(state.view === "yaml" ? t("msg.viewYaml") : t("msg.viewJson"));
-    });
-  });
-}
-
-function outputText(shot) {
+function outputText(shot, format) {
   const obj = buildJson(shot);
-  return currentView() === "yaml" ? toYaml(obj) : JSON.stringify(obj, null, 2);
+  return format === "json" ? JSON.stringify(obj, null, 2) : toYaml(obj);
 }
 
 /* ── state ────────────────────────────────────────────── */
@@ -752,7 +1037,8 @@ function loadState() {
     state.shots = saved.shots.map((s) => normalizeShot(s, ""));
     state.activeId = saved.activeId ?? state.shots[0].id;
     state.tab = saved.tab || "meta";
-    state.view = saved.view === "json" ? "json" : "yaml";
+    state.field = saved.field || null;
+    state.collapsed = saved.collapsed && typeof saved.collapsed === "object" ? saved.collapsed : {};
     state.lang = saved.lang === "vi" ? "vi" : "en";
     state.restored = true;
   } else {
@@ -774,7 +1060,8 @@ function persistQuiet() {
         shots: state.shots,
         activeId: state.activeId,
         tab: state.tab,
-        view: state.view,
+        field: state.field,
+        collapsed: state.collapsed,
         lang: state.lang
       })
     );
@@ -801,7 +1088,9 @@ function toast(message) {
 
 function renderAll() {
   renderShotList();
-  renderPanels();
+  renderPatternList();
+  renderDoc();
+  renderTags();
   renderJson();
   if (state.restored) {
     setStatus(t("msg.restored"));
@@ -809,6 +1098,412 @@ function renderAll() {
   } else if (!el.statusText.textContent || el.statusText.textContent === "—") {
     setStatus(t("msg.ready"));
   }
+}
+
+/* ── middle column: YAML-like document with inline controls ── */
+
+function renderDoc() {
+  const shot = activeShot();
+  el.doc.innerHTML = "";
+
+  if (!shot) {
+    el.editorTitle.textContent = "—";
+    el.editorMeta.textContent = "";
+    return;
+  }
+
+  el.editorTitle.textContent = shot.data.meta.name || "—";
+  el.editorMeta.textContent = shot.data.meta.aspect_ratio || "";
+
+  SCHEMA.forEach((section) => {
+    el.doc.appendChild(buildSectionBlock(section, shot));
+  });
+}
+
+function buildSectionBlock(section, shot) {
+  const block = document.createElement("div");
+  block.className = "doc-sec";
+
+  const secOn = section.alwaysEmitted ? true : Boolean(shot.enabled[section.id]);
+  const secLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
+  const collapsed = Boolean(state.collapsed[section.id]);
+
+  if (!secOn) block.classList.add("is-off");
+  if (secLocked) block.classList.add("is-locked");
+
+  const head = document.createElement("div");
+  head.className = "doc-row doc-row--sec";
+  head.dataset.section = section.id;
+
+  const chev = document.createElement("button");
+  chev.type = "button";
+  chev.className = "doc-chev";
+  chev.setAttribute("aria-label", t("tree.expand"));
+  chev.textContent = collapsed ? "▸" : "▾";
+  chev.addEventListener("click", (event) => {
+    event.stopPropagation();
+    state.collapsed[section.id] = !collapsed;
+    persistQuiet();
+    renderDoc();
+  });
+  head.appendChild(chev);
+
+  const key = document.createElement("span");
+  key.className = "doc-key doc-key--sec";
+  key.textContent = `${section.id}:`;
+  key.title = t(`sec.${section.id}`);
+  head.appendChild(key);
+
+  if (section.alwaysEmitted) {
+    const badge = document.createElement("span");
+    badge.className = "doc-badge";
+    badge.textContent = t("tree.always");
+    head.appendChild(badge);
+  }
+
+  const secActs = document.createElement("div");
+  secActs.className = "doc-acts";
+  if (!section.alwaysEmitted) {
+    secActs.appendChild(
+      docAction("eye", secOn, t("tree.toggleTip"), () => {
+        shot.enabled[section.id] = !shot.enabled[section.id];
+        renderDoc();
+        renderJson();
+        persist(shot.enabled[section.id] ? t("msg.included") : t("msg.excluded"));
+      })
+    );
+  }
+
+  if (section.lockable !== false) {
+    secActs.appendChild(
+      docAction("lock", secLocked, t("tree.lockTip"), () => {
+        shot.locks.section[section.id] = !shot.locks.section[section.id];
+        renderDoc();
+        renderJson();
+        persist(shot.locks.section[section.id] ? t("msg.locked") : t("msg.unlocked"));
+      })
+    );
+  }
+  head.appendChild(secActs);
+
+  block.appendChild(head);
+
+  if (!collapsed) {
+    const body = document.createElement("div");
+    body.className = "doc-body";
+    if (section.type === "subjects") {
+      body.appendChild(buildSubjectsBlock(section, shot));
+    } else {
+      section.fields.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+    }
+    block.appendChild(body);
+  }
+
+  return block;
+}
+
+function docAction(kind, active, title, onClick) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = `doc-act doc-act--${kind}${active ? " is-on" : ""}`;
+  b.title = title;
+  b.setAttribute("aria-pressed", String(active));
+  b.innerHTML = kind === "eye" ? (active ? EYE_ON : EYE_OFF) : active ? LOCK_ON : LOCK_OFF;
+  b.addEventListener("click", (event) => {
+    event.stopPropagation();
+    onClick();
+  });
+  return b;
+}
+
+function buildFieldRow(section, field, shot) {
+  const fieldKey = `${section.id}.${field.key}`;
+  const sectionLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
+  const fieldLocked = Boolean(shot.locks.field[fieldKey]);
+  const locked = sectionLocked || fieldLocked;
+  const included = fieldEnabled(shot, section.id, field.key);
+
+  const row = document.createElement("div");
+  row.className = "doc-row doc-row--field";
+  row.dataset.fieldKey = fieldKey;
+  if (!included) row.classList.add("is-off");
+  if (locked) row.classList.add("is-locked");
+  if (state.field === fieldKey) row.classList.add("is-current");
+
+  const key = document.createElement("span");
+  key.className = "doc-key";
+  key.textContent = `${field.key}:`;
+  key.title = t(field.label);
+  row.appendChild(key);
+
+  const val = document.createElement("div");
+  val.className = "doc-val";
+  const value = getFieldValue(shot, section, field);
+
+  if (field.type === "list" || field.type === "colors") {
+    const chips = document.createElement("div");
+    chips.className = "chips";
+    (Array.isArray(value) ? value : []).forEach((item, index) => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      if (field.type === "colors") {
+        const dot = document.createElement("i");
+        dot.className = "chip-dot";
+        dot.style.backgroundColor = normalizeHex(item) || item;
+        chip.appendChild(dot);
+        const nm = document.createElement("em");
+        nm.className = "chip-name";
+        nm.textContent = nearestColorName(item) || item;
+        chip.appendChild(nm);
+      } else {
+        const txt = document.createElement("em");
+        txt.className = "chip-name";
+        txt.textContent = item;
+        chip.appendChild(txt);
+      }
+      if (!locked) {
+        const x = document.createElement("button");
+        x.type = "button";
+        x.className = "chip-x";
+        x.innerHTML = "&times;";
+        x.title = t("btn.remove");
+        x.addEventListener("click", (event) => {
+          event.stopPropagation();
+          const next = [...value];
+          next.splice(index, 1);
+          setFieldValue(shot, section, field, next);
+          renderDoc();
+          renderTags();
+          renderJson();
+          persistQuiet();
+        });
+        chip.appendChild(x);
+      }
+      chips.appendChild(chip);
+    });
+    if (!chips.children.length) {
+      const none = document.createElement("span");
+      none.className = "doc-empty";
+      none.textContent = t("empty.noItems");
+      chips.appendChild(none);
+    }
+    val.appendChild(chips);
+  } else {
+    let control;
+    if (field.type === "select") {
+      control = document.createElement("select");
+      control.className = "doc-input";
+      (field.options || []).forEach((opt) => {
+        const o = document.createElement("option");
+        o.value = opt;
+        o.textContent = opt || "—";
+        control.appendChild(o);
+      });
+    } else if (field.type === "textarea") {
+      control = document.createElement("textarea");
+      control.className = "doc-input doc-input--area";
+      control.rows = Math.min(field.rows || 2, 3);
+    } else {
+      control = document.createElement("input");
+      control.className = "doc-input";
+      control.type = field.type === "number" ? "number" : "text";
+      if (field.step) control.step = String(field.step);
+      if (field.min !== undefined) control.min = String(field.min);
+      if (field.max !== undefined) control.max = String(field.max);
+      if (field.list) control.setAttribute("list", field.list);
+    }
+
+    control.value = value ?? "";
+    if (field.ph) control.placeholder = t(field.ph);
+    control.disabled = locked;
+
+    const commit = () => {
+      setFieldValue(shot, section, field, control.value);
+      renderJson();
+      renderWarn();
+      renderTags();
+      persistQuiet();
+      if (field.key === "name") {
+        el.editorTitle.textContent = control.value || "—";
+        renderShotList();
+      }
+    };
+    control.addEventListener("input", commit);
+    control.addEventListener("change", commit);
+    control.addEventListener("focus", () => {
+      state.field = fieldKey;
+      persistQuiet();
+      renderDoc();
+      renderTags();
+    });
+
+    val.appendChild(control);
+  }
+
+  row.appendChild(val);
+
+  const acts = document.createElement("div");
+  acts.className = "doc-acts";
+  acts.appendChild(
+    docAction("eye", included, t("tree.toggleTip"), () => {
+      setFieldEnabled(shot, section.id, field.key, !included);
+      renderDoc();
+      renderJson();
+      renderWarn();
+      persist(included ? t("msg.excluded") : t("msg.included"));
+    })
+  );
+  if (section.lockable !== false) {
+    acts.appendChild(
+      docAction("lock", fieldLocked, t("tree.lockTip"), () => {
+        shot.locks.field[fieldKey] = !shot.locks.field[fieldKey];
+        renderDoc();
+        renderJson();
+        persist(shot.locks.field[fieldKey] ? t("msg.locked") : t("msg.unlocked"));
+      })
+    );
+  }
+  row.appendChild(acts);
+
+  row.addEventListener("click", () => {
+    state.field = fieldKey;
+    state.tab = section.id;
+    persistQuiet();
+    renderDoc();
+    renderTags();
+  });
+
+  return row;
+}
+
+function buildSubjectsBlock(section, shot) {
+  const wrap = document.createElement("div");
+  wrap.className = "doc-subjects";
+  const sectionLocked = Boolean(shot.locks.section[section.id]);
+
+  shot.data.subjects.forEach((subject, index) => {
+    const card = document.createElement("div");
+    card.className = "doc-subject";
+
+    const head = document.createElement("div");
+    head.className = "doc-subject-head";
+    const label = document.createElement("strong");
+    label.textContent = `${t("sec.subjects")} ${String(index + 1).padStart(2, "0")}`;
+    head.appendChild(label);
+
+    if (!sectionLocked) {
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "chip-x";
+      rm.innerHTML = "&times;";
+      rm.title = t("btn.remove");
+      rm.addEventListener("click", () => {
+        shot.data.subjects.splice(index, 1);
+        renderDoc();
+        renderJson();
+        persist(t("msg.removedSubject"));
+      });
+      head.appendChild(rm);
+    }
+    card.appendChild(head);
+
+    section.fields.forEach((field) => {
+      const fieldKey = `subjects.${field.key}`;
+      const row = document.createElement("div");
+      row.className = "doc-row doc-row--field";
+      row.dataset.fieldKey = `${fieldKey}.${index}`;
+
+      const key = document.createElement("span");
+      key.className = "doc-key";
+      key.textContent = `${field.key}:`;
+      key.title = t(field.label);
+      row.appendChild(key);
+
+      const val = document.createElement("div");
+      val.className = "doc-val";
+      const input = document.createElement("input");
+      input.className = "doc-input";
+      input.type = "text";
+      input.value = subject[field.key] ?? "";
+      input.placeholder = field.ph ? t(field.ph) : "";
+      input.disabled = sectionLocked;
+      input.addEventListener("input", () => {
+        subject[field.key] = input.value;
+        renderJson();
+        renderWarn();
+        persistQuiet();
+      });
+      input.addEventListener("focus", () => {
+        state.field = fieldKey;
+        persistQuiet();
+        renderTags();
+      });
+      val.appendChild(input);
+      row.appendChild(val);
+
+      const acts = document.createElement("div");
+      acts.className = "doc-acts";
+      acts.appendChild(
+        docAction("eye", fieldEnabled(shot, "subjects", field.key), t("tree.toggleTip"), () => {
+          const now = fieldEnabled(shot, "subjects", field.key);
+          setFieldEnabled(shot, "subjects", field.key, !now);
+          renderDoc();
+          renderJson();
+          renderWarn();
+          persist(now ? t("msg.excluded") : t("msg.included"));
+        })
+      );
+      acts.appendChild(
+        docAction("lock", Boolean(shot.locks.field[fieldKey]), t("tree.lockTip"), () => {
+          shot.locks.field[fieldKey] = !shot.locks.field[fieldKey];
+          renderDoc();
+          renderJson();
+          persist(shot.locks.field[fieldKey] ? t("msg.locked") : t("msg.unlocked"));
+        })
+      );
+      row.appendChild(acts);
+
+      row.addEventListener("click", () => {
+        state.field = fieldKey;
+        persistQuiet();
+        renderTags();
+        renderDoc();
+      });
+
+      card.appendChild(row);
+    });
+
+    wrap.appendChild(card);
+  });
+
+  if (!sectionLocked) {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "btn btn--sm";
+    add.textContent = t("btn.addSubject");
+    add.addEventListener("click", () => {
+      shot.data.subjects.push(blankSubject());
+      renderDoc();
+      renderJson();
+      persist(t("msg.addedSubject"));
+    });
+    wrap.appendChild(add);
+  }
+
+  return wrap;
+}
+
+function download(name, text, type) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`${t("msg.downloadToast")} ${name}`);
 }
 
 function renderShotList() {
@@ -868,246 +1563,35 @@ function renderShotList() {
   });
 }
 
-function renderPanels() {
-  const shot = activeShot();
-  el.tabs.innerHTML = "";
-  el.panels.innerHTML = "";
+/* ── outline tree ─────────────────────────────────────── */
 
-  if (!shot) {
-    el.editorTitle.textContent = "—";
-    el.editorMeta.textContent = "";
-    return;
-  }
+const EYE_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3 3.6"/><path d="M6.2 7.4A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.2-.9"/></svg>';
 
-  el.editorTitle.textContent = shot.data.meta.name || "—";
-  el.editorMeta.textContent = shot.data.meta.aspect_ratio || "";
-
-  SCHEMA.forEach((section) => {
-    const active = state.tab === section.id;
-
-    const tab = document.createElement("button");
-    tab.className = `tab${active ? " is-active" : ""}`;
-    tab.type = "button";
-    tab.dataset.tab = section.id;
-    tab.setAttribute("role", "tab");
-    tab.textContent = t(`sec.${section.id}`);
-    if (!section.alwaysEmitted && !shot.enabled[section.id]) tab.classList.add("is-off");
-    tab.addEventListener("click", () => {
-      state.tab = section.id;
-      persistQuiet();
-      renderPanels();
-    });
-    el.tabs.appendChild(tab);
-
-    const panel = document.createElement("div");
-    panel.className = `panel${active ? " is-active" : ""}`;
-    panel.dataset.panel = section.id;
-
-    if (section.id === "meta") {
-      panel.appendChild(buildFieldsCard(section, shot));
-    } else if (section.type === "subjects") {
-      panel.appendChild(buildSubjectsCard(section, shot));
-    } else {
-      panel.appendChild(buildFieldsCard(section, shot));
-    }
-
-    el.panels.appendChild(panel);
-  });
+function fieldEnabled(shot, sectionId, key) {
+  return shot.fields[`${sectionId}.${key}`] !== false;
 }
 
-function makeLockButton(shot, type, key, onChange) {
+function setFieldEnabled(shot, sectionId, key, on) {
+  shot.fields[`${sectionId}.${key}`] = on;
+}
+
+function treeAction(kind, active, title, onClick) {
   const b = document.createElement("button");
   b.type = "button";
-  const on = Boolean(shot.locks[type][key]);
-  b.className = `lock${on ? " is-on" : ""}`;
-  b.innerHTML = on ? LOCK_ON : LOCK_OFF;
-  b.setAttribute("aria-pressed", String(on));
-  b.title = t("hint.preserve");
-  b.dataset.lockType = type;
-  b.dataset.lockKey = key;
+  b.className = `tree-act tree-act--${kind}${active ? " is-on" : ""}`;
+  b.title = title;
+  b.setAttribute("aria-pressed", String(active));
+  b.innerHTML =
+    kind === "eye" ? (active ? EYE_ON : EYE_OFF) : active ? LOCK_ON : LOCK_OFF;
   b.addEventListener("click", (event) => {
-    event.preventDefault();
     event.stopPropagation();
-    const was = Boolean(shot.locks[type][key]);
-    shot.locks[type][key] = !was;
-    renderJson();
-    persist(was ? t("msg.unlocked") : t("msg.locked"));
-    onChange();
+    onClick();
   });
   return b;
 }
 
-function makeSectionToggle(shot, sectionId, onChange) {
-  const wrap = document.createElement("label");
-  wrap.className = "sec-switch";
-  const on = Boolean(shot.enabled[sectionId]);
-
-  const input = document.createElement("input");
-  input.type = "checkbox";
-  input.checked = on;
-
-  const track = document.createElement("span");
-  track.className = "sec-switch-track";
-
-  const text = document.createElement("span");
-  text.className = "sec-switch-label";
-  text.textContent = t("switch.inOutput");
-
-  wrap.classList.toggle("is-on", on);
-  input.addEventListener("change", (event) => {
-    shot.enabled[sectionId] = event.target.checked;
-    wrap.classList.toggle("is-on", event.target.checked);
-    renderJson();
-    persist(event.target.checked ? t("msg.included") : t("msg.excluded"));
-    onChange();
-  });
-
-  wrap.append(input, track, text);
-  return wrap;
-}
-
-function buildFieldsCard(section, shot) {
-  const card = document.createElement("div");
-  card.className = "card";
-  const sectionLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
-  if (sectionLocked) card.classList.add("is-locked");
-
-  const head = document.createElement("div");
-  head.className = "card-head";
-  if (section.lockable !== false) {
-    head.appendChild(makeLockButton(shot, "section", section.id, () => renderPanels()));
-  }
-  const h3 = document.createElement("h3");
-  h3.textContent = t(`sec.${section.id}`);
-  head.appendChild(h3);
-  if (section.alwaysEmitted) {
-    const hint = document.createElement("span");
-    hint.className = "card-hint";
-    hint.textContent = t("hint.alwaysEmitted");
-    head.appendChild(hint);
-  } else {
-    head.appendChild(makeSectionToggle(shot, section.id, () => renderPanels()));
-  }
-  card.appendChild(head);
-
-  const grid = document.createElement("div");
-  grid.className = "fields";
-  section.fields.forEach((field) => grid.appendChild(buildField(section, field, shot)));
-  card.appendChild(grid);
-
-  if (section.alwaysEmitted) {
-    const note = document.createElement("p");
-    note.className = "card-hint card-hint--block";
-    note.textContent = t("hint.noDuplicates");
-    card.appendChild(note);
-  }
-
-  if (section.id === "negative") {
-    const hint = document.createElement("p");
-    hint.className = "card-hint card-hint--block";
-    hint.textContent = t("hint.preserve");
-    card.appendChild(hint);
-  }
-
-  return card;
-}
-
-function buildField(section, field, shot) {
-  const fieldLockKey = `${section.id}.${field.key}`;
-  const wrapper = document.createElement("div");
-  wrapper.className = "field";
-  if (field.span) wrapper.classList.add("field-span");
-
-  const label = document.createElement("span");
-  label.className = "field-label";
-  label.textContent = t(field.label);
-
-  const sectionLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
-  const fieldLocked = Boolean(shot.locks.field[fieldLockKey]);
-  const locked = sectionLocked || fieldLocked;
-
-  if (section.lockable !== false) {
-    label.appendChild(makeLockButton(shot, "field", fieldLockKey, () => renderPanels()));
-    wrapper.classList.toggle("is-locked", locked);
-  }
-  wrapper.appendChild(label);
-
-  const value = getFieldValue(shot, section, field);
-
-  if (field.type === "list" || field.type === "colors") {
-    wrapper.appendChild(
-      buildListEditor(field, value, locked, field.type === "colors", (next) => {
-        setFieldValue(shot, section, field, next);
-        renderJson();
-        renderWarn();
-        persistQuiet();
-      })
-    );
-    if (!locked) {
-      wrapper.appendChild(
-        buildInlineAdd(shot, section, field, (text) => {
-          setFieldValue(shot, section, field, [...getFieldValue(shot, section, field), text]);
-          renderPanels();
-          renderJson();
-          renderWarn();
-          persist(t("msg.addedItem"));
-        })
-      );
-    }
-    return wrapper;
-  }
-
-  let control;
-  if (field.type === "select") {
-    control = document.createElement("select");
-    control.className = "input";
-    (field.options || []).forEach((opt) => {
-      const o = document.createElement("option");
-      o.value = opt;
-      o.textContent = opt || "—";
-      control.appendChild(o);
-    });
-    control.value = value ?? "";
-  } else if (field.type === "textarea") {
-    control = document.createElement("textarea");
-    control.className = "textarea";
-    control.rows = field.rows || 3;
-  } else {
-    control = document.createElement("input");
-    control.className = "input";
-    control.type = field.type === "number" ? "number" : "text";
-    if (field.step) control.step = String(field.step);
-    if (field.min !== undefined) control.min = String(field.min);
-    if (field.max !== undefined) control.max = String(field.max);
-    if (field.list) control.setAttribute("list", field.list);
-    control.value = value ?? "";
-  }
-
-  if (field.type !== "select") control.value = value ?? "";
-  if (field.ph) control.placeholder = t(field.ph);
-  control.disabled = locked;
-  control.addEventListener("input", (event) => {
-    setFieldValue(shot, section, field, event.target.value);
-    renderJson();
-    renderWarn();
-    persistQuiet();
-    if (field.key === "name") {
-      el.editorTitle.textContent = event.target.value || "—";
-      renderShotList();
-    }
-  });
-  if (field.type === "select") {
-    control.addEventListener("change", (event) => {
-      setFieldValue(shot, section, field, event.target.value);
-      renderJson();
-      persistQuiet();
-    });
-  }
-
-  wrapper.appendChild(control);
-  return wrapper;
-}
-
+/* One row = one YAML key: value pair, editable. */
 function buildInlineAdd(shot, section, field, onAdd) {
   const group = document.createElement("div");
   group.className = "inline-add";
@@ -1267,103 +1751,6 @@ function buildListEditor(field, items, disabled, swatch, onChange) {
   return box;
 }
 
-function buildSubjectsCard(section, shot) {
-  const card = document.createElement("div");
-  card.className = "card";
-  const sectionLocked = Boolean(shot.locks.section[section.id]);
-  if (sectionLocked) card.classList.add("is-locked");
-
-  const head = document.createElement("div");
-  head.className = "card-head";
-  head.appendChild(makeLockButton(shot, "section", section.id, () => renderPanels()));
-
-  const h3 = document.createElement("h3");
-  h3.textContent = t("sec.subjects");
-  head.appendChild(h3);
-  head.appendChild(makeSectionToggle(shot, section.id, () => renderPanels()));
-
-  const addBtn = document.createElement("button");
-  addBtn.type = "button";
-  addBtn.className = "btn btn--sm";
-  addBtn.textContent = t("btn.addSubject");
-  addBtn.disabled = sectionLocked;
-  addBtn.addEventListener("click", () => {
-    shot.data.subjects.push(blankSubject());
-    renderPanels();
-    renderJson();
-    persist(t("msg.addedSubject"));
-  });
-  head.appendChild(addBtn);
-  card.appendChild(head);
-
-  const list = document.createElement("div");
-
-  if (!shot.data.subjects.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-node";
-    empty.textContent = t("empty.noSubjects");
-    list.appendChild(empty);
-  }
-
-  shot.data.subjects.forEach((subject, index) => {
-    const wrap = document.createElement("article");
-    wrap.className = "subject";
-
-    const sHead = document.createElement("div");
-    sHead.className = "subject-head";
-    const title = document.createElement("strong");
-    title.textContent = `${t("sec.subjects")} ${String(index + 1).padStart(2, "0")}`;
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "btn btn--danger btn--sm";
-    remove.textContent = "✕";
-    remove.title = t("btn.remove");
-    remove.disabled = sectionLocked;
-    remove.addEventListener("click", () => {
-      shot.data.subjects.splice(index, 1);
-      renderPanels();
-      renderJson();
-      persist(t("msg.removedSubject"));
-    });
-    sHead.append(title, remove);
-    wrap.appendChild(sHead);
-
-    const grid = document.createElement("div");
-    grid.className = "fields fields--2";
-
-    section.fields.forEach((field) => {
-      const cell = document.createElement("div");
-      cell.className = "field";
-
-      const label = document.createElement("span");
-      label.className = "field-label";
-      label.textContent = t(field.label);
-
-      const input = document.createElement("input");
-      input.className = "input";
-      input.type = "text";
-      input.value = subject[field.key] ?? "";
-      input.placeholder = field.ph ? t(field.ph) : "";
-      input.disabled = sectionLocked;
-      input.addEventListener("input", (event) => {
-        subject[field.key] = event.target.value;
-        renderJson();
-        renderWarn();
-        persistQuiet();
-      });
-
-      cell.append(label, input);
-      grid.appendChild(cell);
-    });
-
-    wrap.appendChild(grid);
-    list.appendChild(wrap);
-  });
-
-  card.appendChild(list);
-  return card;
-}
-
 /* ── data access ──────────────────────────────────────── */
 
 function getFieldValue(shot, section, field) {
@@ -1416,15 +1803,25 @@ function buildJson(shot) {
     return Number.isNaN(v) ? null : v;
   };
 
-  const out = {
-    name: d.meta.name,
-    description: d.meta.description,
-    target_model: d.meta.target_model,
-    aspect_ratio: d.meta.aspect_ratio,
-    mode: d.meta.mode,
-    strength: num(d.meta.strength),
-    seed: d.meta.seed === "" || d.meta.seed === null ? -1 : num(d.meta.seed),
-    guidance_scale: num(d.meta.guidance_scale)
+  const isOn = (sectionId, fieldKey) => fieldEnabled(shot, sectionId, fieldKey);
+
+  /* Build one section object, dropping keys the user switched off. */
+  const buildSection = (sectionId) => {
+    const section = SCHEMA.find((s) => s.id === sectionId);
+    const out = {};
+    section.fields.forEach((field) => {
+      if (!isOn(sectionId, field.key)) return;
+      let value = d[sectionId][field.key];
+      if (field.type === "number") {
+        value = num(value);
+      } else if (field.type === "colors") {
+        value = shot.locks.section[sectionId]
+          ? value
+          : (value || []).map((hex) => ({ hex: normalizeHex(hex) || hex, name: nearestColorName(hex) || "" }));
+      }
+      out[field.key] = guard(value, sectionId, field.key);
+    });
+    return out;
   };
 
   const sectionGuard = (sectionId) => {
@@ -1433,127 +1830,61 @@ function buildJson(shot) {
     return true;
   };
 
+  /* meta is flattened at the root */
+  const out = {};
+  SCHEMA.find((s) => s.id === "meta").fields.forEach((field) => {
+    if (!isOn("meta", field.key)) return;
+    let value = d.meta[field.key];
+    if (field.type === "number") value = field.key === "seed" && (value === "" || value === null) ? -1 : num(value);
+    out[field.key] = value;
+  });
+
   if (shot.enabled.scene) {
-    out.scene = sectionGuard("scene")
-      ? "[Preserve Original]"
-      : {
-          description: guard(d.scene.description, "scene", "description"),
-          action: guard(d.scene.action, "scene", "action"),
-          mood: guard(d.scene.mood, "scene", "mood")
-        };
+    out.scene = sectionGuard("scene") ? "[Preserve Original]" : buildSection("scene");
   }
 
   if (shot.enabled.subjects) {
+    const fieldsOn = SCHEMA.find((s) => s.id === "subjects").fields.filter((f) =>
+      isOn("subjects", f.key)
+    );
     out.subjects = sectionGuard("subjects")
       ? ["[Preserve Original]"]
-      : d.subjects.map((s) => ({
-          subject: s.subject,
-          outfit: s.outfit,
-          expression: s.expression,
-          pose: s.pose
-        }));
+      : d.subjects.map((s) => {
+          const entry = {};
+          fieldsOn.forEach((f) => (entry[f.key] = s[f.key]));
+          return entry;
+        });
   }
 
-  if (shot.enabled.environment) {
-    out.environment = sectionGuard("environment")
-      ? "[Preserve Original]"
-      : {
-          location: guard(d.environment.location, "environment", "location"),
-          weather: guard(d.environment.weather, "environment", "weather"),
-          time_of_day: guard(d.environment.time_of_day, "environment", "time_of_day"),
-          entourage: guard(d.environment.entourage, "environment", "entourage")
-        };
-  }
-
-  if (shot.enabled.composition) {
-    out.composition = sectionGuard("composition")
-      ? "[Preserve Original]"
-      : {
-          framing: guard(d.composition.framing, "composition", "framing"),
-          focal_point: guard(d.composition.focal_point, "composition", "focal_point"),
-          depth_of_field: guard(d.composition.depth_of_field, "composition", "depth_of_field")
-        };
-  }
-
-  if (shot.enabled.camera) {
-    out.camera = sectionGuard("camera")
-      ? "[Preserve Original]"
-      : {
-          camera_type: guard(d.camera.camera_type, "camera", "camera_type"),
-          angle: guard(d.camera.angle, "camera", "angle"),
-          lens: guard(d.camera.lens, "camera", "lens"),
-          focal_length: guard(d.camera.focal_length, "camera", "focal_length"),
-          aperture: guard(d.camera.aperture, "camera", "aperture"),
-          shutter_speed: guard(d.camera.shutter_speed, "camera", "shutter_speed"),
-          height: guard(d.camera.height, "camera", "height"),
-          shot_type: guard(d.camera.shot_type, "camera", "shot_type")
-        };
-  }
-
-  if (shot.enabled.lighting) {
-    out.lighting = sectionGuard("lighting")
-      ? "[Preserve Original]"
-      : {
-          light_source: guard(d.lighting.light_source, "lighting", "light_source"),
-          direction: guard(d.lighting.direction, "lighting", "direction"),
-          color_palette: guard(
-            shot.locks.section.lighting
-              ? d.lighting.color_palette
-              : d.lighting.color_palette.map((hex) => ({
-                  hex: normalizeHex(hex) || hex,
-                  name: nearestColorName(hex) || ""
-                })),
-            "lighting",
-            "color_palette"
-          )
-        };
-  }
-
-  if (shot.enabled.style) {
-    out.style = sectionGuard("style")
-      ? "[Preserve Original]"
-      : {
-          art_movement: guard(d.style.art_movement, "style", "art_movement"),
-          reference_style: guard(d.style.reference_style, "style", "reference_style"),
-          artist_reference: guard(d.style.artist_reference, "style", "artist_reference")
-        };
-  }
-
-  if (shot.enabled.rendering) {
-    out.rendering = sectionGuard("rendering")
-      ? "[Preserve Original]"
-      : {
-          engine: guard(d.rendering.engine, "rendering", "engine"),
-          resolution: guard(d.rendering.resolution, "rendering", "resolution"),
-          detail_level: guard(d.rendering.detail_level, "rendering", "detail_level"),
-          global_illumination: guard(d.rendering.global_illumination, "rendering", "global_illumination"),
-          dynamic_range: guard(d.rendering.dynamic_range, "rendering", "dynamic_range")
-        };
-  }
+  ["environment", "composition", "camera", "lighting", "style", "rendering"].forEach((id) => {
+    if (!shot.enabled[id]) return;
+    out[id] = sectionGuard(id) ? "[Preserve Original]" : buildSection(id);
+  });
 
   const cn = d.controlnet;
+  const cnOn = (k) => isOn("controlnet", k);
   if (shot.enabled.controlnet && (cn.input_image || cn.control_type || cn.control_weight !== "")) {
-    out.reference = sectionGuard("controlnet")
-      ? "[Preserve Original]"
-      : {
-          input_image: guard(cn.input_image, "controlnet", "input_image"),
-          control_type: guard(cn.control_type, "controlnet", "control_type"),
-          control_weight: guard(num(cn.control_weight), "controlnet", "control_weight")
-        };
+    const ref = {};
+    if (cnOn("input_image")) ref.input_image = guard(cn.input_image, "controlnet", "input_image");
+    if (cnOn("control_type")) ref.control_type = guard(cn.control_type, "controlnet", "control_type");
+    if (cnOn("control_weight")) ref.control_weight = guard(num(cn.control_weight), "controlnet", "control_weight");
+    out.reference = sectionGuard("controlnet") ? "[Preserve Original]" : ref;
   }
 
   if (shot.enabled.negative) {
-    out.negative_prompt = sectionGuard("negative") ? ["[Preserve Original]"] : [...d.negative];
+    const negativeOn = isOn("negative", "negative_prompt");
+    if (negativeOn) {
+      out.negative_prompt = sectionGuard("negative") ? ["[Preserve Original]"] : [...d.negative];
+    }
   }
 
   if (shot.enabled.other) {
-    out.other = sectionGuard("other")
-      ? "[Preserve Original]"
-      : {
-          text_in_image: guard(d.other.text_in_image, "other", "text_in_image"),
-          references: guard(d.other.references, "other", "references"),
-          notes: guard(d.other.notes, "other", "notes")
-        };
+    const otherOn = (k) => isOn("other", k);
+    const other = {};
+    if (otherOn("text_in_image")) other.text_in_image = guard(d.other.text_in_image, "other", "text_in_image");
+    if (otherOn("references")) other.references = guard(d.other.references, "other", "references");
+    if (otherOn("notes")) other.notes = guard(d.other.notes, "other", "notes");
+    if (Object.keys(other).length) out.other = sectionGuard("other") ? "[Preserve Original]" : other;
   }
 
   if (preserve.length) {
@@ -1563,6 +1894,7 @@ function buildJson(shot) {
 
   return out;
 }
+
 
 /* ── language warning ─────────────────────────────────── */
 
@@ -1634,6 +1966,7 @@ function blankShot(index) {
     id: `s${Date.now()}${Math.floor(Math.random() * 100000)}`,
     data,
     enabled,
+    fields: {},
     locks: { section: {}, field: {} }
   };
 }
@@ -1865,6 +2198,7 @@ function normalizeShot(raw, fallbackName) {
 
   if (raw.locks && raw.locks.section) shot.locks.section = { ...raw.locks.section };
   if (raw.locks && raw.locks.field) shot.locks.field = { ...raw.locks.field };
+  if (raw.fields && typeof raw.fields === "object") shot.fields = { ...raw.fields };
 
   return shot;
 }
@@ -1933,18 +2267,8 @@ function toYaml(value, indent = 0) {
 
 /* ── output ───────────────────────────────────────────── */
 
+/* No preview panel any more: the form itself is the document view. */
 function renderJson() {
-  const shot = activeShot();
-  if (!shot) {
-    el.jsonPreview.textContent = "{}";
-    el.yamlPreview.textContent = "";
-    el.jsonMeta.textContent = "";
-    return;
-  }
-  const obj = buildJson(shot);
-  el.jsonPreview.innerHTML = highlight(JSON.stringify(obj, null, 2));
-  el.yamlPreview.innerHTML = highlightYaml(toYaml(obj));
-  el.jsonMeta.textContent = `${Object.keys(obj).length} ${t("keys")}`;
   renderWarn();
 }
 

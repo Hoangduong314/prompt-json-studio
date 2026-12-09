@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Prompt JSON Studio</title>
-    <meta name="description" content="Build image-generation prompts as structured JSON or YAML. Eleven sections, per-field locks, live output, English and Vietnamese UI." />
+    <meta name="description" content="Build image-generation prompts as a YAML-like tree. Toggle and lock any key, fill values from tags, save setting patterns." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -56,6 +56,9 @@
           <button class="btn" id="copyBtn" type="button" data-i18n="btn.copy" data-i18n-title="btn.copy.title">
             Copy
           </button>
+          <button class="btn" id="jsonBtn" type="button" data-i18n="btn.json" data-i18n-title="btn.json.title">
+            JSON
+          </button>
           <button class="btn btn--primary" id="downloadBtn" type="button" data-i18n="btn.download" data-i18n-title="btn.download.title">
             Download
           </button>
@@ -67,39 +70,52 @@
           <span class="warn-dot" aria-hidden="true"></span>
           <span id="warnText"></span>
         </div>
-        <aside class="col shots">
+
+        <!-- ── patterns ───────────────────────────────── -->
+        <aside class="col nav">
           <div class="col-head">
             <h2 data-i18n="col.shots">Shots</h2>
             <button class="btn btn--sm" id="addShotBtn" type="button" data-i18n="btn.addShot">Add shot</button>
           </div>
-          <div class="col-body">
+          <div class="shots-strip">
             <div class="frames" id="shotList"></div>
+          </div>
+
+          <div class="col-head col-head--sub">
+            <h2 data-i18n="col.patterns">Patterns</h2>
+            <button class="btn btn--sm" id="savePatternBtn" type="button" data-i18n="btn.savePattern" data-i18n-title="btn.savePattern.title">
+              Save
+            </button>
+          </div>
+          <div class="col-body">
+            <div class="pattern-list" id="patternList"></div>
           </div>
         </aside>
 
+        <!-- ── document tree ──────────────────────────── -->
         <section class="col editor">
           <div class="col-head">
             <h2 id="editorTitle">—</h2>
             <span class="count" id="editorMeta"></span>
           </div>
-          <div class="tabs" id="tabs" role="tablist"></div>
-          <div class="col-body" id="panels"></div>
+          <div class="col-body">
+            <div class="doc" id="doc"></div>
+          </div>
         </section>
 
-        <aside class="col output">
+        <!-- ── value tags ─────────────────────────────── -->
+        <aside class="col tags">
           <div class="col-head">
-            <h2 data-i18n="col.output">Output</h2>
-            <div class="seg" id="viewSwitch" role="group" aria-label="Output format">
-              <button class="seg-btn" data-view="yaml" type="button">YAML</button>
-              <button class="seg-btn" data-view="json" type="button">JSON</button>
+            <h2 data-i18n="col.tags">Value tags</h2>
+            <span class="count" id="tagTarget"></span>
+          </div>
+          <div class="col-body">
+            <p class="tag-hint" id="tagHint" data-i18n="tags.hint">Select a key in the tree, then tap a tag to fill it.</p>
+            <div class="tag-list" id="tagList"></div>
+            <div class="tag-add is-hidden" id="tagAdd">
+              <input class="input" id="tagNewInput" type="text" placeholder="New value tag" data-i18n-ph="tags.newPlaceholder" />
+              <button class="btn btn--sm" id="tagAddBtn" type="button" data-i18n="btn.add">Add</button>
             </div>
-            <span class="count" id="jsonMeta"></span>
-          </div>
-          <div class="json-wrap" id="viewYaml">
-            <pre class="json yaml" id="yamlPreview"></pre>
-          </div>
-          <div class="json-wrap is-hidden" id="viewJson">
-            <pre class="json" id="jsonPreview">{}</pre>
           </div>
         </aside>
       </main>
