@@ -1,208 +1,613 @@
 /* Prompt JSON Studio
- * Browser port of the "Prompt Tools JSON Builder" Chrome extension.
- * chrome.storage.local -> localStorage, chrome.downloads -> anchor download.
- * JSON shape, lock semantics and import normalisation are preserved 1:1.
+ * Schema-driven image-prompt builder.
+ * Sections are deliberately non-overlapping: camera angle lives only in Camera,
+ * scene layering only in Composition, aesthetic style only in Style, technical
+ * output quality only in Rendering. All output keys are snake_case.
+ * English + Vietnamese UI, JSON / YAML output, per-field preserve locks.
  */
 
-const STORAGE_KEY = "prompt-json-studio-v1";
+const STORAGE_KEY = "prompt-json-studio-v3";
 
-const SECTION_TOGGLES = [
-  { key: "sceneEnabled", label: "Scene" },
-  { key: "subjectsEnabled", label: "Subjects" },
-  { key: "environmentEnabled", label: "Environment" },
-  { key: "lightingEnabled", label: "Lighting" },
-  { key: "cameraEnabled", label: "Camera" },
-  { key: "styleEnabled", label: "Style" },
-  { key: "compositionEnabled", label: "Composition" },
-  { key: "renderingEnabled", label: "Rendering" },
-  { key: "modificationsEnabled", label: "Modifications" }
+/* ── colour names ─────────────────────────────────────── */
+
+const COLOR_NAMES = [
+  ["white", "#FFFFFF"], ["off-white", "#F5F2ED"], ["ivory", "#F2EDE6"],
+  ["light grey", "#D9DDE0"], ["silver", "#C0C6CB"], ["grey", "#8B9399"],
+  ["charcoal grey", "#3A4046"], ["near-black", "#1B1E21"], ["black", "#0A0B0C"],
+  ["warm sand", "#E4D3B8"], ["beige", "#D8C6A8"], ["tan", "#C4A177"],
+  ["terracotta", "#C0693F"], ["rust", "#9C4A2A"], ["brick red", "#A33B32"],
+  ["crimson", "#B32D3C"], ["rose", "#D98E9B"], ["blush pink", "#EBC3C0"],
+  ["amber", "#E3A44E"], ["golden ochre", "#C99A3F"], ["mustard", "#B48A2A"],
+  ["olive", "#6E6B3A"], ["forest green", "#2F5236"], ["sage green", "#93A48B"],
+  ["moss green", "#4E6B4A"], ["teal", "#2C6E6B"], ["cyan", "#4FA8B5"],
+  ["sky blue", "#A0C4D8"], ["steel blue", "#5F82A0"], ["navy", "#22314D"],
+  ["indigo", "#37427A"], ["violet", "#6E5AA0"], ["plum", "#5C3A52"],
+  ["mauve", "#A98BA0"], ["warm wood", "#C08B5C"], ["oak", "#A87A4E"],
+  ["concrete", "#B5B2AC"], ["stone grey", "#A9A49B"], ["slate", "#54606A"],
+  ["copper", "#A9663D"], ["bronze", "#8A6A3F"], ["glass green", "#A8C4BD"]
 ];
 
-const LIST_BINDINGS = [
-  { containerId: "colorPaletteList", inputId: "newColorValue", path: ["prompt", "colorPalette"], swatch: true },
-  { containerId: "environmentGroundElements", inputId: "newGroundElement", path: ["prompt", "environment", "groundElements"] },
-  { containerId: "environmentVegetation", inputId: "newVegetation", path: ["prompt", "environment", "vegetation"] },
-  { containerId: "environmentBackgroundElements", inputId: "newBackgroundElement", path: ["prompt", "environment", "backgroundElements"] },
-  { containerId: "compositionForeground", inputId: "newCompositionForeground", path: ["prompt", "composition", "foreground"] }
+const HEX_RE = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+function normalizeHex(value) {
+  const raw = String(value || "").trim();
+  if (!HEX_RE.test(raw)) return null;
+  let hex = raw.startsWith("#") ? raw.slice(1) : raw;
+  if (hex.length === 3) hex = hex.split("").map((c) => c + c).join("");
+  return `#${hex.toUpperCase()}`;
+}
+
+function hexToRgb(hex) {
+  const h = normalizeHex(hex);
+  if (!h) return null;
+  return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+}
+
+function nearestColorName(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return null;
+  let best = null;
+  let bestDist = Infinity;
+  COLOR_NAMES.forEach(([name, ref]) => {
+    const r = hexToRgb(ref);
+    const dist = (rgb[0] - r[0]) ** 2 + (rgb[1] - r[1]) ** 2 + (rgb[2] - r[2]) ** 2;
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = name;
+    }
+  });
+  return best;
+}
+
+/* ── schema ───────────────────────────────────────────── */
+
+const SCHEMA = [
+  {
+    id: "meta",
+    alwaysEmitted: true,
+    lockable: false,
+    fields: [
+      { key: "name", type: "text", label: "meta.name", ph: "meta.name.ph" },
+      { key: "description", type: "textarea", rows: 2, span: true, label: "meta.description", ph: "meta.description.ph" },
+      { key: "target_model", type: "text", label: "meta.targetModel", ph: "meta.targetModel.ph" },
+      { key: "aspect_ratio", type: "text", label: "meta.aspectRatio", ph: "16:9", list: "aspectRatios" },
+      { key: "mode", type: "select", label: "meta.mode", options: ["txt2img", "img2img", "inpaint", "controlnet"] },
+      { key: "strength", type: "number", step: 0.05, min: 0, max: 1, label: "meta.strength", ph: "1" },
+      { key: "seed", type: "number", label: "meta.seed", ph: "-1" },
+      { key: "guidance_scale", type: "number", step: 0.5, min: 0, max: 30, label: "meta.cfg", ph: "7" }
+    ]
+  },
+  {
+    id: "scene",
+    fields: [
+      { key: "description", type: "textarea", rows: 3, span: true, label: "scene.description", ph: "scene.description.ph" },
+      { key: "action", type: "textarea", rows: 2, span: true, label: "scene.action", ph: "scene.action.ph" },
+      { key: "mood", type: "text", label: "scene.mood", ph: "scene.mood.ph" }
+    ]
+  },
+  {
+    id: "subjects",
+    type: "subjects",
+    fields: [
+      { key: "subject", type: "text", label: "subjects.subject", ph: "subjects.subject.ph" },
+      { key: "outfit", type: "text", label: "subjects.outfit", ph: "subjects.outfit.ph" },
+      { key: "expression", type: "text", label: "subjects.expression", ph: "subjects.expression.ph" },
+      { key: "pose", type: "text", label: "subjects.pose", ph: "subjects.pose.ph" }
+    ]
+  },
+  {
+    id: "environment",
+    fields: [
+      { key: "location", type: "text", span: true, label: "environment.location", ph: "environment.location.ph" },
+      { key: "weather", type: "text", label: "environment.weather", ph: "environment.weather.ph" },
+      { key: "time_of_day", type: "text", label: "environment.timeOfDay", ph: "environment.timeOfDay.ph" },
+      { key: "entourage", type: "list", span: true, label: "environment.entourage", ph: "environment.entourage.ph" }
+    ]
+  },
+  {
+    id: "composition",
+    fields: [
+      { key: "framing", type: "text", span: true, label: "composition.framing", ph: "composition.framing.ph" },
+      { key: "focal_point", type: "text", label: "composition.focalPoint", ph: "composition.focalPoint.ph" },
+      { key: "depth_of_field", type: "text", label: "composition.depthOfField", ph: "composition.depthOfField.ph" }
+    ]
+  },
+  {
+    id: "camera",
+    fields: [
+      { key: "camera_type", type: "text", label: "camera.cameraType", ph: "camera.cameraType.ph" },
+      { key: "angle", type: "text", label: "camera.angle", ph: "camera.angle.ph" },
+      { key: "lens", type: "text", label: "camera.lens", ph: "camera.lens.ph" },
+      { key: "focal_length", type: "text", label: "camera.focalLength", ph: "camera.focalLength.ph" },
+      { key: "aperture", type: "text", label: "camera.aperture", ph: "camera.aperture.ph" },
+      { key: "shutter_speed", type: "text", label: "camera.shutterSpeed", ph: "camera.shutterSpeed.ph" },
+      { key: "height", type: "text", label: "camera.height", ph: "camera.height.ph" },
+      { key: "shot_type", type: "text", label: "camera.shotType", ph: "camera.shotType.ph" }
+    ]
+  },
+  {
+    id: "lighting",
+    fields: [
+      { key: "light_source", type: "text", label: "lighting.lightSource", ph: "lighting.lightSource.ph" },
+      { key: "direction", type: "text", label: "lighting.direction", ph: "lighting.direction.ph" },
+      { key: "color_palette", type: "colors", span: true, label: "lighting.colorPalette", ph: "lighting.colorPalette.ph" }
+    ]
+  },
+  {
+    id: "style",
+    fields: [
+      { key: "art_movement", type: "text"                     , label: "style.artMovement", ph: "style.artMovement.ph" },
+      { key: "reference_style", type: "text", label: "style.referenceStyle", ph: "style.referenceStyle.ph" },
+      { key: "artist_reference", type: "text", span: true, label: "style.artistReference", ph: "style.artistReference.ph" }
+    ]
+  },
+  {
+    id: "rendering",
+    fields: [
+      { key: "engine", type: "text", label: "rendering.engine", ph: "rendering.engine.ph" },
+      { key: "resolution", type: "text", label: "rendering.resolution", ph: "rendering.resolution.ph" },
+      { key: "detail_level", type: "text", span: true, label: "rendering.detailLevel", ph: "rendering.detailLevel.ph" },
+      { key: "global_illumination", type: "text", label: "rendering.globalIllumination", ph: "rendering.globalIllumination.ph" },
+      { key: "dynamic_range", type: "text", label: "rendering.dynamicRange", ph: "rendering.dynamicRange.ph" }
+    ]
+  },
+  {
+    id: "controlnet",
+    fields: [
+      { key: "input_image", type: "text", span: true, label: "controlnet.inputImage", ph: "controlnet.inputImage.ph" },
+      { key: "control_type", type: "select", label: "controlnet.controlType", options: ["", "canny", "depth", "mlsd", "lineart", "normal", "seg"] },
+      { key: "control_weight", type: "number", step: 0.05, min: 0, max: 2, label: "controlnet.controlWeight", ph: "0.85" }
+    ]
+  },
+  {
+    id: "negative",
+    type: "list",
+    fields: [
+      { key: "negative_prompt", type: "list", span: true, label: "negative.items", ph: "negative.items.ph" }
+    ]
+  },
+  {
+    id: "other",
+    fields: [
+      { key: "text_in_image", type: "text", span: true, label: "other.textInImage", ph: "other.textInImage.ph" },
+      { key: "references", type: "list", span: true, label: "other.references", ph: "other.references.ph" },
+      { key: "notes", type: "textarea", rows: 3, span: true, label: "other.notes", ph: "other.notes.ph" }
+    ]
+  }
 ];
 
-const SECTION_LOCK_TEXT = {
-  scene: ["preserve original scene description"],
-  subjects: ["preserve original subject identity", "preserve original subject details"],
-  environment: ["preserve original environment location", "preserve original setting type", "preserve original landscape layout"],
-  lighting: ["preserve original lighting direction", "preserve original color temperature"],
-  camera: ["preserve original camera angle", "preserve original lens characteristics"],
-  style: ["preserve original style language", "preserve original mood"],
-  composition: ["preserve original overall composition", "preserve original framing"],
-  rendering: ["preserve original rendering style", "preserve original detail treatment"],
-  modifications: ["preserve original modifications"]
+const PRESERVE_SECTION = {
+  scene: ["preserve original scene"],
+  subjects: ["preserve original subject identity"],
+  environment: ["preserve original environment"],
+  composition: ["preserve original composition"],
+  camera: ["preserve original camera setup"],
+  lighting: ["preserve original lighting"],
+  style: ["preserve original style"],
+  rendering: ["preserve original rendering"],
+  controlnet: ["preserve original structure reference"],
+  negative: ["preserve original negative prompt"],
+  other: ["preserve original extra instructions"]
 };
 
-const FIELD_LOCK_TEXT = {
-  sceneDescription: ["preserve original scene description wording"],
-  environmentLocation: ["preserve original environment location"],
-  environmentSettingType: ["preserve original setting type"],
-  environmentGroundElements: ["preserve original ground elements"],
-  environmentVegetation: ["preserve original vegetation"],
-  environmentBackgroundElements: ["preserve original background elements"],
-  styleDescription: ["preserve original style wording"],
-  styleMood: ["preserve original mood wording"],
-  styleColorPalette: ["preserve original color palette"],
-  compositionForeground: ["preserve original foreground framing"],
-  otherModifications: ["preserve original modifications wording"]
+const PRESERVE_FIELD = {
+  "scene.description": ["preserve original scene description"],
+  "scene.action": ["preserve original main action"],
+  "scene.mood": ["preserve original mood"],
+  "environment.location": ["preserve original location"],
+  "environment.weather": ["preserve original weather"],
+  "environment.time_of_day": ["preserve original time of day"],
+  "environment.entourage": ["preserve original entourage"],
+  "composition.framing": ["preserve original framing"],
+  "composition.focal_point": ["preserve original focal point"],
+  "composition.depth_of_field": ["preserve original depth of field"],
+  "camera.camera_type": ["preserve original camera type"],
+  "camera.angle": ["preserve original camera angle"],
+  "camera.lens": ["preserve original lens"],
+  "camera.focal_length": ["preserve original focal length"],
+  "camera.aperture": ["preserve original aperture"],
+  "camera.shutter_speed": ["preserve original shutter speed"],
+  "camera.height": ["preserve original camera height"],
+  "camera.shot_type": ["preserve original shot type"],
+  "lighting.light_source": ["preserve original light source"],
+  "lighting.direction": ["preserve original light direction"],
+  "lighting.color_palette": ["preserve original colour palette"],
+  "style.art_movement": ["preserve original art movement"],
+  "style.reference_style": ["preserve original reference style"],
+  "style.artist_reference": ["preserve original artist reference"],
+  "rendering.engine": ["preserve original render engine"],
+  "rendering.resolution": ["preserve original resolution"],
+  "rendering.detail_level": ["preserve original detail level"],
+  "rendering.global_illumination": ["preserve original global illumination"],
+  "rendering.dynamic_range": ["preserve original dynamic range"],
+  "controlnet.input_image": ["preserve original structure input"],
+  "controlnet.control_type": ["preserve original control type"],
+  "controlnet.control_weight": ["preserve original control weight"],
+  "other.text_in_image": ["preserve original text in image"],
+  other: ["preserve original reference notes"]
 };
 
-const TEXT_BINDINGS = [
-  ["shotName", (shot, v) => (shot.name = v)],
-  ["angleType", (shot, v) => (shot.angleType = v)],
-  ["mode", (shot, v) => (shot.prompt.mode = v)],
-  ["strength", (shot, v) => (shot.prompt.strength = v === "" ? 1 : Number(v))],
-  ["industry", (shot, v) => (shot.prompt.industry = v)],
-  ["scene", (shot, v) => (shot.prompt.scene = v)],
-  ["styleMood", (shot, v) => (shot.prompt.mood = v)],
-  ["modifications", (shot, v) => (shot.prompt.modifications = v)],
-  ["environmentLocation", (shot, v) => (shot.prompt.environment.location = v)],
-  ["environmentSettingType", (shot, v) => (shot.prompt.environment.settingType = v)],
-  ["lightingTimeOfDay", (shot, v) => (shot.prompt.lighting.timeOfDay = v)],
-  ["lightingLightSource", (shot, v) => (shot.prompt.lighting.lightSource = v)],
-  ["lightingDirection", (shot, v) => (shot.prompt.lighting.direction = v)],
-  ["lightingQuality", (shot, v) => (shot.prompt.lighting.quality = v)],
-  ["lightingShadowStyle", (shot, v) => (shot.prompt.lighting.shadowStyle = v)],
-  ["lightingColorTemperature", (shot, v) => (shot.prompt.lighting.colorTemperature = v)],
-  ["cameraAngle", (shot, v) => (shot.prompt.camera.angle = v)],
-  ["cameraLens", (shot, v) => (shot.prompt.camera.lens = v)],
-  ["cameraFNumber", (shot, v) => (shot.prompt.camera.fNumber = v)],
-  ["cameraPerspectiveControl", (shot, v) => (shot.prompt.camera.perspectiveControl = v)],
-  ["cameraFocus", (shot, v) => (shot.prompt.camera.focus = v)],
-  ["cameraHeight", (shot, v) => (shot.prompt.camera.height = v)],
-  ["cameraShotType", (shot, v) => (shot.prompt.camera.shotType = v)],
-  ["compositionViewpoint", (shot, v) => (shot.prompt.composition.viewpoint = v)],
-  ["compositionCameraAngle", (shot, v) => (shot.prompt.composition.cameraAngle = v)],
-  ["compositionFraming", (shot, v) => (shot.prompt.composition.framing = v)],
-  ["compositionMidground", (shot, v) => (shot.prompt.composition.midground = v)],
-  ["compositionBackground", (shot, v) => (shot.prompt.composition.background = v)],
-  ["compositionDepthCues", (shot, v) => (shot.prompt.composition.depthCues = v)],
-  ["renderingVisualStyle", (shot, v) => (shot.prompt.rendering.visualStyle = v)],
-  ["renderingRealismLevel", (shot, v) => (shot.prompt.rendering.realismLevel = v)],
-  ["renderingResolution", (shot, v) => (shot.prompt.rendering.resolution = v)],
-  ["renderingDetailLevel", (shot, v) => (shot.prompt.rendering.detailLevel = v)],
-  ["renderingGlobalIllumination", (shot, v) => (shot.prompt.rendering.globalIllumination = v)],
-  ["renderingDynamicRange", (shot, v) => (shot.prompt.rendering.dynamicRange = v)]
-];
+/* ── i18n ─────────────────────────────────────────────── */
 
-const state = { shots: [], activeShotId: null, collapsed: {}, view: "json" };
+const I18N = {
+  en: {
+    "app.subtitle": "SHOT SHEET → STRUCTURED PROMPT",
+    "col.shots": "Shots",
+    "col.output": "Output",
+    "btn.reset": "Reset",
+    "btn.reset.title": "Discard your edits and restore the built-in shots",
+    "btn.import": "Import",
+    "btn.import.title": "Load prompt .json or .yaml files",
+    "btn.copy": "Copy",
+    "btn.copy.title": "Copy the active shot in the current view",
+    "btn.download": "Download",
+    "btn.download.title": "Download the active shot in the current view",
+    "btn.addShot": "Add shot",
+    "btn.addSubject": "Add subject",
+    "btn.add": "Add",
+    "btn.remove": "Remove",
+    "btn.resetPalette": "Default palette",
+    "status.tip": "Ctrl / ⌘ + S downloads",
+    "hint.alwaysEmitted": "always emitted",
+    "hint.toggleOff": "off = omitted",
+    "hint.preserve": "Lock a section or a field to emit it as “Preserve Original”.",
+    "hint.noDuplicates": "Each idea lives in one section only — angle in Camera, layering in Composition, aesthetic in Style, output quality in Rendering.",
+    "card.sections": "Sections in output",
+    "warn.vietnamese": "Some fields are still in Vietnamese. Flux, Midjourney and SDXL read English most reliably — translate before exporting.",
+    "warn.fields": "fields",
+    "empty.noShots": "No shots yet. Add one to start.",
+    "empty.noItems": "No items yet.",
+    "empty.noSubjects": "No subjects yet.",
+    "sec.meta": "Meta",
+    "sec.scene": "Scene",
+    "sec.subjects": "Subjects",
+    "sec.environment": "Environment",
+    "sec.composition": "Composition",
+    "sec.camera": "Camera",
+    "sec.lighting": "Lighting",
+    "sec.style": "Style",
+    "sec.rendering": "Rendering",
+    "sec.controlnet": "ControlNet",
+    "sec.negative": "Negative",
+    "sec.other": "Other / Ref",
+    "meta.name": "Name",
+    "meta.name.ph": "Golden hour portrait",
+    "meta.description": "Description",
+    "meta.description.ph": "One or two sentences about what the image is.",
+    "meta.targetModel": "Target model",
+    "meta.targetModel.ph": "Midjourney v6, SDXL, Flux",
+    "meta.aspectRatio": "Aspect ratio",
+    "meta.mode": "Mode",
+    "meta.strength": "Denoise strength",
+    "meta.seed": "Seed",
+    "meta.cfg": "Guidance scale (CFG)",
+    "scene.description": "Overall scene",
+    "scene.description.ph": "Where and what we see.",
+    "scene.action": "Main action",
+    "scene.action.ph": "What is happening in the frame.",
+    "scene.mood": "Mood / atmosphere",
+    "scene.mood.ph": "calm, tense, nostalgic…",
+    "subjects.subject": "Subject",
+    "subjects.subject.ph": "who or what is the focus",
+    "subjects.outfit": "Outfit",
+    "subjects.outfit.ph": "clothing, materials, colours",
+    "subjects.expression": "Expression",
+    "subjects.expression.ph": "smiling, pensive, neutral…",
+    "subjects.pose": "Pose",
+    "subjects.pose.ph": "standing, leaning, mid-stride…",
+    "environment.location": "Location",
+    "environment.location.ph": "tropical garden by the street, wet plaza…",
+    "environment.weather": "Weather",
+    "environment.weather.ph": "clear, overcast, light rain…",
+    "environment.timeOfDay": "Time of day",
+    "environment.timeOfDay.ph": "golden hour, noon, night…",
+    "environment.entourage": "Entourage / scale elements",
+    "environment.entourage.ph": "walking pedestrians, passing cars…",
+    "composition.framing": "Framing & layout",
+    "composition.framing.ph": "rule of thirds, subject right of centre, layered planes…",
+    "composition.focalPoint": "Focal point",
+    "composition.focalPoint.ph": "the glass facade, the subject's hands…",
+    "composition.depthOfField": "Depth of field",
+    "composition.depthOfField.ph": "shallow, deep, foreground bokeh…",
+    "camera.cameraType": "Camera type",
+    "camera.cameraType.ph": "DSLR, medium format, drone…",
+    "camera.angle": "Camera angle",
+    "camera.angle.ph": "low angle looking up, eye level…",
+    "camera.lens": "Lens",
+    "camera.lens.ph": "tilt-shift, macro, anamorphic…",
+    "camera.focalLength": "Focal length",
+    "camera.focalLength.ph": "24mm, 50mm, 85mm…",
+    "camera.aperture": "Aperture",
+    "camera.aperture.ph": "f/1.8",
+    "camera.shutterSpeed": "Shutter speed",
+    "camera.shutterSpeed.ph": "1/250s",
+    "camera.height": "Camera height",
+    "camera.height.ph": "1.6 m, 12 m drone…",
+    "camera.shotType": "Shot type",
+    "camera.shotType.ph": "wide, medium, close-up…",
+    "lighting.lightSource": "Light source",
+    "lighting.lightSource.ph": "soft daylight, tungsten lamp, neon…",
+    "lighting.direction": "Light direction",
+    "lighting.direction.ph": "side light, backlit, top-down…",
+    "lighting.colorPalette": "Colour palette",
+    "lighting.colorPalette.ph": "pick a colour",
+    "style.artMovement": "Art movement",
+    "style.artMovement.ph": "minimalist tropical modernism, brutalist…",
+    "style.referenceStyle": "Reference style",
+    "style.referenceStyle.ph": "ArchDaily editorial photography…",
+    "style.artistReference": "Artist reference",
+    "style.artistReference.ph": "in the style of …",
+    "rendering.engine": "Render engine",
+    "rendering.engine.ph": "Octane, Unreal, Cycles…",
+    "rendering.resolution": "Resolution",
+    "rendering.resolution.ph": "8k",
+    "rendering.detailLevel": "Detail treatment",
+    "rendering.detailLevel.ph": "micro-textures on stone and plaster…",
+    "rendering.globalIllumination": "Global illumination",
+    "rendering.globalIllumination.ph": "multi-bounce GI, ray tracing…",
+    "rendering.dynamicRange": "Dynamic range",
+    "rendering.dynamicRange.ph": "HDR with preserved highlights…",
+    "controlnet.inputImage": "Structure input image",
+    "controlnet.inputImage.ph": "URL or file name of the sketch / 3D view",
+    "controlnet.controlType": "Control type",
+    "controlnet.controlWeight": "Control weight",
+    "negative.items": "Excluded elements",
+    "negative.items.ph": "distorted perspective, warped verticals…",
+    "other.textInImage": "Text in image",
+    "other.textInImage.ph": "exact wording to render",
+    "other.references": "Reference links",
+    "other.references.ph": "https://…",
+    "other.notes": "Notes",
+    "other.notes.ph": "anything else the model should know",
+    "msg.ready": "Ready.",
+    "msg.restored": "Restored your last session from this browser.",
+    "msg.addedShot": "Added a shot.",
+    "msg.removedShot": "Removed a shot.",
+    "msg.onlyOneShot": "At least one shot is required.",
+    "msg.addedSubject": "Added a subject.",
+    "msg.removedSubject": "Removed a subject.",
+    "msg.locked": "Locked — emitted as “Preserve Original”.",
+    "msg.unlocked": "Unlocked — no longer preserved.",
+    "msg.included": "Included in output.",
+    "msg.excluded": "Omitted from output.",
+    "msg.copied": "Copied to clipboard.",
+    "msg.copiedToast": "Copied",
+    "msg.copyBlocked": "Browser blocked clipboard access.",
+    "msg.downloaded": "Downloaded",
+    "msg.downloadToast": "Downloading",
+    "msg.imported": "Imported shot(s) from file.",
+    "msg.importFailed": "Could not import",
+    "msg.savedFailed": "Could not save locally — storage is full or blocked.",
+    "msg.resetConfirm": "Discard your edits and restore the built-in shots?",
+    "msg.reset": "Restored the built-in shots.",
+    "msg.viewJson": "Output shown as JSON.",
+    "msg.viewYaml": "Output shown as YAML.",
+    "msg.addedItem": "Added an item.",
+    "msg.paletteReset": "Palette restored to defaults.",
+    "msg.badColor": "That is not a valid hex colour.",
+    "keys": "keys"
+  },
+  vi: {
+    "app.subtitle": "BẢNG SHOT → PROMPT CÓ CẤU TRÚC",
+    "col.shots": "Danh sách shot",
+    "col.output": "Kết quả",
+    "btn.reset": "Khôi phục",
+    "btn.reset.title": "Bỏ các thay đổi và khôi phục các shot có sẵn",
+    "btn.import": "Nhập tệp",
+    "btn.import.title": "Nạp tệp prompt .json hoặc .yaml",
+    "btn.copy": "Sao chép",
+    "btn.copy.title": "Sao chép shot đang chọn theo định dạng đang xem",
+    "btn.download": "Tải xuống",
+    "btn.download.title": "Tải shot đang chọn theo định dạng đang xem",
+    "btn.addShot": "Thêm shot",
+    "btn.addSubject": "Thêm đối tượng",
+    "btn.add": "Thêm",
+    "btn.remove": "Xoá",
+    "btn.resetPalette": "Bảng màu mặc định",
+    "status.tip": "Ctrl / ⌘ + S để tải xuống",
+    "hint.alwaysEmitted": "luôn có trong kết quả",
+    "hint.toggleOff": "tắt = bỏ khỏi kết quả",
+    "hint.preserve": "Khoá một mục hoặc một trường để xuất thành “Preserve Original”.",
+    "hint.noDuplicates": "Mỗi ý chỉ nằm ở một mục — góc máy ở Camera, lớp cảnh ở Bố cục, thẩm mỹ ở Phong cách, chất lượng ở Kết xuất.",
+    "card.sections": "Các mục trong kết quả",
+    "warn.vietnamese": "Còn trường đang viết tiếng Việt. Flux, Midjourney và SDXL hiểu tiếng Anh chính xác nhất — nên dịch trước khi xuất.",
+    "warn.fields": "trường",
+    "empty.noShots": "Chưa có shot nào. Bấm Thêm shot để bắt đầu.",
+    "empty.noItems": "Chưa có mục nào.",
+    "empty.noSubjects": "Chưa có đối tượng nào.",
+    "sec.meta": "Thông tin",
+    "sec.scene": "Bối cảnh",
+    "sec.subjects": "Đối tượng",
+    "sec.environment": "Môi trường",
+    "sec.composition": "Bố cục",
+    "sec.camera": "Máy ảnh",
+    "sec.lighting": "Ánh sáng",
+    "sec.style": "Phong cách",
+    "sec.rendering": "Kết xuất",
+    "sec.controlnet": "ControlNet",
+    "sec.negative": "Loại trừ",
+    "sec.other": "Khác / Tham chiếu",
+    "meta.name": "Tên",
+    "meta.name.ph": "Chân dung giờ vàng",
+    "meta.description": "Mô tả",
+    "meta.description.ph": "Một hai câu mô tả bức ảnh là gì.",
+    "meta.targetModel": "Model mục tiêu",
+    "meta.targetModel.ph": "Midjourney v6, SDXL, Flux",
+    "meta.aspectRatio": "Tỷ lệ khung hình",
+    "meta.mode": "Chế độ",
+    "meta.strength": "Độ biến đổi (strength)",
+    "meta.seed": "Seed",
+    "meta.cfg": "Guidance scale (CFG)",
+    "scene.description": "Bối cảnh tổng thể",
+    "scene.description.ph": "Ở đâu và nhìn thấy gì.",
+    "scene.action": "Hành động chính",
+    "scene.action.ph": "Điều gì đang diễn ra trong khung hình.",
+    "scene.mood": "Mood / không khí",
+    "scene.mood.ph": "yên tĩnh, căng thẳng, hoài niệm…",
+    "subjects.subject": "Nhân vật / vật thể",
+    "subjects.subject.ph": "ai hoặc cái gì là tâm điểm",
+    "subjects.outfit": "Trang phục",
+    "subjects.outfit.ph": "quần áo, chất liệu, màu sắc",
+    "subjects.expression": "Biểu cảm",
+    "subjects.expression.ph": "mỉm cười, trầm tư, trung tính…",
+    "subjects.pose": "Tư thế",
+    "subjects.pose.ph": "đứng, tựa người, đang bước…",
+    "environment.location": "Địa điểm",
+    "environment.location.ph": "vườn nhiệt đới ven phố, quảng trường ướt…",
+    "environment.weather": "Thời tiết",
+    "environment.weather.ph": "trong xanh, âm u, mưa nhẹ…",
+    "environment.timeOfDay": "Thời gian trong ngày",
+    "environment.timeOfDay.ph": "giờ vàng, giữa trưa, ban đêm…",
+    "environment.entourage": "Người / xe tạo tỷ lệ",
+    "environment.entourage.ph": "người đi bộ mờ chuyển động, xe đỗ ven đường…",
+    "composition.framing": "Bố cục khung hình",
+    "composition.framing.ph": "một phần ba, chủ thể lệch phải, lớp cảnh rõ…",
+    "composition.focalPoint": "Điểm nhấn",
+    "composition.focalPoint.ph": "mặt kính công trình, đôi tay nhân vật…",
+    "composition.depthOfField": "Độ sâu trường ảnh",
+    "composition.depthOfField.ph": "nông, sâu, tiền cảnh xoá…",
+    "camera.cameraType": "Loại máy ảnh",
+    "camera.cameraType.ph": "DSLR, medium format, drone…",
+    "camera.angle": "Góc máy",
+    "camera.angle.ph": "góc thấp nhìn lên, ngang tầm mắt…",
+    "camera.lens": "Ống kính",
+    "camera.lens.ph": "tilt-shift, macro, anamorphic…",
+    "camera.focalLength": "Tiêu cự",
+    "camera.focalLength.ph": "24mm, 50mm, 85mm…",
+    "camera.aperture": "Khẩu độ",
+    "camera.aperture.ph": "f/1.8",
+    "camera.shutterSpeed": "Tốc độ màn trập",
+    "camera.shutterSpeed.ph": "1/250s",
+    "camera.height": "Độ cao máy",
+    "camera.height.ph": "1,6 m, drone 12 m…",
+    "camera.shotType": "Cỡ cảnh",
+    "camera.shotType.ph": "toàn cảnh, trung cảnh, cận cảnh…",
+    "lighting.lightSource": "Nguồn sáng",
+    "lighting.lightSource.ph": "ánh sáng ban ngày dịu, đèn tungsten, neon…",
+    "lighting.direction": "Hướng sáng",
+    "lighting.direction.ph": "sáng bên, ngược sáng, từ trên xuống…",
+    "lighting.colorPalette": "Tông màu chủ đạo",
+    "lighting.colorPalette.ph": "chọn một màu",
+    "style.artMovement": "Trường phái nghệ thuật",
+    "style.artMovement.ph": "modernism nhiệt đới tối giản, brutalist…",
+    "style.referenceStyle": "Phong cách tham chiếu",
+    "style.referenceStyle.ph": "nhiếp ảnh biên tập kiểu ArchDaily…",
+    "style.artistReference": "Hoạ sĩ tham chiếu",
+    "style.artistReference.ph": "theo phong cách của …",
+    "rendering.engine": "Engine render",
+    "rendering.engine.ph": "Octane, Unreal, Cycles…",
+    "rendering.resolution": "Độ phân giải",
+    "rendering.resolution.ph": "8k",
+    "rendering.detailLevel": "Xử lý chi tiết",
+    "rendering.detailLevel.ph": "vi bề mặt trên đá và vữa…",
+    "rendering.globalIllumination": "Chiếu sáng toàn cục",
+    "rendering.globalIllumination.ph": "GI đa lần nảy, ray tracing…",
+    "rendering.dynamicRange": "Dải tương phản",
+    "rendering.dynamicRange.ph": "HDR giữ chi tiết vùng sáng…",
+    "controlnet.inputImage": "Ảnh cấu trúc đầu vào",
+    "controlnet.inputImage.ph": "URL hoặc tên tệp ảnh nét vẽ / khối 3D",
+    "controlnet.controlType": "Kiểu điều khiển",
+    "controlnet.controlWeight": "Trọng số điều khiển",
+    "negative.items": "Các yếu tố loại trừ",
+    "negative.items.ph": "méo phối cảnh, đường đứng nghiêng…",
+    "other.textInImage": "Chữ trong ảnh",
+    "other.textInImage.ph": "nội dung chữ cần hiển thị",
+    "other.references": "Link ảnh tham chiếu",
+    "other.references.ph": "https://…",
+    "other.notes": "Ghi chú thêm",
+    "other.notes.ph": "những gì khác model cần biết",
+    "msg.ready": "Sẵn sàng.",
+    "msg.restored": "Đã khôi phục phiên làm việc trước từ trình duyệt này.",
+    "msg.addedShot": "Đã thêm một shot.",
+    "msg.removedShot": "Đã xoá một shot.",
+    "msg.onlyOneShot": "Phải còn ít nhất một shot.",
+    "msg.addedSubject": "Đã thêm một đối tượng.",
+    "msg.removedSubject": "Đã xoá một đối tượng.",
+    "msg.locked": "Đã khoá — xuất thành “Preserve Original”.",
+    "msg.unlocked": "Đã mở khoá — không còn giữ nguyên.",
+    "msg.included": "Đã đưa vào kết quả.",
+    "msg.excluded": "Đã bỏ khỏi kết quả.",
+    "msg.copied": "Đã sao chép vào clipboard.",
+    "msg.copiedToast": "Đã sao chép",
+    "msg.copyBlocked": "Trình duyệt chặn truy cập clipboard.",
+    "msg.downloaded": "Đã tải xuống",
+    "msg.downloadToast": "Đang tải",
+    "msg.imported": "Đã nhập shot từ tệp.",
+    "msg.importFailed": "Không nhập được",
+    "msg.savedFailed": "Không lưu được cục bộ — bộ nhớ đầy hoặc bị chặn.",
+    "msg.resetConfirm": "Bỏ các thay đổi và khôi phục các shot có sẵn?",
+    "msg.reset": "Đã khôi phục các shot có sẵn.",
+    "msg.viewJson": "Đang hiển thị dạng JSON.",
+    "msg.viewYaml": "Đang hiển thị dạng YAML.",
+    "msg.addedItem": "Đã thêm một mục.",
+    "msg.paletteReset": "Đã khôi phục bảng màu mặc định.",
+    "msg.badColor": "Mã màu hex không hợp lệ.",
+    "keys": "khoá"
+  }
+};
+
+const state = { shots: [], activeId: null, tab: "meta", view: "json", lang: "en" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
+
+const VIETNAMESE_RE = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
+
+function t(key) {
+  const dict = I18N[state.lang] || I18N.en;
+  return dict[key] ?? I18N.en[key] ?? key;
+}
+
+function hasVietnamese(value) {
+  return typeof value === "string" && VIETNAMESE_RE.test(value);
+}
 
 /* ── boot ─────────────────────────────────────────────── */
 
 document.addEventListener("DOMContentLoaded", () => {
   cacheElements();
-  decorateLocks();
-  decorateCollapsibles();
   bindToolbar();
-  bindTabs();
+  bindLangSwitch();
   bindViewSwitch();
-  renderSectionToggles();
   loadState();
-  applyView(state.view || "json");
+  applyI18n();
+  applyView();
   renderAll();
 });
 
 function cacheElements() {
-  const ids = [
-    "shotList", "editorTitle", "editorMeta", "jsonPreview", "jsonMeta", "statusText",
-    "shotName", "angleType", "mode", "strength", "industry", "scene",
-    "styleTagList", "styleMood", "newStyleTag", "addStyleTagBtn", "modifications",
-    "environmentLocation", "environmentSettingType",
-    "lightingTimeOfDay", "lightingLightSource", "lightingDirection", "lightingQuality",
-    "lightingShadowStyle", "lightingColorTemperature",
-    "cameraAngle", "cameraLens", "cameraFNumber", "cameraPerspectiveControl",
-    "cameraFocus", "cameraHeight", "cameraShotType",
-    "compositionViewpoint", "compositionCameraAngle", "compositionFraming",
-    "compositionMidground", "compositionBackground", "compositionDepthCues",
-    "renderingVisualStyle", "renderingRealismLevel", "renderingResolution",
-    "renderingDetailLevel", "renderingGlobalIllumination", "renderingDynamicRange",
-    "subjectsList", "sectionToggles", "addShotBtn", "addSubjectBtn",
-    "copyBtn", "downloadBtn", "resetBtn", "importInput", "addColorBtn",
-    "newColorValue", "newColorPreview", "toast", "tabs", "panels",
-    "yamlPreview", "viewSwitch", "viewJson", "viewYaml"
-  ];
-  ids.forEach((id) => (el[id] = document.getElementById(id)));
+  [
+    "shotList", "editorTitle", "editorMeta", "jsonPreview", "yamlPreview", "jsonMeta",
+    "statusText", "tabs", "panels", "toast", "addShotBtn", "resetBtn", "importInput",
+    "copyBtn", "downloadBtn", "viewSwitch", "viewJson", "viewYaml", "langSwitch",
+    "warnBanner", "warnText"
+  ].forEach((id) => (el[id] = document.getElementById(id)));
 }
 
-/* ── decoration: lock buttons + collapse toggles ──────── */
+/* ── i18n ─────────────────────────────────────────────── */
 
-function makeLockButton(type, key) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "lock";
-  b.dataset.lockType = type;
-  b.dataset.lockKey = key;
-  b.innerHTML = LOCK_OFF;
-  b.setAttribute("aria-pressed", "false");
-  b.title = "Lock — mark this as “preserve original” in the JSON";
-  b.addEventListener("click", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const shot = activeShot();
-    if (!shot) return;
-    const was = Boolean(shot.prompt.uiLocks[type][key]);
-    shot.prompt.uiLocks[type][key] = !was;
-    renderEditor();
-    renderSubjects();
-    renderListEditors();
-    renderJson();
-    persist(was ? "Unlocked — no longer preserved." : "Locked — emitted as “Preserve Original”.");
+function applyI18n() {
+  document.documentElement.lang = state.lang;
+  document.querySelectorAll("[data-i18n]").forEach((node) => {
+    node.textContent = t(node.dataset.i18n);
   });
-  return b;
-}
-
-function decorateLocks() {
-  document.querySelectorAll("[data-lock-section]").forEach((card) => {
-    const key = card.dataset.lockSection;
-    const head = card.querySelector(".card-head");
-    if (!key || !head) return;
-    head.prepend(makeLockButton("section", key));
+  document.querySelectorAll("[data-i18n-title]").forEach((node) => {
+    node.title = t(node.dataset.i18nTitle);
   });
-
-  document.querySelectorAll("[data-lock-field]").forEach((field) => {
-    const key = field.dataset.lockField;
-    const label = Array.from(field.children).find((c) => c.classList.contains("field-label"));
-    if (!key || !label) return;
-    label.appendChild(makeLockButton("field", key));
+  el.langSwitch.querySelectorAll(".seg-btn").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.lang === state.lang);
+    b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang));
   });
 }
 
-function decorateCollapsibles() {
-  document.querySelectorAll("[data-collapsible]").forEach((field) => {
-    const label = Array.from(field.children).find((c) => c.classList.contains("field-label"));
-    if (!label) return;
-    const key = field.dataset.collapseKey;
-    const body = document.createElement("div");
-    body.className = "field-body";
-
-    Array.from(field.childNodes).forEach((node) => {
-      if (node !== label && !node.classList?.contains("field-label")) body.appendChild(node);
-    });
-    // Re-parent any remaining element children that are not the label.
-    Array.from(field.children).forEach((node) => {
-      if (node !== label && node !== body) body.appendChild(node);
-    });
-
-    label.classList.add("is-toggle");
-    label.style.cursor = "pointer";
-    label.addEventListener("click", (event) => {
-      if (event.target.closest(".lock")) return;
-      const next = !field.classList.contains("is-collapsed");
-      field.classList.toggle("is-collapsed", next);
-      state.collapsed[key] = next;
+function bindLangSwitch() {
+  el.langSwitch.querySelectorAll(".seg-btn").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.lang = button.dataset.lang === "vi" ? "vi" : "en";
+      applyI18n();
+      renderAll();
       persistQuiet();
     });
-
-    field.append(body);
-    if (state.collapsed[key] !== undefined) field.classList.toggle("is-collapsed", Boolean(state.collapsed[key]));
   });
 }
 
@@ -210,23 +615,12 @@ function decorateCollapsibles() {
 
 function bindToolbar() {
   el.addShotBtn.addEventListener("click", () => {
-    const nextId = state.shots.reduce((max, s) => Math.max(max, s.shotId), 0) + 1;
-    const shot = blankShot(nextId, `Shot ${nextId}`, "custom");
+    const shot = blankShot(state.shots.length + 1);
     state.shots.push(shot);
-    state.activeShotId = shot.shotId;
+    state.activeId = shot.id;
+    state.tab = "meta";
     renderAll();
-    persist(`Added Shot ${nextId}.`);
-    el.shotName.focus();
-    el.shotName.select();
-  });
-
-  el.addSubjectBtn.addEventListener("click", () => {
-    const shot = activeShot();
-    if (!shot) return;
-    shot.prompt.subjects.push(blankSubject());
-    renderSubjects();
-    renderJson();
-    persist("Added a subject.");
+    persist(t("msg.addedShot"));
   });
 
   el.copyBtn.addEventListener("click", async () => {
@@ -235,10 +629,9 @@ function bindToolbar() {
     const text = outputText(shot);
     try {
       await navigator.clipboard.writeText(text);
-      toast(`${currentView().toUpperCase()} copied to clipboard`);
-      setStatus(`Copied the active shot's ${currentView().toUpperCase()}.`);
+      toast(`${t("msg.copiedToast")} · ${currentView().toUpperCase()}`);
+      setStatus(t("msg.copied"));
     } catch {
-      // Clipboard API needs a secure context; fall back to a temporary textarea.
       const ta = document.createElement("textarea");
       ta.value = text;
       ta.style.position = "fixed";
@@ -247,8 +640,8 @@ function bindToolbar() {
       ta.select();
       const ok = document.execCommand("copy");
       document.body.removeChild(ta);
-      toast(ok ? `${currentView().toUpperCase()} copied` : "Copy blocked — select the output panel instead");
-      setStatus(ok ? `Copied the active shot's ${currentView().toUpperCase()}.` : "Browser blocked clipboard access.");
+      toast(ok ? `${t("msg.copiedToast")} · ${currentView().toUpperCase()}` : t("msg.copyBlocked"));
+      setStatus(ok ? t("msg.copied") : t("msg.copyBlocked"));
     }
   });
 
@@ -256,9 +649,11 @@ function bindToolbar() {
     const shot = activeShot();
     if (!shot) return;
     const view = currentView();
-    const name = `${slugify(shot.name || "prompt")}.${view === "yaml" ? "yaml" : "json"}`;
-    const type = view === "yaml" ? "text/yaml;charset=utf-8" : "application/json";
-    const blob = new Blob([outputText(shot)], { type });
+    const base = slugify(shot.data.meta.name || "prompt");
+    const name = `${base}.${view === "yaml" ? "yaml" : "json"}`;
+    const blob = new Blob([outputText(shot)], {
+      type: view === "yaml" ? "text/yaml;charset=utf-8" : "application/json"
+    });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -267,18 +662,17 @@ function bindToolbar() {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast(`Downloading ${name}`);
-    setStatus(`Downloaded ${name}.`);
+    toast(`${t("msg.downloadToast")} ${name}`);
+    setStatus(`${t("msg.downloaded")} ${name}.`);
   });
 
   el.resetBtn.addEventListener("click", () => {
-    if (!confirm("Discard your edits and restore the three built-in shots?")) return;
-    const defaults = defaultShots();
-    state.shots = defaults;
-    state.activeShotId = defaults[0].shotId;
-    state.collapsed = {};
+    if (!confirm(t("msg.resetConfirm"))) return;
+    state.shots = defaultShots();
+    state.activeId = state.shots[0].id;
+    state.tab = "meta";
     renderAll();
-    persist("Restored the built-in shots.");
+    persist(t("msg.reset"));
   });
 
   el.importInput.addEventListener("change", async (event) => {
@@ -287,134 +681,60 @@ function bindToolbar() {
     const imported = [];
     for (const file of files) {
       try {
-        const raw = JSON.parse(await file.text());
+        const text = await file.text();
+        const raw = /\.ya?ml$/i.test(file.name) ? parseYaml(text) : JSON.parse(text);
         const rows = Array.isArray(raw) ? raw : [raw];
-        rows.forEach((row) => imported.push(importShot(row, file.name, imported.length + 1)));
+        rows.forEach((row) => imported.push(normalizeShot(row, stripExt(file.name))));
       } catch (error) {
-        setStatus(`Could not import ${file.name}: ${error.message}`);
+        setStatus(`${t("msg.importFailed")} ${file.name}: ${error.message}`);
       }
     }
     if (imported.length) {
       state.shots = imported;
-      state.activeShotId = imported[0].shotId;
+      state.activeId = imported[0].id;
+      state.tab = "meta";
       renderAll();
-      persist(`Imported ${imported.length} shot(s) from JSON.`);
+      persist(`${t("msg.imported")} (${imported.length})`);
     }
     event.target.value = "";
   });
 
-  el.addColorBtn.addEventListener("click", () => addListItem("colorPaletteList"));
-  el.newColorValue.addEventListener("input", (e) => (el.newColorPreview.style.backgroundColor = e.target.value));
-  el.newColorValue.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") addListItem("colorPaletteList");
-  });
-
-  el.addStyleTagBtn.addEventListener("click", addStyleTag);
-  el.newStyleTag.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") addStyleTag();
-  });
-
-  TEXT_BINDINGS.forEach(([id, updater]) => {
-    el[id]?.addEventListener("input", (event) => {
-      const shot = activeShot();
-      if (!shot) return;
-      updater(shot, event.target.value);
-      renderShotList();
-      renderJson();
-      persistQuiet();
-    });
-  });
-
-  document.querySelectorAll("[data-list-add]").forEach((button) => {
-    button.addEventListener("click", () => addListItem(button.dataset.listAdd));
-  });
-
-  document.querySelectorAll("[data-list-add]").forEach((button) => {
-    const binding = LIST_BINDINGS.find((b) => b.containerId === button.dataset.listAdd);
-    const input = binding && document.getElementById(binding.inputId);
-    input?.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") addListItem(button.dataset.listAdd);
-    });
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-      e.preventDefault();
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
       el.downloadBtn.click();
     }
   });
 }
 
-function bindTabs() {
-  el.tabs.querySelectorAll(".tab").forEach((button) => {
-    button.addEventListener("click", () => {
-      const target = button.dataset.tab;
-      el.tabs.querySelectorAll(".tab").forEach((t) => t.classList.toggle("is-active", t === button));
-      el.panels.querySelectorAll(".panel").forEach((p) => p.classList.toggle("is-active", p.dataset.panel === target));
-    });
+function currentView() {
+  return state.view === "yaml" ? "yaml" : "json";
+}
+
+function applyView() {
+  el.viewSwitch.querySelectorAll(".seg-btn").forEach((b) => {
+    const on = b.dataset.view === currentView();
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", String(on));
   });
+  el.viewJson.classList.toggle("is-hidden", currentView() !== "json");
+  el.viewYaml.classList.toggle("is-hidden", currentView() !== "yaml");
 }
 
 function bindViewSwitch() {
-  const setView = (view) => {
-    el.viewSwitch.querySelectorAll(".seg-btn").forEach((b) => {
-      const on = b.dataset.view === view;
-      b.classList.toggle("is-active", on);
-      b.setAttribute("aria-selected", String(on));
-    });
-    el.viewJson.classList.toggle("is-hidden", view !== "json");
-    el.viewYaml.classList.toggle("is-hidden", view !== "yaml");
-    state.view = view;
-  };
-
-  applyView = setView;
-
   el.viewSwitch.querySelectorAll(".seg-btn").forEach((button) => {
     button.addEventListener("click", () => {
-      setView(button.dataset.view);
+      state.view = button.dataset.view === "yaml" ? "yaml" : "json";
+      applyView();
       persistQuiet();
-      setStatus(`Output shown as ${button.dataset.view.toUpperCase()}.`);
+      setStatus(state.view === "yaml" ? t("msg.viewYaml") : t("msg.viewJson"));
     });
   });
-
-  setView(state.view || "json");
-}
-
-let applyView = () => {};
-
-function currentView() {
-  return state.view === "yaml" ? "yaml" : "json";
 }
 
 function outputText(shot) {
   const obj = buildJson(shot);
   return currentView() === "yaml" ? toYaml(obj) : JSON.stringify(obj, null, 2);
-}
-
-function renderSectionToggles() {
-  el.sectionToggles.innerHTML = "";
-  SECTION_TOGGLES.forEach((section) => {
-    const chip = document.createElement("label");
-    chip.className = "toggle";
-
-    const input = document.createElement("input");
-    input.type = "checkbox";
-    input.dataset.sectionKey = section.key;
-    input.addEventListener("change", (event) => {
-      const shot = activeShot();
-      if (!shot) return;
-      shot[section.key] = event.target.checked;
-      chip.classList.toggle("is-on", event.target.checked);
-      renderJson();
-      persist(`${event.target.checked ? "Included" : "Excluded"} ${section.label.toLowerCase()}.`);
-    });
-
-    const text = document.createElement("span");
-    text.textContent = section.label;
-
-    chip.append(input, text);
-    el.sectionToggles.appendChild(chip);
-  });
 }
 
 /* ── state ────────────────────────────────────────────── */
@@ -426,18 +746,16 @@ function loadState() {
   } catch {
     saved = null;
   }
-
-  if (saved?.shots?.length) {
-    state.shots = saved.shots.map(normalizeShot);
-    state.activeShotId = saved.activeShotId ?? state.shots[0].shotId;
-    state.collapsed = saved.collapsed ?? {};
+  if (saved && Array.isArray(saved.shots) && saved.shots.length) {
+    state.shots = saved.shots.map((s) => normalizeShot(s, ""));
+    state.activeId = saved.activeId ?? state.shots[0].id;
+    state.tab = saved.tab || "meta";
     state.view = saved.view === "yaml" ? "yaml" : "json";
-    setStatus("Restored your last session from this browser.");
+    state.lang = saved.lang === "vi" ? "vi" : "en";
+    state.restored = true;
   } else {
-    const defaults = defaultShots();
-    state.shots = defaults;
-    state.activeShotId = defaults[0].shotId;
-    setStatus("Loaded the built-in shots.");
+    state.shots = defaultShots();
+    state.activeId = state.shots[0].id;
   }
 }
 
@@ -450,10 +768,16 @@ function persistQuiet() {
   try {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ shots: state.shots, activeShotId: state.activeShotId, collapsed: state.collapsed, view: state.view })
+      JSON.stringify({
+        shots: state.shots,
+        activeId: state.activeId,
+        tab: state.tab,
+        view: state.view,
+        lang: state.lang
+      })
     );
   } catch {
-    setStatus("Could not save locally — storage is full or blocked.");
+    setStatus(t("msg.savedFailed"));
   }
 }
 
@@ -475,22 +799,26 @@ function toast(message) {
 
 function renderAll() {
   renderShotList();
-  renderEditor();
-  renderSubjects();
-  renderListEditors();
+  renderPanels();
   renderJson();
+  if (state.restored) {
+    setStatus(t("msg.restored"));
+    state.restored = false;
+  } else if (!el.statusText.textContent || el.statusText.textContent === "—") {
+    setStatus(t("msg.ready"));
+  }
 }
 
 function renderShotList() {
   el.shotList.innerHTML = "";
   if (!state.shots.length) {
-    el.shotList.innerHTML = '<div class="empty-node">No shots yet. Add one to start.</div>';
+    el.shotList.innerHTML = `<div class="empty-node">${escapeHtml(t("empty.noShots"))}</div>`;
     return;
   }
 
   state.shots.forEach((shot, index) => {
     const row = document.createElement("div");
-    row.className = `frame${shot.shotId === state.activeShotId ? " is-active" : ""}`;
+    row.className = `frame${shot.id === state.activeId ? " is-active" : ""}`;
     row.tabIndex = 0;
     row.setAttribute("role", "button");
 
@@ -502,26 +830,28 @@ function renderShotList() {
     main.className = "frame-main";
     const name = document.createElement("div");
     name.className = "frame-name";
-    name.textContent = shot.name || "Untitled shot";
-    const angle = document.createElement("div");
-    angle.className = "frame-angle";
-    angle.textContent = shot.angleType || "—";
-    main.append(name, angle);
+    name.textContent = shot.data.meta.name || "—";
+    const meta = document.createElement("div");
+    meta.className = "frame-angle";
+    const bits = [shot.data.meta.aspect_ratio, shot.data.meta.target_model].filter(Boolean);
+    meta.textContent = bits.length ? bits.join(" · ") : "—";
+    main.append(name, meta);
 
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "btn btn--danger btn--sm frame-remove";
     remove.textContent = "✕";
-    remove.title = "Remove this shot";
+    remove.title = t("btn.remove");
     remove.addEventListener("click", (event) => {
       event.stopPropagation();
-      removeShot(shot.shotId);
+      removeShot(shot.id);
     });
 
     const select = () => {
-      state.activeShotId = shot.shotId;
+      if (state.activeId === shot.id) return;
+      state.activeId = shot.id;
       renderAll();
-      persist(`Editing ${shot.name || "shot"}.`);
+      persist();
     };
     row.addEventListener("click", select);
     row.addEventListener("keydown", (e) => {
@@ -536,190 +866,313 @@ function renderShotList() {
   });
 }
 
-function renderEditor() {
+function renderPanels() {
   const shot = activeShot();
+  el.tabs.innerHTML = "";
+  el.panels.innerHTML = "";
+
   if (!shot) {
-    el.editorTitle.textContent = "No shot selected";
+    el.editorTitle.textContent = "—";
     el.editorMeta.textContent = "";
     return;
   }
 
-  el.editorTitle.textContent = shot.name || "Untitled shot";
-  el.editorMeta.textContent = shot.angleType || "";
+  el.editorTitle.textContent = shot.data.meta.name || "—";
+  el.editorMeta.textContent = shot.data.meta.aspect_ratio || "";
 
-  TEXT_BINDINGS.forEach(([id]) => {
-    const path = id;
-    const value = readPath(shot, path);
-    if (el[id] && document.activeElement !== el[id]) el[id].value = value ?? "";
-  });
+  SCHEMA.forEach((section) => {
+    const active = state.tab === section.id;
 
-  renderStyleTags();
-
-  document.querySelectorAll("[data-section-key]").forEach((input) => {
-    const on = Boolean(shot[input.dataset.sectionKey]);
-    input.checked = on;
-    input.closest(".toggle")?.classList.toggle("is-on", on);
-  });
-
-  syncLocks(shot);
-}
-
-function readPath(shot, id) {
-  const map = {
-    shotName: shot.name,
-    angleType: shot.angleType,
-    mode: shot.prompt.mode,
-    strength: shot.prompt.strength,
-    industry: shot.prompt.industry,
-    scene: shot.prompt.scene,
-    styleMood: shot.prompt.mood,
-    modifications: shot.prompt.modifications,
-    environmentLocation: shot.prompt.environment.location,
-    environmentSettingType: shot.prompt.environment.settingType,
-    lightingTimeOfDay: shot.prompt.lighting.timeOfDay,
-    lightingLightSource: shot.prompt.lighting.lightSource,
-    lightingDirection: shot.prompt.lighting.direction,
-    lightingQuality: shot.prompt.lighting.quality,
-    lightingShadowStyle: shot.prompt.lighting.shadowStyle,
-    lightingColorTemperature: shot.prompt.lighting.colorTemperature,
-    cameraAngle: shot.prompt.camera.angle,
-    cameraLens: shot.prompt.camera.lens,
-    cameraFNumber: shot.prompt.camera.fNumber,
-    cameraPerspectiveControl: shot.prompt.camera.perspectiveControl,
-    cameraFocus: shot.prompt.camera.focus,
-    cameraHeight: shot.prompt.camera.height,
-    cameraShotType: shot.prompt.camera.shotType,
-    compositionViewpoint: shot.prompt.composition.viewpoint,
-    compositionCameraAngle: shot.prompt.composition.cameraAngle,
-    compositionFraming: shot.prompt.composition.framing,
-    compositionMidground: shot.prompt.composition.midground,
-    compositionBackground: shot.prompt.composition.background,
-    compositionDepthCues: shot.prompt.composition.depthCues,
-    renderingVisualStyle: shot.prompt.rendering.visualStyle,
-    renderingRealismLevel: shot.prompt.rendering.realismLevel,
-    renderingResolution: shot.prompt.rendering.resolution,
-    renderingDetailLevel: shot.prompt.rendering.detailLevel,
-    renderingGlobalIllumination: shot.prompt.rendering.globalIllumination,
-    renderingDynamicRange: shot.prompt.rendering.dynamicRange
-  };
-  return map[id];
-}
-
-function renderSubjects() {
-  const shot = activeShot();
-  el.subjectsList.innerHTML = "";
-  if (!shot) {
-    el.subjectsList.innerHTML = '<div class="empty-node">Select a shot to edit its subjects.</div>';
-    return;
-  }
-  if (!shot.prompt.subjects.length) {
-    el.subjectsList.innerHTML = '<div class="empty-node">No subjects yet.</div>';
-    return;
-  }
-
-  const locked = Boolean(shot.prompt.uiLocks.section.subjects);
-
-  shot.prompt.subjects.forEach((subject, index) => {
-    const frag = document.getElementById("subjectTemplate").content.cloneNode(true);
-    const card = frag.querySelector(".subject");
-
-    frag.querySelector(".subject-title").textContent = `Subject ${String(index + 1).padStart(2, "0")}`;
-
-    const removeBtn = frag.querySelector(".remove-subject");
-    removeBtn.disabled = locked;
-    removeBtn.addEventListener("click", () => {
-      shot.prompt.subjects.splice(index, 1);
-      renderSubjects();
-      renderJson();
-      persist("Removed a subject.");
+    const tab = document.createElement("button");
+    tab.className = `tab${active ? " is-active" : ""}`;
+    tab.type = "button";
+    tab.dataset.tab = section.id;
+    tab.setAttribute("role", "tab");
+    tab.textContent = t(`sec.${section.id}`);
+    if (!section.alwaysEmitted && !shot.enabled[section.id]) tab.classList.add("is-off");
+    tab.addEventListener("click", () => {
+      state.tab = section.id;
+      persistQuiet();
+      renderPanels();
     });
+    el.tabs.appendChild(tab);
 
-    card.querySelectorAll("[data-subject-field]").forEach((input) => {
-      const field = input.dataset.subjectField;
-      input.value = subject[field] ?? "";
-      input.disabled = locked;
-      input.addEventListener("input", (event) => {
-        subject[field] = event.target.value;
+    const panel = document.createElement("div");
+    panel.className = `panel${active ? " is-active" : ""}`;
+    panel.dataset.panel = section.id;
+
+    if (section.id === "meta") {
+      panel.appendChild(buildFieldsCard(section, shot));
+      panel.appendChild(buildTogglesCard(shot));
+    } else if (section.type === "subjects") {
+      panel.appendChild(buildSubjectsCard(section, shot));
+    } else {
+      panel.appendChild(buildFieldsCard(section, shot));
+    }
+
+    el.panels.appendChild(panel);
+  });
+}
+
+function makeLockButton(shot, type, key, onChange) {
+  const b = document.createElement("button");
+  b.type = "button";
+  const on = Boolean(shot.locks[type][key]);
+  b.className = `lock${on ? " is-on" : ""}`;
+  b.innerHTML = on ? LOCK_ON : LOCK_OFF;
+  b.setAttribute("aria-pressed", String(on));
+  b.title = t("hint.preserve");
+  b.dataset.lockType = type;
+  b.dataset.lockKey = key;
+  b.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const was = Boolean(shot.locks[type][key]);
+    shot.locks[type][key] = !was;
+    renderJson();
+    persist(was ? t("msg.unlocked") : t("msg.locked"));
+    onChange();
+  });
+  return b;
+}
+
+function buildFieldsCard(section, shot) {
+  const card = document.createElement("div");
+  card.className = "card";
+  const sectionLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
+  if (sectionLocked) card.classList.add("is-locked");
+
+  const head = document.createElement("div");
+  head.className = "card-head";
+  if (section.lockable !== false) {
+    head.appendChild(makeLockButton(shot, "section", section.id, () => renderPanels()));
+  }
+  const h3 = document.createElement("h3");
+  h3.textContent = t(`sec.${section.id}`);
+  head.appendChild(h3);
+  if (section.alwaysEmitted) {
+    const hint = document.createElement("span");
+    hint.className = "card-hint";
+    hint.textContent = t("hint.alwaysEmitted");
+    head.appendChild(hint);
+  }
+  card.appendChild(head);
+
+  const grid = document.createElement("div");
+  grid.className = "fields";
+  section.fields.forEach((field) => grid.appendChild(buildField(section, field, shot)));
+  card.appendChild(grid);
+
+  if (section.id === "negative") {
+    const hint = document.createElement("p");
+    hint.className = "card-hint card-hint--block";
+    hint.textContent = t("hint.preserve");
+    card.appendChild(hint);
+  }
+
+  return card;
+}
+
+function buildField(section, field, shot) {
+  const fieldLockKey = `${section.id}.${field.key}`;
+  const wrapper = document.createElement("div");
+  wrapper.className = "field";
+  if (field.span) wrapper.classList.add("field-span");
+
+  const label = document.createElement("span");
+  label.className = "field-label";
+  label.textContent = t(field.label);
+
+  const sectionLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
+  const fieldLocked = Boolean(shot.locks.field[fieldLockKey]);
+  const locked = sectionLocked || fieldLocked;
+
+  if (section.lockable !== false) {
+    label.appendChild(makeLockButton(shot, "field", fieldLockKey, () => renderPanels()));
+    wrapper.classList.toggle("is-locked", locked);
+  }
+  wrapper.appendChild(label);
+
+  const value = getFieldValue(shot, section, field);
+
+  if (field.type === "list" || field.type === "colors") {
+    wrapper.appendChild(
+      buildListEditor(field, value, locked, field.type === "colors", (next) => {
+        setFieldValue(shot, section, field, next);
         renderJson();
+        renderWarn();
         persistQuiet();
-      });
+      })
+    );
+    if (!locked) {
+      wrapper.appendChild(
+        buildInlineAdd(shot, section, field, (text) => {
+          setFieldValue(shot, section, field, [...getFieldValue(shot, section, field), text]);
+          renderPanels();
+          renderJson();
+          renderWarn();
+          persist(t("msg.addedItem"));
+        })
+      );
+    }
+    return wrapper;
+  }
+
+  let control;
+  if (field.type === "select") {
+    control = document.createElement("select");
+    control.className = "input";
+    (field.options || []).forEach((opt) => {
+      const o = document.createElement("option");
+      o.value = opt;
+      o.textContent = opt || "—";
+      control.appendChild(o);
     });
+    control.value = value ?? "";
+  } else if (field.type === "textarea") {
+    control = document.createElement("textarea");
+    control.className = "textarea";
+    control.rows = field.rows || 3;
+  } else {
+    control = document.createElement("input");
+    control.className = "input";
+    control.type = field.type === "number" ? "number" : "text";
+    if (field.step) control.step = String(field.step);
+    if (field.min !== undefined) control.min = String(field.min);
+    if (field.max !== undefined) control.max = String(field.max);
+    if (field.list) control.setAttribute("list", field.list);
+    control.value = value ?? "";
+  }
 
-    const materialsBox = frag.querySelector(".subject-materials");
-    const newMaterial = frag.querySelector(".subject-new-material");
-    const addMaterial = frag.querySelector(".add-subject-material");
-    newMaterial.disabled = locked;
-    addMaterial.disabled = locked;
-
-    renderStringList(materialsBox, subject.materials, (next) => {
-      subject.materials = next;
-      renderSubjects();
+  if (field.type !== "select") control.value = value ?? "";
+  if (field.ph) control.placeholder = t(field.ph);
+  control.disabled = locked;
+  control.addEventListener("input", (event) => {
+    setFieldValue(shot, section, field, event.target.value);
+    renderJson();
+    renderWarn();
+    persistQuiet();
+    if (field.key === "name") {
+      el.editorTitle.textContent = event.target.value || "—";
+      renderShotList();
+    }
+  });
+  if (field.type === "select") {
+    control.addEventListener("change", (event) => {
+      setFieldValue(shot, section, field, event.target.value);
       renderJson();
       persistQuiet();
-    }, locked);
-
-    addMaterial.addEventListener("click", () => {
-      const value = newMaterial.value.trim();
-      if (!value) return;
-      subject.materials.push(value);
-      newMaterial.value = "";
-      renderSubjects();
-      renderJson();
-      persist("Added a subject material.");
     });
-    newMaterial.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") addMaterial.click();
-    });
+  }
 
-    el.subjectsList.appendChild(frag);
-  });
+  wrapper.appendChild(control);
+  return wrapper;
 }
 
-function renderListEditors() {
-  const shot = activeShot();
-  LIST_BINDINGS.forEach((binding) => {
-    const container = document.getElementById(binding.containerId);
-    if (!container) return;
-    container.innerHTML = "";
-    if (!shot) return;
+function buildInlineAdd(shot, section, field, onAdd) {
+  const group = document.createElement("div");
+  group.className = "inline-add";
 
-    const locked = isListLocked(shot, binding.containerId);
-    const list = getByPath(shot, binding.path);
+  if (field.type === "colors") {
+    const picker = document.createElement("input");
+    picker.type = "color";
+    picker.className = "picker";
+    picker.value = "#F8F9FA";
+    group.appendChild(picker);
 
-    renderStringList(container, list, (next) => {
-      setByPath(shot, binding.path, next);
-      renderListEditors();
-      renderJson();
-      persistQuiet();
-    }, locked, Boolean(binding.swatch));
+    const input = document.createElement("input");
+    input.className = "input";
+    input.type = "text";
+    input.placeholder = t(field.ph || "lighting.colorPalette.ph");
+    input.value = "#F8F9FA";
+    group.appendChild(input);
 
-    const addButton = document.querySelector(`[data-list-add="${binding.containerId}"]`)
-      || document.getElementById(container.id === "colorPaletteList" ? "addColorBtn" : "");
-    const input = document.getElementById(binding.inputId);
-    if (addButton) addButton.disabled = locked;
-    if (input) input.disabled = locked;
+    picker.addEventListener("input", () => (input.value = picker.value.toUpperCase()));
+    input.addEventListener("input", () => {
+      const hex = normalizeHex(input.value);
+      if (hex) picker.value = hex;
+    });
+
+    const nameTag = document.createElement("span");
+    nameTag.className = "color-name";
+    group.appendChild(nameTag);
+
+    const sync = () => {
+      const hex = normalizeHex(input.value) || picker.value.toUpperCase();
+      nameTag.textContent = nearestColorName(hex) || "";
+      nameTag.title = hex;
+    };
+    picker.addEventListener("input", sync);
+    input.addEventListener("input", sync);
+    sync();
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn--sm";
+    button.textContent = t("btn.add");
+    const submit = () => {
+      const hex = normalizeHex(input.value);
+      if (!hex) {
+        setStatus(t("msg.badColor"));
+        return;
+      }
+      onAdd(hex);
+    };
+    button.addEventListener("click", submit);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submit();
+    });
+    group.appendChild(button);
+    return group;
+  }
+
+  const input = document.createElement("input");
+  input.className = "input";
+  input.type = "text";
+  input.placeholder = field.ph ? t(field.ph) : "";
+  group.appendChild(input);
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn--sm";
+  button.textContent = t("btn.add");
+  const submit = () => {
+    const v = input.value.trim();
+    if (!v) return;
+    onAdd(v);
+  };
+  button.addEventListener("click", submit);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submit();
   });
+  group.appendChild(button);
+  return group;
 }
 
-function renderStringList(container, items, onChange, disabled = false, swatch = false) {
+function buildListEditor(field, items, disabled, swatch, onChange) {
+  const box = document.createElement("div");
+  box.className = "list";
+
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "empty-node";
-    empty.textContent = "No items yet.";
-    container.appendChild(empty);
-    return;
+    empty.textContent = t("empty.noItems");
+    box.appendChild(empty);
+    return box;
   }
 
   items.forEach((item, index) => {
     const row = document.createElement("div");
     row.className = "list-row";
 
-    let preview = null;
+    let picker = null;
     if (swatch) {
-      preview = document.createElement("div");
-      preview.className = "swatch";
-      preview.style.backgroundColor = item;
-      row.appendChild(preview);
+      picker = document.createElement("input");
+      picker.type = "color";
+      picker.className = "picker";
+      picker.value = normalizeHex(item) || "#FFFFFF";
+      picker.disabled = disabled;
+      row.appendChild(picker);
     }
 
     const input = document.createElement("input");
@@ -727,97 +1180,706 @@ function renderStringList(container, items, onChange, disabled = false, swatch =
     input.type = "text";
     input.value = item;
     input.disabled = disabled;
+    if (swatch) input.dataset.color = "true";
     input.addEventListener("input", (event) => {
       const next = [...items];
       next[index] = event.target.value;
-      if (preview) preview.style.backgroundColor = event.target.value;
+      const hex = normalizeHex(event.target.value);
+      if (picker && hex) picker.value = hex;
       onChange(next);
     });
+    row.appendChild(input);
+
+    if (swatch) {
+      const nameTag = document.createElement("span");
+      nameTag.className = "color-name";
+      nameTag.textContent = nearestColorName(item) || "";
+      nameTag.title = normalizeHex(item) || "";
+      row.appendChild(nameTag);
+
+      picker.addEventListener("input", () => {
+        const hex = picker.value.toUpperCase();
+        input.value = hex;
+        nameTag.textContent = nearestColorName(hex) || "";
+        nameTag.title = hex;
+        const next = [...items];
+        next[index] = hex;
+        onChange(next);
+      });
+    }
 
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "btn btn--danger btn--sm";
     remove.textContent = "✕";
-    remove.title = "Remove this item";
+    remove.title = t("btn.remove");
     remove.disabled = disabled;
-    remove.addEventListener("click", () => onChange(items.filter((_, i) => i !== index)));
-
-    row.append(input, remove);
-    container.appendChild(row);
-  });
-}
-
-function renderStyleTags() {
-  const shot = activeShot();
-  if (!shot) return;
-  el.styleTagList.innerHTML = "";
-
-  if (!shot.prompt.style.length) {
-    el.styleTagList.innerHTML = '<div class="empty-node">No style keywords yet.</div>';
-    return;
-  }
-
-  shot.prompt.style.forEach((tag, index) => {
-    const chip = document.createElement("label");
-    chip.className = `chip${tag.enabled ? " is-on" : ""}`;
-
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = tag.enabled;
-    box.style.display = "none";
-    box.addEventListener("change", (event) => {
-      tag.enabled = event.target.checked;
-      renderStyleTags();
+    remove.addEventListener("click", () => {
+      onChange(items.filter((_, i) => i !== index));
+      renderPanels();
       renderJson();
       persistQuiet();
+    });
+
+    row.appendChild(remove);
+    box.appendChild(row);
+  });
+
+  return box;
+}
+
+function buildTogglesCard(shot) {
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const head = document.createElement("div");
+  head.className = "card-head";
+  const h3 = document.createElement("h3");
+  h3.textContent = t("card.sections");
+  head.appendChild(h3);
+  const hint = document.createElement("span");
+  hint.className = "card-hint";
+  hint.textContent = t("hint.toggleOff");
+  head.appendChild(hint);
+  card.appendChild(head);
+
+  const grid = document.createElement("div");
+  grid.className = "toggle-grid";
+
+  SCHEMA.filter((s) => !s.alwaysEmitted).forEach((section) => {
+    const on = Boolean(shot.enabled[section.id]);
+    const chip = document.createElement("label");
+    chip.className = `toggle${on ? " is-on" : ""}`;
+
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = on;
+    input.addEventListener("change", (event) => {
+      shot.enabled[section.id] = event.target.checked;
+      chip.classList.toggle("is-on", event.target.checked);
+      renderJson();
+      persist(event.target.checked ? t("msg.included") : t("msg.excluded"));
     });
 
     const text = document.createElement("span");
-    text.textContent = tag.text;
+    text.textContent = t(`sec.${section.id}`);
 
-    const x = document.createElement("button");
-    x.type = "button";
-    x.className = "chip-x";
-    x.innerHTML = "&times;";
-    x.title = "Remove keyword";
-    x.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      shot.prompt.style.splice(index, 1);
-      renderStyleTags();
-      renderJson();
-      persist(`Removed "${tag.text}".`);
-    });
-
-    chip.addEventListener("click", (event) => {
-      if (event.target === x) return;
-      box.checked = !box.checked;
-      tag.enabled = box.checked;
-      renderStyleTags();
-      renderJson();
-      persistQuiet();
-    });
-
-    chip.append(box, text, x);
-    el.styleTagList.appendChild(chip);
+    chip.append(input, text);
+    grid.appendChild(chip);
   });
+
+  card.appendChild(grid);
+
+  const note = document.createElement("p");
+  note.className = "card-hint card-hint--block";
+  note.textContent = t("hint.noDuplicates");
+  card.appendChild(note);
+
+  return card;
 }
 
-function renderJson() {
-  const shot = activeShot();
-  if (!shot) {
-    el.jsonPreview.textContent = "{}";
-    el.yamlPreview.textContent = "";
-    el.jsonMeta.textContent = "";
+function buildSubjectsCard(section, shot) {
+  const card = document.createElement("div");
+  card.className = "card";
+  const sectionLocked = Boolean(shot.locks.section[section.id]);
+  if (sectionLocked) card.classList.add("is-locked");
+
+  const head = document.createElement("div");
+  head.className = "card-head";
+  head.appendChild(makeLockButton(shot, "section", section.id, () => renderPanels()));
+
+  const h3 = document.createElement("h3");
+  h3.textContent = t("sec.subjects");
+  head.appendChild(h3);
+
+  const addBtn = document.createElement("button");
+  addBtn.type = "button";
+  addBtn.className = "btn btn--sm";
+  addBtn.textContent = t("btn.addSubject");
+  addBtn.disabled = sectionLocked;
+  addBtn.addEventListener("click", () => {
+    shot.data.subjects.push(blankSubject());
+    renderPanels();
+    renderJson();
+    persist(t("msg.addedSubject"));
+  });
+  head.appendChild(addBtn);
+  card.appendChild(head);
+
+  const list = document.createElement("div");
+
+  if (!shot.data.subjects.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-node";
+    empty.textContent = t("empty.noSubjects");
+    list.appendChild(empty);
+  }
+
+  shot.data.subjects.forEach((subject, index) => {
+    const wrap = document.createElement("article");
+    wrap.className = "subject";
+
+    const sHead = document.createElement("div");
+    sHead.className = "subject-head";
+    const title = document.createElement("strong");
+    title.textContent = `${t("sec.subjects")} ${String(index + 1).padStart(2, "0")}`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn btn--danger btn--sm";
+    remove.textContent = "✕";
+    remove.title = t("btn.remove");
+    remove.disabled = sectionLocked;
+    remove.addEventListener("click", () => {
+      shot.data.subjects.splice(index, 1);
+      renderPanels();
+      renderJson();
+      persist(t("msg.removedSubject"));
+    });
+    sHead.append(title, remove);
+    wrap.appendChild(sHead);
+
+    const grid = document.createElement("div");
+    grid.className = "fields fields--2";
+
+    section.fields.forEach((field) => {
+      const cell = document.createElement("div");
+      cell.className = "field";
+
+      const label = document.createElement("span");
+      label.className = "field-label";
+      label.textContent = t(field.label);
+
+      const input = document.createElement("input");
+      input.className = "input";
+      input.type = "text";
+      input.value = subject[field.key] ?? "";
+      input.placeholder = field.ph ? t(field.ph) : "";
+      input.disabled = sectionLocked;
+      input.addEventListener("input", (event) => {
+        subject[field.key] = event.target.value;
+        renderJson();
+        renderWarn();
+        persistQuiet();
+      });
+
+      cell.append(label, input);
+      grid.appendChild(cell);
+    });
+
+    wrap.appendChild(grid);
+    list.appendChild(wrap);
+  });
+
+  card.appendChild(list);
+  return card;
+}
+
+/* ── data access ──────────────────────────────────────── */
+
+function getFieldValue(shot, section, field) {
+  if (section.type === "list") return shot.data[section.id] ?? [];
+  return shot.data[section.id]?.[field.key] ?? "";
+}
+
+function setFieldValue(shot, section, field, value) {
+  if (section.type === "list") {
+    shot.data[section.id] = value;
     return;
   }
-  const obj = buildJson(shot);
-  el.jsonPreview.innerHTML = highlight(JSON.stringify(obj, null, 2));
-  el.yamlPreview.innerHTML = highlightYaml(toYaml(obj));
-  el.jsonMeta.textContent = `${Object.keys(obj).length} keys`;
+  shot.data[section.id][field.key] = value;
 }
 
-/* ── YAML view: plain key: value, no flow styles ──────── */
+function activeShot() {
+  return state.shots.find((s) => s.id === state.activeId) ?? null;
+}
+
+function removeShot(id) {
+  if (state.shots.length === 1) {
+    setStatus(t("msg.onlyOneShot"));
+    return;
+  }
+  const index = state.shots.findIndex((s) => s.id === id);
+  if (index === -1) return;
+  state.shots.splice(index, 1);
+  state.activeId = state.shots[Math.max(0, index - 1)].id;
+  renderAll();
+  persist(t("msg.removedShot"));
+}
+
+/* ── JSON builder ─────────────────────────────────────── */
+
+function buildJson(shot) {
+  const d = shot.data;
+  const preserve = [];
+
+  const guard = (value, sectionId, fieldKey) => {
+    const secLocked = Boolean(shot.locks.section[sectionId]);
+    const fldLocked = fieldKey ? Boolean(shot.locks.field[`${sectionId}.${fieldKey}`]) : false;
+    if (!secLocked && !fldLocked) return value;
+    if (fldLocked) preserve.push(...(PRESERVE_FIELD[`${sectionId}.${fieldKey}`] || []));
+    return Array.isArray(value) ? ["[Preserve Original]"] : "[Preserve Original]";
+  };
+
+  const num = (raw) => {
+    if (raw === "" || raw === null || raw === undefined) return null;
+    const v = Number(raw);
+    return Number.isNaN(v) ? null : v;
+  };
+
+  const out = {
+    name: d.meta.name,
+    description: d.meta.description,
+    target_model: d.meta.target_model,
+    aspect_ratio: d.meta.aspect_ratio,
+    mode: d.meta.mode,
+    strength: num(d.meta.strength),
+    seed: d.meta.seed === "" || d.meta.seed === null ? -1 : num(d.meta.seed),
+    guidance_scale: num(d.meta.guidance_scale)
+  };
+
+  const sectionGuard = (sectionId) => {
+    if (!shot.locks.section[sectionId]) return false;
+    preserve.push(...(PRESERVE_SECTION[sectionId] || []));
+    return true;
+  };
+
+  if (shot.enabled.scene) {
+    out.scene = sectionGuard("scene")
+      ? "[Preserve Original]"
+      : {
+          description: guard(d.scene.description, "scene", "description"),
+          action: guard(d.scene.action, "scene", "action"),
+          mood: guard(d.scene.mood, "scene", "mood")
+        };
+  }
+
+  if (shot.enabled.subjects) {
+    out.subjects = sectionGuard("subjects")
+      ? ["[Preserve Original]"]
+      : d.subjects.map((s) => ({
+          subject: s.subject,
+          outfit: s.outfit,
+          expression: s.expression,
+          pose: s.pose
+        }));
+  }
+
+  if (shot.enabled.environment) {
+    out.environment = sectionGuard("environment")
+      ? "[Preserve Original]"
+      : {
+          location: guard(d.environment.location, "environment", "location"),
+          weather: guard(d.environment.weather, "environment", "weather"),
+          time_of_day: guard(d.environment.time_of_day, "environment", "time_of_day"),
+          entourage: guard(d.environment.entourage, "environment", "entourage")
+        };
+  }
+
+  if (shot.enabled.composition) {
+    out.composition = sectionGuard("composition")
+      ? "[Preserve Original]"
+      : {
+          framing: guard(d.composition.framing, "composition", "framing"),
+          focal_point: guard(d.composition.focal_point, "composition", "focal_point"),
+          depth_of_field: guard(d.composition.depth_of_field, "composition", "depth_of_field")
+        };
+  }
+
+  if (shot.enabled.camera) {
+    out.camera = sectionGuard("camera")
+      ? "[Preserve Original]"
+      : {
+          camera_type: guard(d.camera.camera_type, "camera", "camera_type"),
+          angle: guard(d.camera.angle, "camera", "angle"),
+          lens: guard(d.camera.lens, "camera", "lens"),
+          focal_length: guard(d.camera.focal_length, "camera", "focal_length"),
+          aperture: guard(d.camera.aperture, "camera", "aperture"),
+          shutter_speed: guard(d.camera.shutter_speed, "camera", "shutter_speed"),
+          height: guard(d.camera.height, "camera", "height"),
+          shot_type: guard(d.camera.shot_type, "camera", "shot_type")
+        };
+  }
+
+  if (shot.enabled.lighting) {
+    out.lighting = sectionGuard("lighting")
+      ? "[Preserve Original]"
+      : {
+          light_source: guard(d.lighting.light_source, "lighting", "light_source"),
+          direction: guard(d.lighting.direction, "lighting", "direction"),
+          color_palette: guard(
+            shot.locks.section.lighting
+              ? d.lighting.color_palette
+              : d.lighting.color_palette.map((hex) => ({
+                  hex: normalizeHex(hex) || hex,
+                  name: nearestColorName(hex) || ""
+                })),
+            "lighting",
+            "color_palette"
+          )
+        };
+  }
+
+  if (shot.enabled.style) {
+    out.style = sectionGuard("style")
+      ? "[Preserve Original]"
+      : {
+          art_movement: guard(d.style.art_movement, "style", "art_movement"),
+          reference_style: guard(d.style.reference_style, "style", "reference_style"),
+          artist_reference: guard(d.style.artist_reference, "style", "artist_reference")
+        };
+  }
+
+  if (shot.enabled.rendering) {
+    out.rendering = sectionGuard("rendering")
+      ? "[Preserve Original]"
+      : {
+          engine: guard(d.rendering.engine, "rendering", "engine"),
+          resolution: guard(d.rendering.resolution, "rendering", "resolution"),
+          detail_level: guard(d.rendering.detail_level, "rendering", "detail_level"),
+          global_illumination: guard(d.rendering.global_illumination, "rendering", "global_illumination"),
+          dynamic_range: guard(d.rendering.dynamic_range, "rendering", "dynamic_range")
+        };
+  }
+
+  const cn = d.controlnet;
+  if (shot.enabled.controlnet && (cn.input_image || cn.control_type || cn.control_weight !== "")) {
+    out.reference = sectionGuard("controlnet")
+      ? "[Preserve Original]"
+      : {
+          input_image: guard(cn.input_image, "controlnet", "input_image"),
+          control_type: guard(cn.control_type, "controlnet", "control_type"),
+          control_weight: guard(num(cn.control_weight), "controlnet", "control_weight")
+        };
+  }
+
+  if (shot.enabled.negative) {
+    out.negative_prompt = sectionGuard("negative") ? ["[Preserve Original]"] : [...d.negative];
+  }
+
+  if (shot.enabled.other) {
+    out.other = sectionGuard("other")
+      ? "[Preserve Original]"
+      : {
+          text_in_image: guard(d.other.text_in_image, "other", "text_in_image"),
+          references: guard(d.other.references, "other", "references"),
+          notes: guard(d.other.notes, "other", "notes")
+        };
+  }
+
+  if (preserve.length) {
+    out.preserve = uniqueStrings(preserve);
+    out.strict_preserve = true;
+  }
+
+  return out;
+}
+
+/* ── language warning ─────────────────────────────────── */
+
+function collectVietnamese(obj, prefix = "", found = []) {
+  if (typeof obj === "string") {
+    if (hasVietnamese(obj)) found.push(prefix);
+    return found;
+  }
+  if (Array.isArray(obj)) {
+    obj.forEach((v, i) => collectVietnamese(v, `${prefix}[${i}]`, found));
+    return found;
+  }
+  if (obj && typeof obj === "object") {
+    Object.entries(obj).forEach(([k, v]) => collectVietnamese(v, prefix ? `${prefix}.${k}` : k, found));
+  }
+  return found;
+}
+
+function renderWarn() {
+  const shot = activeShot();
+  if (!shot || !el.warnBanner) return;
+  const hits = collectVietnamese(buildJson(shot)).filter(
+    (p) => !p.startsWith("name") && !p.startsWith("description") && !p.startsWith("preserve")
+  );
+  const unique = [...new Set(hits)];
+  if (!unique.length) {
+    el.warnBanner.classList.add("is-hidden");
+    return;
+  }
+  el.warnBanner.classList.remove("is-hidden");
+  el.warnText.textContent = `${t("warn.vietnamese")} (${unique.length} ${t("warn.fields")}: ${unique.slice(0, 4).join(", ")}${unique.length > 4 ? "…" : ""})`;
+}
+
+/* ── factories ────────────────────────────────────────── */
+
+function blankSectionData(id) {
+  if (id === "subjects") return [blankSubject()];
+  if (id === "negative") return [];
+  if (id === "lighting") return { light_source: "", direction: "", color_palette: [] };
+  if (id === "environment") return { location: "", weather: "", time_of_day: "", entourage: [] };
+  if (id === "controlnet") return { input_image: "", control_type: "", control_weight: "" };
+  if (id === "other") return { text_in_image: "", references: [], notes: "" };
+
+  const section = SCHEMA.find((s) => s.id === id);
+  const obj = {};
+  section.fields.forEach((field) => (obj[field.key] = ""));
+  return obj;
+}
+
+function blankSubject() {
+  return { subject: "", outfit: "", expression: "", pose: "" };
+}
+
+function blankShot(index) {
+  const data = {};
+  SCHEMA.forEach((section) => (data[section.id] = blankSectionData(section.id)));
+  data.meta.name = `Shot ${index}`;
+  data.meta.mode = "img2img";
+  data.meta.strength = "1";
+  data.meta.seed = "-1";
+  data.meta.guidance_scale = "7";
+
+  const enabled = {};
+  SCHEMA.filter((s) => !s.alwaysEmitted).forEach((s) => (enabled[s.id] = true));
+  enabled.negative = false;
+  enabled.controlnet = false;
+
+  return {
+    id: `s${Date.now()}${Math.floor(Math.random() * 100000)}`,
+    data,
+    enabled,
+    locks: { section: {}, field: {} }
+  };
+}
+
+function defaultShots() {
+  const s1 = blankShot(1);
+  s1.data.meta.name = "Chân dung giờ vàng";
+  s1.data.meta.description = "Nửa thân nhân vật nữ trong giờ vàng, nắng xiên qua tán lá.";
+  s1.data.meta.target_model = "Midjourney v6";
+  s1.data.meta.aspect_ratio = "4:5";
+  s1.data.scene.description = "Khu vườn nhiệt đới ven phố, nắng chiều xiên qua tán lá.";
+  s1.data.scene.action = "Nhân vật đứng nghiêng, tay chạm nhẹ vào lá.";
+  s1.data.scene.mood = "yên tĩnh, hoài niệm, ấm áp";
+  s1.data.subjects = [
+    {
+      subject: "nữ, 25 tuổi, tóc dài đen",
+      outfit: "sơ mi linen trắng, quần ống rộng màu be",
+      expression: "mắt nhìn xa, môi hơi mỉm",
+      pose: "đứng nghiêng, vai thả lỏng"
+    }
+  ];
+  s1.data.environment.location = "khu vườn nhiệt đới ven phố";
+  s1.data.environment.weather = "trời quang, gió nhẹ";
+  s1.data.environment.time_of_day = "giờ vàng, khoảng 17h30";
+  s1.data.environment.entourage = ["vài tia nắng xuyên lá", "bóng đổ dài trên lối đá"];
+  s1.data.composition.framing = "chủ thể lệch phải theo một phần ba, tiền cảnh lá mờ";
+  s1.data.composition.focal_point = "khuôn mặt và bàn tay chạm lá";
+  s1.data.composition.depth_of_field = "nông, hậu cảnh xoá mềm";
+  s1.data.camera.camera_type = "mirrorless full-frame";
+  s1.data.camera.angle = "ngang tầm mắt, hơi thấp";
+  s1.data.camera.lens = "85mm prime";
+  s1.data.camera.focal_length = "85mm";
+  s1.data.camera.aperture = "f/1.8";
+  s1.data.camera.shutter_speed = "1/500s";
+  s1.data.camera.height = "1,5 m";
+  s1.data.camera.shot_type = "trung cảnh";
+  s1.data.lighting.light_source = "nắng chiều tự nhiên";
+  s1.data.lighting.direction = "sáng xiên từ phải, ngược nhẹ";
+  s1.data.lighting.color_palette = ["#F4E3C8", "#C08B5C", "#3D5A40", "#E8DDD0", "#2B2B2B"];
+  s1.data.style.art_movement = "nhiếp ảnh hiện thực đương đại";
+  s1.data.style.reference_style = "biên tập tạp chí Kinfolk";
+  s1.data.style.artist_reference = "";
+  s1.data.rendering.engine = "photorealistic";
+  s1.data.rendering.resolution = "8k";
+  s1.data.rendering.detail_level = "chi tiết cao, da và vải rõ thớ";
+  s1.data.rendering.global_illumination = "ánh sáng môi trường mềm";
+  s1.data.rendering.dynamic_range = "HDR giữ chi tiết vùng sáng";
+  s1.data.negative = ["blurry", "extra fingers", "watermark", "oversaturated"];
+  s1.enabled.negative = true;
+
+  const s2 = blankShot(2);
+  s2.data.meta.name = "Kiến trúc góc thấp";
+  s2.data.meta.description = "Biệt thự phố 3 tầng nhìn từ góc thấp, cây nhiệt đới viền khung.";
+  s2.data.meta.target_model = "Flux.1";
+  s2.data.meta.aspect_ratio = "4:5";
+  s2.data.meta.mode = "controlnet";
+  s2.data.scene.description = "Biệt thự nhà phố 3 tầng hiện đại tối giản nhìn từ góc đường.";
+  s2.data.scene.action = "Tĩnh vật kiến trúc, không có chuyển động.";
+  s2.data.scene.mood = "hiện đại, sạch, sang trọng";
+  s2.data.subjects = [
+    {
+      subject: "biệt thự 3 tầng khối hộp",
+      outfit: "tường trắng, khung kim loại đen, vách kính lớn",
+      expression: "",
+      pose: "chiếm trung tâm khung hình"
+    }
+  ];
+  s2.data.environment.location = "khu phố nhiệt đới";
+  s2.data.environment.weather = "trời quang, sáng dịu";
+  s2.data.environment.time_of_day = "giữa trưa";
+  s2.data.environment.entourage = ["người đi bộ mờ chuyển động ở tiền cảnh", "xe hơi đỗ ven đường"];
+  s2.data.composition.framing = "công trình neo giữa, cây viền hai bên, lớp cảnh rõ";
+  s2.data.composition.focal_point = "mảng kính lớn của tầng hai";
+  s2.data.composition.depth_of_field = "sâu, toàn khung nét";
+  s2.data.camera.camera_type = "DSLR full-frame";
+  s2.data.camera.angle = "góc thấp nhìn lên";
+  s2.data.camera.lens = "tilt-shift";
+  s2.data.camera.focal_length = "24mm";
+  s2.data.camera.aperture = "f/8";
+  s2.data.camera.shutter_speed = "1/250s";
+  s2.data.camera.height = "1,2 m";
+  s2.data.camera.shot_type = "toàn cảnh";
+  s2.data.lighting.light_source = "ánh sáng ban ngày tự nhiên";
+  s2.data.lighting.direction = "sáng bên, khối kiến trúc nổi rõ";
+  s2.data.lighting.color_palette = ["#F8F9FA", "#E9ECEF", "#1F2124", "#3D6B4F", "#A0C4D8"];
+  s2.data.style.art_movement = "modernism nhiệt đới tối giản";
+  s2.data.style.reference_style = "nhiếp ảnh kiến trúc biên tập";
+  s2.data.style.artist_reference = "";
+  s2.data.rendering.engine = "Octane";
+  s2.data.rendering.resolution = "8k";
+  s2.data.rendering.detail_level = "vi bề mặt đá và vữa";
+  s2.data.rendering.global_illumination = "GI đa lần nảy";
+  s2.data.rendering.dynamic_range = "HDR giữ chi tiết vùng sáng";
+  s2.data.controlnet.input_image = "revit-view-01.png";
+  s2.data.controlnet.control_type = "mlsd";
+  s2.data.controlnet.control_weight = "0.85";
+  s2.data.negative = [
+    "distorted perspective",
+    "crooked vertical lines",
+    "blurry textures",
+    "cartoonish",
+    "oversaturated",
+    "watermark",
+    "floating objects"
+  ];
+  s2.data.other.notes = "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính";
+  s2.enabled.negative = true;
+  s2.enabled.controlnet = true;
+
+  return [s1, s2];
+}
+
+/* ── normalisation ────────────────────────────────────── */
+
+function normalizeShot(raw, fallbackName) {
+  const shot = blankShot(1);
+  shot.id = raw.id || `s${Date.now()}${Math.floor(Math.random() * 100000)}`;
+
+  const src = raw.data && typeof raw.data === "object" ? raw.data : raw;
+
+  if (raw.ui && typeof raw.ui === "object") {
+    shot.data.meta.name = raw.ui.name || "";
+  }
+
+  const meta = src.meta || {};
+  shot.data.meta.name = meta.name || raw.name || raw.ui?.name || fallbackName || "Shot";
+  shot.data.meta.description = meta.description || raw.description || "";
+  shot.data.meta.target_model = meta.target_model || raw.target_model || raw.model || "";
+  shot.data.meta.aspect_ratio = meta.aspect_ratio || raw.aspect_ratio || "";
+  shot.data.meta.mode = meta.mode || raw.mode || "img2img";
+  shot.data.meta.strength = String(meta.strength ?? raw.strength ?? "1");
+  shot.data.meta.seed = String(meta.seed ?? (raw.seed === undefined || raw.seed === null ? "-1" : raw.seed));
+  shot.data.meta.guidance_scale = String(
+    meta.guidance_scale ?? raw.guidance_scale ?? raw.cfg_scale ?? ""
+  );
+
+  const readSection = (id, keys) => {
+    const block = src[id];
+    if (!block || typeof block !== "object" || Array.isArray(block)) return null;
+    const out = {};
+    keys.forEach((k) => (out[k] = block[k] ?? ""));
+    return out;
+  };
+
+  const scene = readSection("scene", ["description", "action", "mood"]);
+  if (scene) shot.data.scene = { ...shot.data.scene, ...scene };
+
+  const environment = readSection("environment", ["location", "weather", "time_of_day"]);
+  if (environment) {
+    shot.data.environment = { ...shot.data.environment, ...environment };
+    shot.data.environment.entourage = toStringArray(src.environment?.entourage);
+  }
+
+  const composition = readSection("composition", ["framing", "focal_point", "depth_of_field"]);
+  if (composition) shot.data.composition = { ...shot.data.composition, ...composition };
+
+  const camera = readSection("camera", [
+    "camera_type",
+    "angle",
+    "lens",
+    "focal_length",
+    "aperture",
+    "shutter_speed",
+    "height",
+    "shot_type"
+  ]);
+  if (camera) shot.data.camera = { ...shot.data.camera, ...camera };
+
+  const lighting = readSection("lighting", ["light_source", "direction"]);
+  if (lighting) shot.data.lighting = { ...shot.data.lighting, ...lighting };
+  if (src.lighting && Array.isArray(src.lighting.color_palette)) {
+    shot.data.lighting.color_palette = src.lighting.color_palette
+      .map((entry) => (typeof entry === "string" ? entry : entry && entry.hex ? entry.hex : ""))
+      .filter(Boolean);
+  }
+
+  const style = readSection("style", ["art_movement", "reference_style", "artist_reference"]);
+  if (style) shot.data.style = { ...shot.data.style, ...style };
+
+  const rendering = readSection("rendering", [
+    "engine",
+    "resolution",
+    "detail_level",
+    "global_illumination",
+    "dynamic_range"
+  ]);
+  if (rendering) shot.data.rendering = { ...shot.data.rendering, ...rendering };
+
+  const ref = src.reference || src.controlnet;
+  if (ref && typeof ref === "object" && !Array.isArray(ref)) {
+    shot.data.controlnet.input_image = ref.input_image ?? "";
+    shot.data.controlnet.control_type = ref.control_type ?? "";
+    shot.data.controlnet.control_weight = String(ref.control_weight ?? "");
+  }
+
+  const other = readSection("other", ["text_in_image", "notes"]);
+  if (other) {
+    shot.data.other = { ...shot.data.other, ...other };
+    if (src.other && Array.isArray(src.other.references)) {
+      shot.data.other.references = toStringArray(src.other.references);
+    }
+  }
+
+  if (Array.isArray(src.subjects) && src.subjects.length) {
+    if (typeof src.subjects[0] === "string") {
+      shot.data.subjects = [{ subject: src.subjects[0], outfit: "", expression: "", pose: "" }];
+    } else {
+      shot.data.subjects = src.subjects.map((s) => ({
+        subject: s.subject ?? s.type ?? s.description ?? "",
+        outfit: s.outfit ?? "",
+        expression: s.expression ?? "",
+        pose: s.pose ?? s.position ?? ""
+      }));
+    }
+  }
+
+  shot.data.negative = toStringArray(src.negative_prompt ?? src.negative);
+
+  if (raw.enabled && typeof raw.enabled === "object") {
+    Object.keys(shot.enabled).forEach((k) => {
+      if (typeof raw.enabled[k] === "boolean") shot.enabled[k] = raw.enabled[k];
+    });
+  } else {
+    SCHEMA.filter((s) => !s.alwaysEmitted).forEach((s) => {
+      const block = src[s.id === "controlnet" ? "reference" : s.id];
+      shot.enabled[s.id] = block !== undefined && block !== null;
+    });
+  }
+
+  if (raw.locks && raw.locks.section) shot.locks.section = { ...raw.locks.section };
+  if (raw.locks && raw.locks.field) shot.locks.field = { ...raw.locks.field };
+
+  return shot;
+}
+
+/* ── YAML ─────────────────────────────────────────────── */
 
 const YAML_PLAIN = /^[A-Za-z0-9_][A-Za-z0-9 _\-.,/%()+#]*$/;
 const YAML_RESERVED = /^(true|false|null|yes|no|on|off|~|\d+(\.\d+)?)$/i;
@@ -879,6 +1941,36 @@ function toYaml(value, indent = 0) {
   return `${pad}${yamlScalar(value)}`;
 }
 
+/* ── output ───────────────────────────────────────────── */
+
+function renderJson() {
+  const shot = activeShot();
+  if (!shot) {
+    el.jsonPreview.textContent = "{}";
+    el.yamlPreview.textContent = "";
+    el.jsonMeta.textContent = "";
+    return;
+  }
+  const obj = buildJson(shot);
+  el.jsonPreview.innerHTML = highlight(JSON.stringify(obj, null, 2));
+  el.yamlPreview.innerHTML = highlightYaml(toYaml(obj));
+  el.jsonMeta.textContent = `${Object.keys(obj).length} ${t("keys")}`;
+  renderWarn();
+}
+
+function highlight(text) {
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return escaped.replace(
+    /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+    (match, str, colon, lit, num) => {
+      if (str) return colon ? `<span class="j-key">${str}</span>${colon}` : `<span class="j-str">${str}</span>`;
+      if (lit) return `<span class="j-bool">${lit}</span>`;
+      if (num) return `<span class="j-num">${num}</span>`;
+      return match;
+    }
+  );
+}
+
 function highlightYaml(text) {
   const esc = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return esc
@@ -902,635 +1994,16 @@ function highlightYaml(text) {
     .join("\n");
 }
 
-function highlight(text) {
-  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return escaped.replace(
-    /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
-    (match, str, colon, lit, num) => {
-      if (str) return colon ? `<span class="j-key">${str}</span>${colon}` : `<span class="j-str">${str}</span>`;
-      if (lit) return `<span class="j-bool">${lit}</span>`;
-      if (num) return `<span class="j-num">${num}</span>`;
-      return match;
-    }
-  );
-}
-
-/* ── mutations ────────────────────────────────────────── */
-
-function addStyleTag() {
-  const shot = activeShot();
-  if (!shot) return;
-  const value = el.newStyleTag.value.trim();
-  if (!value) return;
-  shot.prompt.style.push({ text: value, enabled: true });
-  el.newStyleTag.value = "";
-  renderStyleTags();
-  renderJson();
-  persist(`Added style keyword "${value}".`);
-}
-
-function addListItem(containerId) {
-  const shot = activeShot();
-  if (!shot) return;
-  if (isListLocked(shot, containerId)) {
-    setStatus("This field is locked — unlock it to edit.");
-    return;
-  }
-  const binding = LIST_BINDINGS.find((b) => b.containerId === containerId);
-  if (!binding) return;
-
-  const input = document.getElementById(binding.inputId);
-  const value = input.value.trim();
-  if (!value) return;
-
-  setByPath(shot, binding.path, [...getByPath(shot, binding.path), value]);
-  input.value = "";
-  if (containerId === "colorPaletteList") el.newColorPreview.style.backgroundColor = "transparent";
-  renderListEditors();
-  renderJson();
-  persist(`Added "${value}".`);
-}
-
-function removeShot(shotId) {
-  if (state.shots.length === 1) {
-    setStatus("At least one shot is required.");
-    return;
-  }
-  const index = state.shots.findIndex((s) => s.shotId === shotId);
-  if (index === -1) return;
-  state.shots.splice(index, 1);
-  const fallback = state.shots[Math.max(0, index - 1)] ?? state.shots[0];
-  state.activeShotId = fallback.shotId;
-  renderAll();
-  persist("Removed a shot.");
-}
-
-function activeShot() {
-  return state.shots.find((s) => s.shotId === state.activeShotId) ?? null;
-}
-
-/* ── lock helpers ─────────────────────────────────────── */
-
-function syncLocks(shot) {
-  document.querySelectorAll(".lock").forEach((button) => {
-    const { lockType: type, lockKey: key } = button.dataset;
-    const on = Boolean(shot.prompt.uiLocks[type]?.[key]);
-    button.classList.toggle("is-on", on);
-    button.setAttribute("aria-pressed", String(on));
-    button.innerHTML = on ? LOCK_ON : LOCK_OFF;
-    button.title = on ? "Locked — emitted as “Preserve Original”" : "Lock — mark this as “preserve original” in the JSON";
-  });
-
-  document.querySelectorAll("[data-lock-section]").forEach((card) => {
-    const locked = Boolean(shot.prompt.uiLocks.section[card.dataset.lockSection]);
-    card.classList.toggle("is-locked", locked);
-    card.querySelectorAll("input, textarea, select, button").forEach((control) => {
-      if (control.closest(".lock")) return;
-      if (control.classList.contains("chip-x")) return;
-      if (control.classList.contains("frame-remove")) return;
-      if (control.id === "addSubjectBtn") return;
-      control.disabled = locked;
-    });
-  });
-
-  document.querySelectorAll("[data-lock-field]").forEach((field) => {
-    const locked = Boolean(shot.prompt.uiLocks.field[field.dataset.lockField]);
-    field.classList.toggle("is-locked", locked);
-    field.querySelectorAll("input, textarea, select, button").forEach((control) => {
-      if (control.closest(".lock")) return;
-      control.disabled = locked;
-    });
-  });
-
-  const subjectLocked = Boolean(shot.prompt.uiLocks.section.subjects);
-  el.addSubjectBtn.disabled = subjectLocked;
-}
-
-function isListLocked(shot, containerId) {
-  const container = document.getElementById(containerId);
-  const scope = container?.closest("[data-lock-field], [data-lock-section]");
-  if (!scope) return false;
-  if (scope.dataset.lockField) return Boolean(shot.prompt.uiLocks.field[scope.dataset.lockField]);
-  return Boolean(shot.prompt.uiLocks.section[scope.dataset.lockSection]);
-}
-
-/* ── JSON builder (ported verbatim) ───────────────────── */
-
-function buildJson(shot) {
-  const guard = (value, sectionKey, fieldKey) => {
-    const locked =
-      (sectionKey && shot.prompt.uiLocks.section[sectionKey]) ||
-      (fieldKey && shot.prompt.uiLocks.field[fieldKey]);
-    if (!locked) return value;
-    return Array.isArray(value) ? ["[Preserve Original]"] : "[Preserve Original]";
-  };
-
-  const json = {
-    shot_id: shot.shotId,
-    shot_name: shot.name,
-    angle_type: shot.angleType,
-    mode: shot.prompt.mode,
-    strength: shot.prompt.strength,
-    industry: shot.prompt.industry
-  };
-
-  if (shot.sceneEnabled) {
-    json.scene = guard(shot.prompt.scene, "scene", "sceneDescription");
-  }
-
-  if (shot.subjectsEnabled) {
-    json.subjects = shot.prompt.uiLocks.section.subjects
-      ? ["(preserve origin)"]
-      : shot.prompt.subjects.map((s) => ({
-          type: s.type,
-          description: s.description,
-          details: s.details,
-          materials: s.materials,
-          position: s.position
-        }));
-  }
-
-  if (shot.environmentEnabled) {
-    json.environment = {
-      location: guard(shot.prompt.environment.location, "environment", "environmentLocation"),
-      settingType: guard(shot.prompt.environment.settingType, "environment", "environmentSettingType"),
-      groundElements: guard(shot.prompt.environment.groundElements, "environment", "environmentGroundElements"),
-      vegetation: guard(shot.prompt.environment.vegetation, "environment", "environmentVegetation"),
-      backgroundElements: guard(shot.prompt.environment.backgroundElements, "environment", "environmentBackgroundElements")
-    };
-  }
-
-  if (shot.lightingEnabled) {
-    json.lighting = {
-      timeOfDay: guard(shot.prompt.lighting.timeOfDay, "lighting"),
-      lightSource: guard(shot.prompt.lighting.lightSource, "lighting"),
-      direction: guard(shot.prompt.lighting.direction, "lighting"),
-      quality: guard(shot.prompt.lighting.quality, "lighting"),
-      shadowStyle: guard(shot.prompt.lighting.shadowStyle, "lighting"),
-      colorTemperature: guard(shot.prompt.lighting.colorTemperature, "lighting")
-    };
-  }
-
-  if (shot.cameraEnabled) {
-    json.camera = {
-      angle: guard(shot.prompt.camera.angle, "camera"),
-      lens: guard(shot.prompt.camera.lens, "camera"),
-      f_number: guard(shot.prompt.camera.fNumber, "camera"),
-      perspective_control: guard(shot.prompt.camera.perspectiveControl, "camera"),
-      focus: guard(shot.prompt.camera.focus, "camera"),
-      height: guard(shot.prompt.camera.height, "camera"),
-      shot_type: guard(shot.prompt.camera.shotType, "camera")
-    };
-  }
-
-  if (shot.styleEnabled) {
-    const styleText = shot.prompt.style
-      .filter((s) => s.enabled)
-      .map((s) => s.text)
-      .join(", ");
-    json.style = guard(styleText, "style", "styleDescription");
-    json.mood = guard(shot.prompt.mood, "style", "styleMood");
-    json.color_palette = guard(shot.prompt.colorPalette, "style", "styleColorPalette");
-  }
-
-  if (shot.compositionEnabled) {
-    json.composition = {
-      viewpoint: guard(shot.prompt.composition.viewpoint, "composition"),
-      cameraAngle: guard(shot.prompt.composition.cameraAngle, "composition"),
-      framing: guard(shot.prompt.composition.framing, "composition"),
-      foreground: guard(shot.prompt.composition.foreground, "composition", "compositionForeground"),
-      midground: guard(shot.prompt.composition.midground, "composition"),
-      background: guard(shot.prompt.composition.background, "composition"),
-      depthCues: guard(shot.prompt.composition.depthCues, "composition")
-    };
-  }
-
-  if (shot.renderingEnabled) {
-    json.rendering = {
-      visualStyle: guard(shot.prompt.rendering.visualStyle, "rendering"),
-      realismLevel: guard(shot.prompt.rendering.realismLevel, "rendering"),
-      resolution: guard(shot.prompt.rendering.resolution, "rendering"),
-      detailLevel: guard(shot.prompt.rendering.detailLevel, "rendering"),
-      globalIllumination: guard(shot.prompt.rendering.globalIllumination, "rendering"),
-      dynamicRange: guard(shot.prompt.rendering.dynamicRange, "rendering")
-    };
-    const preserve = buildPreserveList(shot);
-    if (preserve.length) {
-      json.preserve = preserve;
-      json.strict_preserve = true;
-    }
-  }
-
-  if (shot.modificationsEnabled) {
-    json.modifications = guard(shot.prompt.modifications, "modifications", "otherModifications");
-  }
-
-  return json;
-}
-
-function buildPreserveList(shot) {
-  const fromSections = Object.entries(SECTION_LOCK_TEXT).flatMap(([key, values]) =>
-    shot.prompt.uiLocks.section[key] ? values : []
-  );
-  const fromFields = Object.entries(FIELD_LOCK_TEXT).flatMap(([key, values]) =>
-    shot.prompt.uiLocks.field[key] ? values : []
-  );
-  return uniqueStrings([...fromSections, ...fromFields]);
-}
-
-/* ── normalisation (ported) ───────────────────────────── */
-
-function importShot(raw, fileName, fallbackId) {
-  return normalizeShot({
-    ...raw,
-    shotId: raw.shot_id ?? fallbackId,
-    name: raw.shot_name ?? stripExt(fileName),
-    angleType: raw.angle_type ?? "imported"
-  });
-}
-
-function normalizeShot(raw) {
-  const shot = blankShot(raw.shotId ?? 1, raw.name ?? raw.shot_name ?? "Imported shot", raw.angleType ?? raw.angle_type ?? "imported");
-
-  shot.sceneEnabled = raw.sceneEnabled ?? Boolean(raw.scene);
-  shot.subjectsEnabled = raw.subjectsEnabled ?? Boolean(raw.subjects);
-  shot.environmentEnabled = raw.environmentEnabled ?? Boolean(raw.environment);
-  shot.lightingEnabled = raw.lightingEnabled ?? Boolean(raw.lighting);
-  shot.cameraEnabled = raw.cameraEnabled ?? Boolean(raw.camera);
-  shot.styleEnabled = raw.styleEnabled ?? (Boolean(raw.style) || Boolean(raw.color_palette));
-  shot.compositionEnabled = raw.compositionEnabled ?? Boolean(raw.composition);
-  shot.renderingEnabled = raw.renderingEnabled ?? (Boolean(raw.rendering) || Boolean(raw.preserve));
-  shot.modificationsEnabled = raw.modificationsEnabled ?? Boolean(raw.modifications);
-
-  shot.prompt.mode = raw.prompt?.mode ?? raw.mode ?? shot.prompt.mode;
-  shot.prompt.strength = raw.prompt?.strength ?? raw.strength ?? shot.prompt.strength;
-  shot.prompt.industry = raw.prompt?.industry ?? raw.industry ?? shot.prompt.industry;
-  shot.prompt.scene = raw.prompt?.scene ?? raw.scene ?? "";
-  shot.prompt.style = normalizeStyle(raw.prompt?.style ?? raw.style ?? "");
-  shot.prompt.mood = raw.prompt?.mood ?? raw.mood ?? "";
-  shot.prompt.modifications = raw.prompt?.modifications ?? raw.modifications ?? "";
-  shot.prompt.subjects = normalizeSubjects(raw.prompt?.subjects ?? raw.subjects);
-
-  shot.prompt.environment = { ...shot.prompt.environment, ...normalizeEnvironment(raw.prompt?.environment ?? raw.environment ?? {}) };
-  shot.prompt.lighting = { ...shot.prompt.lighting, ...normalizeLighting(raw.prompt?.lighting ?? raw.lighting ?? {}) };
-  shot.prompt.camera = { ...shot.prompt.camera, ...normalizeCamera(raw.prompt?.camera ?? raw.camera ?? {}) };
-  shot.prompt.composition = { ...shot.prompt.composition, ...normalizeComposition(raw.prompt?.composition ?? raw.composition ?? {}) };
-  shot.prompt.rendering = { ...shot.prompt.rendering, ...normalizeRendering(raw.prompt?.rendering ?? raw.rendering ?? {}) };
-  shot.prompt.colorPalette = toStringArray(raw.prompt?.colorPalette ?? raw.color_palette);
-  shot.prompt.preserve = toStringArray(raw.prompt?.preserve ?? raw.preserve);
-  shot.prompt.uiLocks = normalizeLocks(raw.prompt?.uiLocks ?? {});
-
-  return shot;
-}
-
-function normalizeStyle(styleData) {
-  if (Array.isArray(styleData)) {
-    return styleData.map((s) =>
-      typeof s === "string" ? { text: s, enabled: true } : { text: s.text || "", enabled: s.enabled !== false }
-    );
-  }
-  if (typeof styleData === "string" && styleData.trim()) {
-    return styleData
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((s) => ({ text: s, enabled: true }));
-  }
-  return [];
-}
-
-function normalizeSubjects(subjects) {
-  if (!Array.isArray(subjects) || !subjects.length) return [blankSubject()];
-  if (typeof subjects[0] === "string") {
-    // section was locked on export: ["(preserve origin)"]
-    const s = blankSubject();
-    s.description = subjects[0];
-    return [s];
-  }
-  return subjects.map((s) => ({
-    type: s.type ?? "",
-    description: s.description ?? "",
-    details: s.details ?? "",
-    materials: toStringArray(s.materials),
-    position: s.position ?? ""
-  }));
-}
-
-function normalizeCamera(c) {
-  return {
-    angle: pick(c, ["angle", "Angle"]),
-    lens: pick(c, ["lens", "Lens"]),
-    fNumber: pick(c, ["fNumber", "f_number", "FNumber"]),
-    perspectiveControl: pick(c, ["perspectiveControl", "perspective_control", "PerspectiveControl"]),
-    focus: pick(c, ["focus", "Focus"]),
-    height: pick(c, ["height", "Height"]),
-    shotType: pick(c, ["shotType", "shot_type", "ShotType"])
-  };
-}
-
-function normalizeEnvironment(e) {
-  return {
-    location: pick(e, ["location", "Location"]),
-    settingType: pick(e, ["settingType", "SettingType"]),
-    groundElements: toStringArray(pick(e, ["groundElements", "GroundElements"], [])),
-    vegetation: toStringArray(pick(e, ["vegetation", "Vegetation"], [])),
-    backgroundElements: toStringArray(pick(e, ["backgroundElements", "BackgroundElements"], []))
-  };
-}
-
-function normalizeLighting(l) {
-  return {
-    timeOfDay: pick(l, ["timeOfDay", "TimeOfDay"]),
-    lightSource: pick(l, ["lightSource", "LightSource"]),
-    direction: pick(l, ["direction", "Direction"]),
-    quality: pick(l, ["quality", "Quality"]),
-    shadowStyle: pick(l, ["shadowStyle", "ShadowStyle"]),
-    colorTemperature: pick(l, ["colorTemperature", "ColorTemperature"])
-  };
-}
-
-function normalizeComposition(c) {
-  return {
-    viewpoint: pick(c, ["viewpoint", "Viewpoint"]),
-    cameraAngle: pick(c, ["cameraAngle", "CameraAngle"]),
-    framing: pick(c, ["framing", "Framing"]),
-    foreground: toStringArray(pick(c, ["foreground", "Foreground"], [])),
-    midground: pick(c, ["midground", "Midground"]),
-    background: pick(c, ["background", "Background"]),
-    depthCues: pick(c, ["depthCues", "DepthCues"])
-  };
-}
-
-function normalizeRendering(r) {
-  return {
-    visualStyle: pick(r, ["visualStyle", "VisualStyle"]),
-    realismLevel: pick(r, ["realismLevel", "RealismLevel"]),
-    resolution: pick(r, ["resolution", "Resolution"]),
-    detailLevel: pick(r, ["detailLevel", "DetailLevel"]),
-    globalIllumination: pick(r, ["globalIllumination", "GlobalIllumination"]),
-    dynamicRange: pick(r, ["dynamicRange", "DynamicRange"])
-  };
-}
-
-function normalizeLocks(locks) {
-  const out = { section: {}, field: {} };
-  Object.keys(SECTION_LOCK_TEXT).forEach((k) => (out.section[k] = Boolean(locks.section?.[k])));
-  Object.keys(FIELD_LOCK_TEXT).forEach((k) => (out.field[k] = Boolean(locks.field?.[k])));
-  return out;
-}
-
-/* ── factories ────────────────────────────────────────── */
-
-function blankSubject() {
-  return { type: "sub_subject", description: "", details: "", materials: [], position: "" };
-}
-
-function blankShot(id, name, angleType) {
-  return {
-    shotId: id,
-    name,
-    angleType,
-    sceneEnabled: true,
-    subjectsEnabled: true,
-    environmentEnabled: true,
-    lightingEnabled: true,
-    cameraEnabled: true,
-    styleEnabled: true,
-    compositionEnabled: true,
-    renderingEnabled: true,
-    modificationsEnabled: false,
-    prompt: {
-      mode: "img2img",
-      strength: 1,
-      industry: "Architecture",
-      scene: "",
-      subjects: [blankSubject()],
-      environment: { location: "", settingType: "", groundElements: [], vegetation: [], backgroundElements: [] },
-      lighting: { timeOfDay: "", lightSource: "", direction: "", quality: "", shadowStyle: "", colorTemperature: "" },
-      camera: { angle: "", lens: "", fNumber: "", perspectiveControl: "", focus: "", height: "", shotType: "" },
-      style: [],
-      mood: "",
-      colorPalette: [],
-      composition: { viewpoint: "", cameraAngle: "", framing: "", foreground: [], midground: "", background: "", depthCues: "" },
-      rendering: { visualStyle: "", realismLevel: "", resolution: "", detailLevel: "", globalIllumination: "", dynamicRange: "" },
-      preserve: [],
-      uiLocks: normalizeLocks({}),
-      modifications: ""
-    }
-  };
-}
-
-function defaultShots() {
-  const s1 = blankShot(1, "Shot 1 — Low angle", "low_angle");
-  s1.prompt.scene = "Biệt thự nhà phố 3 tầng hiện đại phong cách tối giản nhìn từ góc đường";
-  s1.prompt.subjects = [
-    {
-      type: "main_building",
-      description: "Biệt thự 3 tầng hiện đại vươn cao với ban công kính và cây xanh rủ xuống",
-      details:
-        "Kiến trúc 3 tầng khối hộp mạnh mẽ xếp chồng lên nhau, vách kính lớn, tường trắng kết hợp khung kim loại đen và các mảng xanh nhiệt đới.",
-      materials: [
-        "smooth white plaster facade",
-        "matte dark grey metal accents",
-        "large reflective floor-to-ceiling glass windows",
-        "textured grey stone cladding on ground level",
-        "warm wooden balcony decking"
-      ],
-      position: "dominant center, looming upward"
-    }
-  ];
-  s1.prompt.environment = {
-    location: "tropical urban neighborhood",
-    settingType: "lush residential garden bordering the street",
-    groundElements: [
-      "textured stone pathway leading to entrance",
-      "minimalist landscape design with low shrubs"
-    ],
-    vegetation: [
-      "tall palm trees framing the background",
-      "large banana leaves in the extreme foreground blurred",
-      "dense tropical broadleaf plants"
-    ],
-    backgroundElements: ["clear bright soft sky", "subtle silhouettes of neighboring modern houses"]
-  };
-  s1.prompt.lighting = {
-    timeOfDay: "midday sunlight",
-    lightSource: "Soft natural daylight from above and slightly to the side",
-    direction: "side lighting enhancing architectural volumes",
-    quality: "soft diffused light with crisp specular highlights on glass",
-    shadowStyle: "long defined architectural shadows cast on the white walls",
-    colorTemperature: "neutral daylight around 5500K"
-  };
-  s1.prompt.camera = {
-    angle: "low angle, looking up",
-    lens: "24mm tilt-shift lens",
-    fNumber: "f/8",
-    perspectiveControl: "vertical lines perfectly corrected and parallel",
-    focus: "hyper-sharp focus on the main architectural facade",
-    height: "",
-    shotType: ""
-  };
-  s1.prompt.style = normalizeStyle(
-    "photorealistic architectural photography, ultra detailed, cinematic exterior, ArchDaily editorial style, 8k resolution, volumetric lighting"
-  );
-  s1.prompt.mood = "modern, imposing yet clean, luxurious, and harmonious with tropical greenery";
-  s1.prompt.colorPalette = ["#F8F9FA", "#E9ECEF", "#1F2124", "#3D6B4F", "#A0C4D8", "#F2EDE6", "#6C757D"];
-  s1.prompt.composition = {
-    viewpoint: "street level perspective looking upward",
-    cameraAngle: "low angle",
-    framing: "rule of thirds, building anchored in the center",
-    foreground: [
-      "large out-of-focus tropical leaves partially framing the bottom edges of the camera",
-      "soft blurred plants creating depth of field"
-    ],
-    midground: "crisp and detailed villa facade",
-    background: "soft sky gradient smoothly transitioning from light blue to white",
-    depthCues: "strong depth of field with foreground vegetation blur and sharp midground"
-  };
-  s1.prompt.rendering = {
-    visualStyle: "photorealistic architectural rendering",
-    realismLevel: "ultra realistic, octane render quality",
-    resolution: "8k",
-    detailLevel: "extremely detailed micro-textures on stone and plaster",
-    globalIllumination: "realistic multi-bounce global illumination",
-    dynamicRange: "high dynamic range (HDR) with preserved highlight details"
-  };
-
-  const s2 = blankShot(2, "Shot 2 — High angle", "high_angle");
-  s2.prompt.scene = "Biệt thự nhà phố 3 tầng hiện đại phong cách tối giản nhìn từ trên cao";
-  s2.prompt.subjects = [
-    {
-      type: "main_building",
-      description: "Biệt thự 3 tầng hiện đại với ban công kính, mái nhà và cây xanh nhìn từ trên cao",
-      details:
-        "Nhìn rõ cấu trúc mái nhà và sự xếp chồng của 3 tầng khối hộp mạnh mẽ, lan can kính và cây xanh trang trí.",
-      materials: [
-        "white plaster facade",
-        "dark grey metal accents",
-        "large reflective glass windows",
-        "textured grey stone",
-        "wooden balcony decking"
-      ],
-      position: "dominant center"
-    }
-  ];
-  s2.prompt.environment = {
-    location: "tropical urban neighborhood",
-    settingType: "lush residential garden viewed from above",
-    groundElements: ["stone pathway visible below", "minimalist landscape design layout"],
-    vegetation: ["palm tree canopies", "tops of dense tropical plants", "hanging vines flowing downwards"],
-    backgroundElements: ["surrounding urban roofs", "street level context below"]
-  };
-  s2.prompt.lighting = {
-    timeOfDay: "midday sunlight",
-    lightSource: "Soft natural daylight from directly above",
-    direction: "top-down lighting with slight angle",
-    quality: "soft diffused light",
-    shadowStyle: "short cast shadows on the ground and lower balconies",
-    colorTemperature: ""
-  };
-  s2.prompt.camera = {
-    angle: "high angle, bird's-eye view",
-    lens: "35mm architectural drone photography",
-    fNumber: "f/8",
-    perspectiveControl: "vertical lines converging naturally",
-    focus: "sharp architectural facade and roof layout",
-    height: "",
-    shotType: ""
-  };
-  s2.prompt.style = normalizeStyle(
-    "photorealistic architectural aerial photography, ultra detailed, cinematic exterior, ArchDaily style, 8k"
-  );
-  s2.prompt.mood = "modern, clean, luxurious and harmonious with greenery";
-  s2.prompt.colorPalette = [...s1.prompt.colorPalette];
-  s2.prompt.composition = {
-    viewpoint: "aerial perspective",
-    cameraAngle: "high angle looking down",
-    framing: "rule of thirds",
-    foreground: ["tops of tall tropical trees framing the edges"],
-    midground: "villa roof and upper balconies",
-    background: "surrounding neighborhood and landscape below",
-    depthCues: "atmospheric perspective on ground elements"
-  };
-  s2.prompt.rendering = {
-    visualStyle: "photorealistic architectural rendering",
-    realismLevel: "ultra realistic",
-    resolution: "8k",
-    detailLevel: "extremely detailed textures",
-    globalIllumination: "realistic light bounce",
-    dynamicRange: "high dynamic range"
-  };
-  s2.prompt.modifications =
-    "Activate and make all exterior downlights under ceiling overhangs. Turn on warm interior lights so they are clearly visible through every glass window and balcony door.";
-  s2.modificationsEnabled = true;
-
-  const s3 = blankShot(3, "Shot 3 — Close up", "close_up");
-  s3.prompt.scene = "Chi tiết kiến trúc cận cảnh với chất liệu và ánh sáng nổi bật";
-  s3.prompt.camera.angle = "macro close-up";
-  s3.prompt.camera.lens = "85mm macro";
-  s3.prompt.camera.fNumber = "f/2.8";
-  s3.prompt.composition.cameraAngle = "extreme close-up";
-  s3.prompt.composition.viewpoint = "detail shot perspective";
-  s3.prompt.composition.framing = "tight frame on a material junction";
-  s3.prompt.subjects = [
-    {
-      type: "detail_focus",
-      description: "Cận cảnh chi tiết vật liệu và nút giao kiến trúc",
-      details: "Nhấn mạnh các lớp vật liệu, phản xạ ánh sáng trên kính và độ sắc nét của đường nét hiện đại.",
-      materials: ["glass", "stone", "powder-coated metal"],
-      position: "tight frame"
-    }
-  ];
-  s3.prompt.lighting = {
-    timeOfDay: "late afternoon",
-    lightSource: "raking side light",
-    direction: "low grazing angle to reveal texture",
-    quality: "crisp directional light",
-    shadowStyle: "soft-edged micro shadows in material joints",
-    colorTemperature: "warm 4200K"
-  };
-  s3.prompt.style = normalizeStyle("architectural material study, macro detail, ultra sharp, editorial, 8k");
-  s3.prompt.mood = "precise, tactile, quiet luxury";
-  s3.prompt.colorPalette = ["#F8F9FA", "#1F2124", "#3D6B4F", "#F2EDE6"];
-  s3.prompt.rendering = {
-    visualStyle: "photorealistic material close-up",
-    realismLevel: "ultra realistic",
-    resolution: "8k",
-    detailLevel: "micro-texture level detail",
-    globalIllumination: "subtle bounce between adjacent materials",
-    dynamicRange: "high dynamic range"
-  };
-
-  return [s1, s2, s3];
-}
-
-/* ── small utilities ──────────────────────────────────── */
-
-function getByPath(object, path) {
-  return path.reduce((acc, key) => acc[key], object);
-}
-
-function setByPath(object, path, value) {
-  let current = object;
-  for (let i = 0; i < path.length - 1; i += 1) current = current[path[i]];
-  current[path[path.length - 1]] = value;
-}
-
-function pick(source, keys, fallback = "") {
-  if (!source || typeof source !== "object") return fallback;
-  for (const key of keys) {
-    if (source[key] !== undefined && source[key] !== null) return source[key];
-  }
-  return fallback;
-}
+/* ── utilities ────────────────────────────────────────── */
 
 function toStringArray(list) {
   if (!Array.isArray(list)) return [];
   return list
     .map((item) => {
       if (typeof item === "string") return item;
+      if (typeof item === "number") return String(item);
       if (item && typeof item.value === "string") return item.value;
-      return String(item ?? "");
+      return "";
     })
     .filter((item) => item.length > 0);
 }
@@ -1551,8 +2024,11 @@ function uniqueStrings(values) {
 
 function slugify(value) {
   return (
-    value
+    String(value)
       .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
       .slice(0, 80) || "prompt"
@@ -1560,5 +2036,90 @@ function slugify(value) {
 }
 
 function stripExt(fileName) {
-  return fileName.replace(/\.json$/i, "");
+  return fileName.replace(/\.(json|ya?ml)$/i, "");
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/* Minimal YAML reader for re-importing this tool's own YAML exports. */
+function parseYaml(text) {
+  const lines = text
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .filter((l) => !/^\s*(#|$)/.test(l));
+
+  let index = 0;
+  const indentOf = (line) => line.match(/^ */)[0].length;
+
+  const parseScalar = (raw) => {
+    const v = raw.trim();
+    if (v === "" || v === '""') return "";
+    if (v === "[]") return [];
+    if (v === "{}") return {};
+    if (v === "null" || v === "~") return null;
+    if (v === "true") return true;
+    if (v === "false") return false;
+    if (/^".*"$/.test(v)) {
+      try {
+        return JSON.parse(v);
+      } catch {
+        return v.slice(1, -1);
+      }
+    }
+    if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
+    return v;
+  };
+
+  const parseMap = (indent) => {
+    const obj = {};
+    while (index < lines.length) {
+      const line = lines[index];
+      if (indentOf(line) !== indent) break;
+      const m = line.trim().match(/^([^:]+):\s*(.*)$/);
+      if (!m) break;
+      const key = m[1].trim();
+      const rest = m[2].trim();
+      index += 1;
+      if (rest === "") {
+        obj[key] =
+          index < lines.length && indentOf(lines[index]) > indent ? parseBlock(indentOf(lines[index])) : null;
+      } else {
+        obj[key] = parseScalar(rest);
+      }
+    }
+    return obj;
+  };
+
+  const parseList = (indent) => {
+    const arr = [];
+    while (index < lines.length) {
+      const line = lines[index];
+      if (indentOf(line) !== indent || !/^\s*-/.test(line)) break;
+      const body = line.trim().replace(/^-\s*/, "");
+      index += 1;
+      if (body === "") {
+        arr.push(index < lines.length ? parseBlock(indentOf(lines[index])) : null);
+      } else if (/^[^:]+:\s*/.test(body)) {
+        const m = body.match(/^([^:]+):\s*(.*)$/);
+        const obj = { [m[1].trim()]: m[2].trim() === "" ? null : parseScalar(m[2].trim()) };
+        if (index < lines.length && indentOf(lines[index]) > indent) {
+          Object.assign(obj, parseMap(indentOf(lines[index])) || {});
+        }
+        arr.push(obj);
+      } else {
+        arr.push(parseScalar(body));
+      }
+    }
+    return arr;
+  };
+
+  const parseBlock = (indent) => {
+    if (index >= lines.length) return null;
+    return /^\s*-/.test(lines[index]) ? parseList(indentOf(lines[index])) : parseMap(indentOf(lines[index]));
+  };
+
+  if (!lines.length) return null;
+  return parseBlock(indentOf(lines[0]));
 }

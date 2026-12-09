@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Prompt JSON Studio</title>
-    <meta name="description" content="Build architectural image-gen prompts as structured JSON. Edit shots, lock sections, copy or export." />
+    <meta name="description" content="Build image-generation prompts as structured JSON or YAML. Eleven sections, per-field locks, live output, English and Vietnamese UI." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -14,6 +14,17 @@
     <link rel="stylesheet" href="assets/style.css" />
   </head>
   <body>
+    <datalist id="aspectRatios">
+      <option value="1:1"></option>
+      <option value="3:2"></option>
+      <option value="2:3"></option>
+      <option value="4:3"></option>
+      <option value="3:4"></option>
+      <option value="16:9"></option>
+      <option value="9:16"></option>
+      <option value="21:9"></option>
+    </datalist>
+
     <div class="app">
       <header class="topbar">
         <div class="brand">
@@ -26,289 +37,61 @@
           </div>
           <div>
             <h1>Prompt JSON Studio</h1>
-            <p>SHOT SHEET → STRUCTURED PROMPT</p>
+            <p data-i18n="app.subtitle">SHOT SHEET → STRUCTURED PROMPT</p>
           </div>
         </div>
 
         <div class="toolbar">
-          <button class="btn" id="resetBtn" type="button" title="Discard your edits and restore the three built-in shots">
+          <div class="seg seg--lang" id="langSwitch" role="group" aria-label="Language">
+            <button class="seg-btn" data-lang="en" type="button">EN</button>
+            <button class="seg-btn" data-lang="vi" type="button">VI</button>
+          </div>
+          <button class="btn" id="resetBtn" type="button" data-i18n="btn.reset" data-i18n-title="btn.reset.title">
             Reset shots
           </button>
-          <label class="btn" title="Load one or more prompt .json files">
-            Import JSON
-            <input id="importInput" type="file" accept=".json,application/json" multiple />
+          <label class="btn" data-i18n-title="btn.import.title">
+            <span data-i18n="btn.import">Import</span>
+            <input id="importInput" type="file" accept=".json,.yaml,.yml,application/json" multiple />
           </label>
-          <button class="btn" id="copyBtn" type="button" title="Copy the active shot's JSON">
-            Copy JSON
+          <button class="btn" id="copyBtn" type="button" data-i18n="btn.copy" data-i18n-title="btn.copy.title">
+            Copy
           </button>
-          <button class="btn btn--primary" id="downloadBtn" type="button" title="Download the active shot's JSON">
-            Download JSON
+          <button class="btn btn--primary" id="downloadBtn" type="button" data-i18n="btn.download" data-i18n-title="btn.download.title">
+            Download
           </button>
         </div>
       </header>
 
       <main class="workbench">
-        <!-- ── shots ─────────────────────────────────── -->
+        <div class="warn is-hidden" id="warnBanner" role="status">
+          <span class="warn-dot" aria-hidden="true"></span>
+          <span id="warnText"></span>
+        </div>
         <aside class="col shots">
           <div class="col-head">
-            <h2>Shots</h2>
-            <button class="btn btn--sm" id="addShotBtn" type="button">Add shot</button>
+            <h2 data-i18n="col.shots">Shots</h2>
+            <button class="btn btn--sm" id="addShotBtn" type="button" data-i18n="btn.addShot">Add shot</button>
           </div>
           <div class="col-body">
             <div class="frames" id="shotList"></div>
           </div>
         </aside>
 
-        <!-- ── editor ────────────────────────────────── -->
         <section class="col editor">
           <div class="col-head">
-            <h2 id="editorTitle">No shot selected</h2>
+            <h2 id="editorTitle">—</h2>
             <span class="count" id="editorMeta"></span>
           </div>
-
-          <div class="tabs" id="tabs" role="tablist">
-            <button class="tab is-active" data-tab="meta" role="tab">Meta</button>
-            <button class="tab" data-tab="scene" role="tab">Scene</button>
-            <button class="tab" data-tab="subjects" role="tab">Subjects</button>
-            <button class="tab" data-tab="environment" role="tab">Environment</button>
-            <button class="tab" data-tab="lighting" role="tab">Lighting</button>
-            <button class="tab" data-tab="camera" role="tab">Camera</button>
-            <button class="tab" data-tab="style" role="tab">Style</button>
-            <button class="tab" data-tab="composition" role="tab">Composition</button>
-            <button class="tab" data-tab="rendering" role="tab">Rendering</button>
-            <button class="tab" data-tab="other" role="tab">Other</button>
-          </div>
-
-          <div class="col-body" id="panels">
-            <!-- meta -->
-            <div class="panel is-active" data-panel="meta">
-              <div class="card">
-                <div class="card-head">
-                  <h3>Shot meta</h3>
-                  <span class="card-hint">always emitted</span>
-                </div>
-                <div class="fields fields--2">
-                  <label class="field">
-                    <span class="field-label">Shot name</span>
-                    <input class="input" id="shotName" type="text" placeholder="Shot 1 — Low angle" />
-                  </label>
-                  <label class="field">
-                    <span class="field-label">Angle type</span>
-                    <input class="input" id="angleType" type="text" placeholder="low_angle" />
-                  </label>
-                  <label class="field">
-                    <span class="field-label">Mode</span>
-                    <input class="input" id="mode" type="text" placeholder="img2img" />
-                  </label>
-                  <label class="field">
-                    <span class="field-label">Strength</span>
-                    <input class="input" id="strength" type="number" step="0.1" min="0" max="1" />
-                  </label>
-                  <label class="field field-span">
-                    <span class="field-label">Industry</span>
-                    <input class="input" id="industry" type="text" placeholder="Architecture" />
-                  </label>
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-head">
-                  <h3>Sections in output</h3>
-                  <span class="card-hint">off = omitted</span>
-                </div>
-                <div class="toggle-grid" id="sectionToggles"></div>
-              </div>
-            </div>
-
-            <!-- scene -->
-            <div class="panel" data-panel="scene">
-              <div class="card" data-lock-section="scene">
-                <div class="card-head"><h3>Scene</h3></div>
-                <div class="fields">
-                  <label class="field" data-collapsible data-collapse-key="sceneDescription" data-lock-field="sceneDescription">
-                    <span class="field-label">Scene description</span>
-                    <textarea class="textarea" id="scene" rows="4" placeholder="What the shot shows, in one or two sentences."></textarea>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <!-- subjects -->
-            <div class="panel" data-panel="subjects">
-              <div class="card" data-lock-section="subjects">
-                <div class="card-head">
-                  <h3>Subjects</h3>
-                  <button class="btn btn--sm" id="addSubjectBtn" type="button">Add subject</button>
-                </div>
-                <div id="subjectsList"></div>
-              </div>
-            </div>
-
-            <!-- environment -->
-            <div class="panel" data-panel="environment">
-              <div class="card" data-lock-section="environment">
-                <div class="card-head"><h3>Environment</h3></div>
-                <div class="fields">
-                  <label class="field" data-collapsible data-collapse-key="environmentLocation" data-lock-field="environmentLocation">
-                    <span class="field-label">Location</span>
-                    <input class="input" id="environmentLocation" type="text" placeholder="tropical urban neighbourhood" />
-                  </label>
-                  <label class="field" data-collapsible data-collapse-key="environmentSettingType" data-lock-field="environmentSettingType">
-                    <span class="field-label">Setting type</span>
-                    <input class="input" id="environmentSettingType" type="text" placeholder="lush residential garden" />
-                  </label>
-                  <div class="field" data-collapsible data-collapse-key="environmentGroundElements" data-lock-field="environmentGroundElements">
-                    <span class="field-label">Ground elements</span>
-                    <div class="list" id="environmentGroundElements"></div>
-                    <div class="inline-add">
-                      <input class="input" id="newGroundElement" type="text" placeholder="Add ground element" />
-                      <button class="btn btn--sm" data-list-add="environmentGroundElements" type="button">Add</button>
-                    </div>
-                  </div>
-                  <div class="field" data-collapsible data-collapse-key="environmentVegetation" data-lock-field="environmentVegetation">
-                    <span class="field-label">Vegetation</span>
-                    <div class="list" id="environmentVegetation"></div>
-                    <div class="inline-add">
-                      <input class="input" id="newVegetation" type="text" placeholder="Add vegetation" />
-                      <button class="btn btn--sm" data-list-add="environmentVegetation" type="button">Add</button>
-                    </div>
-                  </div>
-                  <div class="field" data-collapsible data-collapse-key="environmentBackgroundElements" data-lock-field="environmentBackgroundElements">
-                    <span class="field-label">Background elements</span>
-                    <div class="list" id="environmentBackgroundElements"></div>
-                    <div class="inline-add">
-                      <input class="input" id="newBackgroundElement" type="text" placeholder="Add background element" />
-                      <button class="btn btn--sm" data-list-add="environmentBackgroundElements" type="button">Add</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- lighting -->
-            <div class="panel" data-panel="lighting">
-              <div class="card" data-lock-section="lighting">
-                <div class="card-head"><h3>Lighting</h3></div>
-                <div class="fields fields--2">
-                  <label class="field"><span class="field-label">Time of day</span><input class="input" id="lightingTimeOfDay" type="text" /></label>
-                  <label class="field"><span class="field-label">Light source</span><input class="input" id="lightingLightSource" type="text" /></label>
-                  <label class="field"><span class="field-label">Direction</span><input class="input" id="lightingDirection" type="text" /></label>
-                  <label class="field"><span class="field-label">Quality</span><input class="input" id="lightingQuality" type="text" /></label>
-                  <label class="field"><span class="field-label">Shadow style</span><input class="input" id="lightingShadowStyle" type="text" /></label>
-                  <label class="field"><span class="field-label">Colour temperature</span><input class="input" id="lightingColorTemperature" type="text" /></label>
-                </div>
-              </div>
-            </div>
-
-            <!-- camera -->
-            <div class="panel" data-panel="camera">
-              <div class="card" data-lock-section="camera">
-                <div class="card-head"><h3>Camera</h3></div>
-                <div class="fields fields--2">
-                  <label class="field"><span class="field-label">Angle</span><input class="input" id="cameraAngle" type="text" /></label>
-                  <label class="field"><span class="field-label">Lens</span><input class="input" id="cameraLens" type="text" /></label>
-                  <label class="field"><span class="field-label">f-number</span><input class="input" id="cameraFNumber" type="text" /></label>
-                  <label class="field"><span class="field-label">Perspective control</span><input class="input" id="cameraPerspectiveControl" type="text" /></label>
-                  <label class="field"><span class="field-label">Focus</span><input class="input" id="cameraFocus" type="text" /></label>
-                  <label class="field"><span class="field-label">Height</span><input class="input" id="cameraHeight" type="text" /></label>
-                  <label class="field field-span"><span class="field-label">Shot type</span><input class="input" id="cameraShotType" type="text" /></label>
-                </div>
-              </div>
-            </div>
-
-            <!-- style -->
-            <div class="panel" data-panel="style">
-              <div class="card" data-lock-section="style">
-                <div class="card-head"><h3>Style</h3></div>
-                <div class="fields">
-                  <div class="field" data-collapsible data-collapse-key="styleTags" data-lock-field="styleDescription">
-                    <span class="field-label">Style keywords</span>
-                    <div class="chips" id="styleTagList"></div>
-                    <div class="inline-add">
-                      <input class="input" id="newStyleTag" type="text" placeholder="Add a keyword — 8k, photorealistic…" />
-                      <button class="btn btn--sm" id="addStyleTagBtn" type="button">Add</button>
-                    </div>
-                  </div>
-                  <label class="field" data-collapsible data-collapse-key="styleMood" data-lock-field="styleMood">
-                    <span class="field-label">Mood</span>
-                    <textarea class="textarea" id="styleMood" rows="3"></textarea>
-                  </label>
-                  <div class="field" data-collapsible data-collapse-key="styleColorPalette" data-lock-field="styleColorPalette">
-                    <span class="field-label">Colour palette</span>
-                    <div class="list" id="colorPaletteList"></div>
-                    <div class="inline-add">
-                      <div class="swatch" id="newColorPreview" aria-hidden="true"></div>
-                      <input class="input" id="newColorValue" type="text" placeholder="#F8F9FA" />
-                      <button class="btn btn--sm" id="addColorBtn" type="button">Add colour</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- composition -->
-            <div class="panel" data-panel="composition">
-              <div class="card" data-lock-section="composition">
-                <div class="card-head"><h3>Composition</h3></div>
-                <div class="fields fields--2">
-                  <label class="field"><span class="field-label">Viewpoint</span><input class="input" id="compositionViewpoint" type="text" /></label>
-                  <label class="field"><span class="field-label">Camera angle</span><input class="input" id="compositionCameraAngle" type="text" /></label>
-                  <label class="field"><span class="field-label">Framing</span><input class="input" id="compositionFraming" type="text" /></label>
-                  <label class="field"><span class="field-label">Midground</span><input class="input" id="compositionMidground" type="text" /></label>
-                  <label class="field"><span class="field-label">Background</span><input class="input" id="compositionBackground" type="text" /></label>
-                  <label class="field"><span class="field-label">Depth cues</span><input class="input" id="compositionDepthCues" type="text" /></label>
-                  <div class="field field-span" data-collapsible data-collapse-key="compositionForeground" data-lock-field="compositionForeground">
-                    <span class="field-label">Foreground</span>
-                    <div class="list" id="compositionForeground"></div>
-                    <div class="inline-add">
-                      <input class="input" id="newCompositionForeground" type="text" placeholder="Add foreground item" />
-                      <button class="btn btn--sm" data-list-add="compositionForeground" type="button">Add</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- rendering -->
-            <div class="panel" data-panel="rendering">
-              <div class="card" data-lock-section="rendering">
-                <div class="card-head"><h3>Rendering</h3></div>
-                <div class="fields fields--2">
-                  <label class="field"><span class="field-label">Visual style</span><input class="input" id="renderingVisualStyle" type="text" /></label>
-                  <label class="field"><span class="field-label">Realism level</span><input class="input" id="renderingRealismLevel" type="text" /></label>
-                  <label class="field"><span class="field-label">Resolution</span><input class="input" id="renderingResolution" type="text" /></label>
-                  <label class="field"><span class="field-label">Detail level</span><input class="input" id="renderingDetailLevel" type="text" /></label>
-                  <label class="field"><span class="field-label">Global illumination</span><input class="input" id="renderingGlobalIllumination" type="text" /></label>
-                  <label class="field"><span class="field-label">Dynamic range</span><input class="input" id="renderingDynamicRange" type="text" /></label>
-                  <p class="field field-span card-hint">
-                    “preserve” entries are generated from the lock buttons on each section and field.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <!-- other -->
-            <div class="panel" data-panel="other">
-              <div class="card" data-lock-section="modifications">
-                <div class="card-head"><h3>Modifications</h3></div>
-                <div class="fields">
-                  <label class="field" data-collapsible data-collapse-key="otherModifications" data-lock-field="otherModifications">
-                    <span class="field-label">Additional modifications</span>
-                    <textarea class="textarea" id="modifications" rows="4" placeholder="e.g. turn on all facade downlights and warm interior lights"></textarea>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
+          <div class="tabs" id="tabs" role="tablist"></div>
+          <div class="col-body" id="panels"></div>
         </section>
 
-        <!-- ── output ────────────────────────────────── -->
         <aside class="col output">
           <div class="col-head">
-            <h2>Output</h2>
-            <div class="seg" id="viewSwitch" role="tablist" aria-label="Output format">
-              <button class="seg-btn is-active" data-view="json" type="button" role="tab">JSON</button>
-              <button class="seg-btn" data-view="yaml" type="button" role="tab">YAML</button>
+            <h2 data-i18n="col.output">Output</h2>
+            <div class="seg" id="viewSwitch" role="group" aria-label="Output format">
+              <button class="seg-btn" data-view="json" type="button">JSON</button>
+              <button class="seg-btn" data-view="yaml" type="button">YAML</button>
             </div>
             <span class="count" id="jsonMeta"></span>
           </div>
@@ -322,45 +105,10 @@
       </main>
 
       <footer class="statusbar">
-        <p class="status" id="statusText">Ready.</p>
-        <span class="status-tip">Ctrl / ⌘ + S downloads</span>
+        <p class="status" id="statusText">—</p>
+        <span class="status-tip" data-i18n="status.tip">Ctrl / ⌘ + S downloads</span>
       </footer>
     </div>
-
-    <template id="subjectTemplate">
-      <article class="subject">
-        <div class="subject-head">
-          <strong class="subject-title"></strong>
-          <button class="btn btn--danger remove-subject" type="button" title="Remove this subject">Remove</button>
-        </div>
-        <div class="fields fields--2">
-          <label class="field">
-            <span class="field-label">Type</span>
-            <input class="input" data-subject-field="type" type="text" />
-          </label>
-          <label class="field">
-            <span class="field-label">Position</span>
-            <input class="input" data-subject-field="position" type="text" />
-          </label>
-          <label class="field field-span">
-            <span class="field-label">Description</span>
-            <textarea class="textarea" data-subject-field="description" rows="2"></textarea>
-          </label>
-          <label class="field field-span">
-            <span class="field-label">Details</span>
-            <textarea class="textarea" data-subject-field="details" rows="3"></textarea>
-          </label>
-          <div class="field field-span">
-            <span class="field-label">Materials</span>
-            <div class="list subject-materials"></div>
-            <div class="inline-add">
-              <input class="input subject-new-material" type="text" placeholder="Add material" />
-              <button class="btn btn--sm add-subject-material" type="button">Add</button>
-            </div>
-          </div>
-        </div>
-      </article>
-    </template>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="assets/app.js"></script>
