@@ -229,8 +229,6 @@ const I18N = {
     "hint.preserve": "Lock a section or a field to emit it as “Preserve Original”.",
     "hint.noDuplicates": "Each idea lives in one section only — angle in Camera, layering in Composition, aesthetic in Style, output quality in Rendering.",
     "card.sections": "Sections in output",
-    "warn.vietnamese": "Some fields are still in Vietnamese. Flux, Midjourney and SDXL read English most reliably — translate before exporting.",
-    "warn.fields": "fields",
     "empty.noShots": "No shots yet. Add one to start.",
     "empty.noItems": "No items yet.",
     "empty.noSubjects": "No subjects yet.",
@@ -385,8 +383,6 @@ const I18N = {
     "hint.preserve": "Khoá một mục hoặc một trường để xuất thành “Preserve Original”.",
     "hint.noDuplicates": "Mỗi ý chỉ nằm ở một mục — góc máy ở Camera, lớp cảnh ở Bố cục, thẩm mỹ ở Phong cách, chất lượng ở Kết xuất.",
     "card.sections": "Các mục trong kết quả",
-    "warn.vietnamese": "Còn trường đang viết tiếng Việt. Flux, Midjourney và SDXL hiểu tiếng Anh chính xác nhất — nên dịch trước khi xuất.",
-    "warn.fields": "trường",
     "empty.noShots": "Chưa có shot nào. Bấm Thêm shot để bắt đầu.",
     "empty.noItems": "Chưa có mục nào.",
     "empty.noSubjects": "Chưa có đối tượng nào.",
@@ -511,15 +507,10 @@ const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
 
-const VIETNAMESE_RE = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
 
 function t(key) {
   const dict = I18N[state.lang] || I18N.en;
   return dict[key] ?? I18N.en[key] ?? key;
-}
-
-function hasVietnamese(value) {
-  return typeof value === "string" && VIETNAMESE_RE.test(value);
 }
 
 /* ── boot ─────────────────────────────────────────────── */
@@ -538,7 +529,7 @@ function cacheElements() {
   [
     "shotList", "statusText", "doc", "toast",
     "addShotBtn", "resetBtn", "importInput", "copyBtn", "downloadBtn", "jsonBtn",
-    "langSwitch", "warnBanner", "warnText",
+    "langSwitch",
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
@@ -613,7 +604,6 @@ function bindTagPanel() {
     renderDoc();
     renderTags();
     renderJson();
-    renderWarn();
     persist(t("msg.tagAdded"));
   };
 
@@ -740,7 +730,6 @@ function renderTags() {
       renderDoc();
       renderTags();
       renderJson();
-      renderWarn();
       persistQuiet();
     });
 
@@ -1115,7 +1104,6 @@ function buildFieldRow(section, field, shot) {
       renderDoc();
       renderTags();
       renderJson();
-      renderWarn();
       persist(included ? t("msg.excluded") : t("msg.included"));
     })
   );
@@ -1166,7 +1154,6 @@ function buildValueChips(shot, section, field, rawValue, locked, opts = {}) {
     renderDoc();
     renderTags();
     renderJson();
-    renderWarn();
     persistQuiet();
   };
 
@@ -1300,8 +1287,7 @@ function buildSubjectsBlock(section, shot) {
             renderDoc();
             renderTags();
             renderJson();
-            renderWarn();
-            persistQuiet();
+                  persistQuiet();
           });
           chip.appendChild(x);
         }
@@ -1318,8 +1304,7 @@ function buildSubjectsBlock(section, shot) {
           renderDoc();
           renderTags();
           renderJson();
-          renderWarn();
-          persist(included ? t("msg.excluded") : t("msg.included"));
+              persist(included ? t("msg.excluded") : t("msg.included"));
         })
       );
       acts.appendChild(
@@ -1400,7 +1385,6 @@ function beginShotRename(shotId) {
     if (save && next) shot.data.meta.name = next;
     renderShotList();
     renderJson();
-    renderWarn();
     persistQuiet();
   };
 
@@ -1642,36 +1626,6 @@ function buildJson(shot) {
 
 
 /* ── language warning ─────────────────────────────────── */
-
-function collectVietnamese(obj, prefix = "", found = []) {
-  if (typeof obj === "string") {
-    if (hasVietnamese(obj)) found.push(prefix);
-    return found;
-  }
-  if (Array.isArray(obj)) {
-    obj.forEach((v, i) => collectVietnamese(v, `${prefix}[${i}]`, found));
-    return found;
-  }
-  if (obj && typeof obj === "object") {
-    Object.entries(obj).forEach(([k, v]) => collectVietnamese(v, prefix ? `${prefix}.${k}` : k, found));
-  }
-  return found;
-}
-
-function renderWarn() {
-  const shot = activeShot();
-  if (!shot || !el.warnBanner) return;
-  const hits = collectVietnamese(buildJson(shot)).filter(
-    (p) => !p.startsWith("name") && !p.startsWith("description") && !p.startsWith("preserve")
-  );
-  const unique = [...new Set(hits)];
-  if (!unique.length) {
-    el.warnBanner.classList.add("is-hidden");
-    return;
-  }
-  el.warnBanner.classList.remove("is-hidden");
-  el.warnText.textContent = `${t("warn.vietnamese")} (${unique.length} ${t("warn.fields")}: ${unique.slice(0, 4).join(", ")}${unique.length > 4 ? "…" : ""})`;
-}
 
 /* ── factories ────────────────────────────────────────── */
 
@@ -2009,7 +1963,6 @@ function toYaml(value, indent = 0) {
 
 /* No preview panel any more: the form itself is the document view. */
 function renderJson() {
-  renderWarn();
 }
 
 /* ── utilities ────────────────────────────────────────── */

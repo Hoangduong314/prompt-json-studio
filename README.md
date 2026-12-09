@@ -90,7 +90,6 @@ strict_preserve: true
 ## Other behaviour
 
 - **Language** — EN / VI toggle; UI strings, placeholders, tag hints and status messages all switch.
-- **Vietnamese warning** — a banner lists fields still written in Vietnamese, since Flux / Midjourney / SDXL read English most reliably.
 - **Persistence** — shots, section/field toggles, locks, collapsed sections, language and custom tags all survive a reload.
 
 ## Run locally
