@@ -1,27 +1,27 @@
 # Prompt JSON Studio
 
-Build image-generation prompts as a **YAML-like tree**. Every key can be switched in or out of the prompt and locked to "preserve original"; values can be filled from preset tags. Static page, no build step, no dependencies.
+Build image-generation prompts as a **YAML-like tree**. Every key can be switched in or out of the prompt and locked to "preserve original"; every value is a chip you can remove, and new values come in from the tag column. Static page, no build step, no dependencies.
 
 Live: <https://hoangduong314.github.io/prompt-json-studio/>
 
 ## Layout — three columns
 
-**Left — Shots + Patterns**
-- Multiple shots, each with its own settings.
-- **Save** snapshots the current shot (data, section toggles, field toggles, locks) as a named pattern; click a pattern to apply its whole configuration to the current shot. Patterns live in `localStorage`, up to 40.
+**Left — Shots**
+- One list. A shot *is* a saved configuration: each entry keeps its own data, section toggles, field toggles and locks.
+- Click a shot to edit it; **Add shot** appends a fresh one.
 
 **Middle — the document**
-- The whole shot as a YAML-like outline: `section:` headers with their `key: value` children.
+- The active shot as a YAML-like outline: `section:` headers with their `key: value` children.
+- Every value is a **chip**, including single-value keys. Each chip has an **×** to remove it — there are no input boxes inside the document.
 - Every row carries two small buttons on the right:
   - **eye** — include this key in the emitted prompt, or drop it.
-  - **lock** — emit this value as `"[Preserve Original]"` and add a matching entry to `preserve[]`.
-- Values are edited inline. List values (palette, entourage, negative, references) render as chips with per-item remove.
+  - **lock** — emit this value as `"[Preserve Original]"` and add a matching entry to `preserve[]`; the chips stop being removable.
 - Collapse chevrons per section; the collapsed state is remembered.
 
 **Right — Value tags**
-- Shows preset values for the key you selected in the tree (`camera.angle` → eye level, low angle looking up, …).
-- Clicking a tag fills the field; for list keys it adds or removes that item.
-- **New value tag** appends your own value to that key's library, saved in `localStorage` per key and shown alongside the presets next time.
+- Shows preset tags for the key you selected in the tree (`camera.angle` → eye level, low angle looking up, …). Tapping a tag fills that key; for list keys it toggles the item in or out.
+- **New value** + **Add** turns whatever you typed into a chip on the selected key, and remembers it as a tag for that key while doing so.
+- Custom tags live in `localStorage`, per key, and appear alongside the presets next time.
 
 ## Sections
 
@@ -92,9 +92,9 @@ strict_preserve: true
 
 ## Other behaviour
 
-- **Language** — EN / VI toggle; UI strings, placeholders and status messages all switch.
+- **Language** — EN / VI toggle; UI strings, placeholders, tag hints and status messages all switch.
 - **Vietnamese warning** — a banner lists fields still written in Vietnamese, since Flux / Midjourney / SDXL read English most reliably.
-- **Persistence** — shots, section/field toggles, locks, collapsed sections, language, patterns and custom tags all survive a reload.
+- **Persistence** — shots, section/field toggles, locks, collapsed sections, language and custom tags all survive a reload.
 
 ## Run locally
 
@@ -108,7 +108,7 @@ python -m http.server 8000
 ```
 index.html        shell, toolbar, three columns
 assets/style.css  theme and layout
-assets/app.js     schema, i18n, tree renderer, JSON/YAML builder, tags, patterns
+assets/app.js     schema, i18n, tree renderer, JSON/YAML builder, tags
 ```
 
-The UI is schema-driven: add a field to `SCHEMA` in `app.js` and it gets a tree row, toggle and lock buttons, export key, and an empty slot in the tag library.
+The UI is schema-driven: add a field to `SCHEMA` in `app.js` and it gets a tree row, toggle and lock buttons, an export key, and a chip slot fed by the tag column.

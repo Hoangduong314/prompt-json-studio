@@ -235,7 +235,7 @@ const I18N = {
     "col.shots": "Shots",
     "col.outline": "Outline",
     "col.tags": "Tags",
-    "tags.hint": "Pick a field in the outline, then tap a tag to fill it.",
+    "tags.hint": "Pick a key in the tree. Tap a tag, or type a value and press Add — it becomes a chip on that key.",
     "tags.none": "Select a field first.",
     "tree.always": "always",
     "tree.expand": "Expand or collapse",
@@ -243,18 +243,9 @@ const I18N = {
     "tree.lockTip": "Preserve — lock this value",
     "btn.json": "JSON",
     "btn.json.title": "Export the shot as JSON",
-    "col.patterns": "Patterns",
-    "btn.savePattern": "Save",
-    "btn.savePattern.title": "Save the current shot as a reusable pattern",
-    "patterns.empty": "No patterns yet. Save one to reuse its settings.",
-    "patterns.applyTip": "Apply this pattern to the current shot",
-    "tags.noPresets": "No preset values for this key yet — add one below.",
-    "tags.newPlaceholder": "New value tag",
+    "tags.noPresets": "No preset tags for this key yet — type a value below.",
+    "tags.newPlaceholder": "New value",
     "msg.tagAdded": "Value tag added.",
-    "msg.patternSaved": "Pattern saved.",
-    "msg.patternDeleted": "Pattern deleted.",
-    "msg.patternApplied": "Pattern applied:",
-    "msg.untitled": "Untitled",
     "col.output": "Output",
     "btn.reset": "Reset",
     "btn.reset.title": "Discard your edits and restore the built-in shots",
@@ -415,7 +406,7 @@ const I18N = {
     "col.shots": "Danh sách shot",
     "col.outline": "Cấu trúc",
     "col.tags": "Thẻ gợi ý",
-    "tags.hint": "Chọn một trường ở cột cấu trúc, rồi bấm thẻ để điền.",
+    "tags.hint": "Chọn một khoá ở cột cấu trúc. Bấm thẻ, hoặc nhập giá trị rồi bấm Thêm — giá trị thành thẻ trên khoá đó.",
     "tags.none": "Chọn một trường trước.",
     "tree.always": "luôn có",
     "tree.expand": "Mở hoặc thu gọn",
@@ -423,18 +414,9 @@ const I18N = {
     "tree.lockTip": "Giữ nguyên — khoá giá trị này",
     "btn.json": "JSON",
     "btn.json.title": "Xuất shot ra JSON",
-    "col.patterns": "Mẫu cấu hình",
-    "btn.savePattern": "Lưu",
-    "btn.savePattern.title": "Lưu shot hiện tại thành mẫu dùng lại",
-    "patterns.empty": "Chưa có mẫu nào. Lưu một mẫu để dùng lại thiết lập.",
-    "patterns.applyTip": "Áp mẫu này cho shot hiện tại",
-    "tags.noPresets": "Chưa có tag sẵn cho khoá này — thêm ở dưới.",
-    "tags.newPlaceholder": "Tag giá trị mới",
+    "tags.noPresets": "Chưa có tag sẵn cho khoá này — nhập giá trị ở dưới.",
+    "tags.newPlaceholder": "Giá trị mới",
     "msg.tagAdded": "Đã thêm tag giá trị.",
-    "msg.patternSaved": "Đã lưu mẫu.",
-    "msg.patternDeleted": "Đã xoá mẫu.",
-    "msg.patternApplied": "Đã áp mẫu:",
-    "msg.untitled": "Chưa đặt tên",
     "col.output": "Kết quả",
     "btn.reset": "Khôi phục",
     "btn.reset.title": "Bỏ các thay đổi và khôi phục các shot có sẵn",
@@ -592,7 +574,7 @@ const I18N = {
   }
 };
 
-const state = { shots: [], activeId: null, tab: "meta", field: null, collapsed: {}, lang: "en" };
+const state = { shots: [], activeId: null, tab: "meta", field: null, subjectIndex: 0, collapsed: {}, lang: "en" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
@@ -622,9 +604,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function cacheElements() {
   [
-    "shotList", "editorTitle", "editorMeta", "statusText", "doc", "toast",
+    "shotList", "statusText", "doc", "toast",
     "addShotBtn", "resetBtn", "importInput", "copyBtn", "downloadBtn", "jsonBtn",
-    "langSwitch", "warnBanner", "warnText", "patternList", "savePatternBtn",
+    "langSwitch", "warnBanner", "warnText",
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
@@ -674,21 +656,41 @@ const TAG_LIBRARY = {
 };
 
 function bindTagPanel() {
-  el.tagAddBtn.addEventListener("click", () => {
+  const commit = () => {
+    const shot = activeShot();
+    if (!shot) return;
+    const target = resolveTarget(shot);
     const value = el.tagNewInput.value.trim();
-    if (!value || !state.field) return;
-    const store = loadCustomTags();
-    const list = store[state.field] || [];
-    if (!list.includes(value)) list.push(value);
-    store[state.field] = list;
-    saveCustomTags(store);
-    el.tagNewInput.value = "";
-    renderTags();
-    setStatus(t("msg.tagAdded"));
-  });
+    if (!target || !value || target.locked) return;
 
+    /* the typed value becomes a chip on the selected key … */
+    if (target.isList) {
+      const current = target.get();
+      const list = Array.isArray(current) ? [...current] : [];
+      if (!list.includes(value)) list.push(value);
+      target.set(list);
+    } else {
+      target.set(value);
+    }
+
+    /* … and is remembered as a reusable tag for that key */
+    const store = loadCustomTags();
+    const list = store[target.key] || [];
+    if (!list.includes(value)) list.push(value);
+    store[target.key] = list;
+    saveCustomTags(store);
+
+    el.tagNewInput.value = "";
+    renderDoc();
+    renderTags();
+    renderJson();
+    renderWarn();
+    persist(t("msg.tagAdded"));
+  };
+
+  el.tagAddBtn.addEventListener("click", commit);
   el.tagNewInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") el.tagAddBtn.click();
+    if (event.key === "Enter") commit();
   });
 }
 
@@ -715,189 +717,116 @@ function saveCustomTags(store) {
 
 /* ── right column: value tags for the selected key ────── */
 
+/* Resolve state.field ("section.key" or "subjects.key#index") to a target. */
+function resolveTarget(shot) {
+  const raw = state.field;
+  if (!raw) return null;
+
+  const [pathPart, indexPart] = raw.split("#");
+  const idx = pathPart.lastIndexOf(".");
+  if (idx < 0) return null;
+
+  const sectionId = pathPart.slice(0, idx);
+  const fieldName = pathPart.slice(idx + 1);
+  const section = SCHEMA.find((s) => s.id === sectionId);
+  const field = section?.fields.find((f) => f.key === fieldName);
+  if (!section || !field) return null;
+
+  if (section.type === "subjects") {
+    const subjectIndex = indexPart !== undefined ? Number(indexPart) : state.subjectIndex ?? 0;
+    const subject = shot.data.subjects[subjectIndex];
+    if (!subject) return null;
+    return {
+      section,
+      field,
+      key: `${sectionId}.${fieldName}`,
+      isList: false,
+      get: () => subject[fieldName] ?? "",
+      set: (v) => (subject[fieldName] = v),
+      locked:
+        Boolean(shot.locks.section[sectionId]) || Boolean(shot.locks.field[`${sectionId}.${fieldName}`])
+    };
+  }
+
+  return {
+    section,
+    field,
+    key: `${sectionId}.${fieldName}`,
+    isList: field.type === "list" || field.type === "colors",
+    get: () => getFieldValue(shot, section, field),
+    set: (v) => setFieldValue(shot, section, field, v),
+    locked: Boolean(shot.locks.section[sectionId]) || Boolean(shot.locks.field[`${sectionId}.${fieldName}`])
+  };
+}
+
 function renderTags() {
   const shot = activeShot();
   el.tagList.innerHTML = "";
 
-  if (!shot) {
+  const target = shot ? resolveTarget(shot) : null;
+
+  if (!target) {
     el.tagTarget.textContent = "";
     el.tagHint.classList.remove("is-hidden");
     el.tagAdd.classList.add("is-hidden");
     return;
   }
 
-  const key = state.field;
-  const sectionId = key ? key.split(".")[0] : state.tab;
-  const fieldName = key ? key.split(".")[1] : null;
-  const section = SCHEMA.find((s) => s.id === sectionId);
-  const field = section?.fields.find((f) => f.key === fieldName);
-
-  if (!key || !field) {
-    el.tagTarget.textContent = "";
-    el.tagHint.classList.remove("is-hidden");
-    el.tagAdd.classList.add("is-hidden");
-    return;
-  }
-
-  el.tagTarget.textContent = t(field.label);
+  el.tagTarget.textContent = t(target.field.label);
   el.tagHint.classList.add("is-hidden");
   el.tagAdd.classList.remove("is-hidden");
+  el.tagNewInput.disabled = target.locked;
+  el.tagAddBtn.disabled = target.locked;
 
-  const isList = field.type === "list" || field.type === "colors";
-  const current = section.type === "subjects" ? "" : getFieldValue(shot, section, field);
-  const custom = loadCustomTags()[key] || [];
-  const presets = [...(TAG_LIBRARY[key] || []), ...custom];
-
-  if (!presets.length) {
-    const hint = document.createElement("p");
-    hint.className = "tag-hint";
-    hint.textContent = t("tags.noPresets");
-    el.tagList.appendChild(hint);
-    return;
-  }
+  const current = target.get();
+  const custom = loadCustomTags()[target.key] || [];
+  const presets = [...(TAG_LIBRARY[target.key] || []), ...custom];
 
   const group = document.createElement("div");
   group.className = "tag-group";
 
   presets.forEach((tag) => {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "tag";
-    chip.textContent = tag;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tag";
+    btn.textContent = tag;
+    btn.disabled = target.locked;
 
-    const active = isList
+    const active = target.isList
       ? Array.isArray(current) && current.includes(tag)
       : String(current || "") === tag;
-    if (active) chip.classList.add("is-on");
+    if (active) btn.classList.add("is-on");
 
-    chip.addEventListener("click", () => {
-      if (isList) {
+    btn.addEventListener("click", () => {
+      if (target.locked) return;
+      if (target.isList) {
         const list = Array.isArray(current) ? [...current] : [];
         const at = list.indexOf(tag);
         if (at >= 0) list.splice(at, 1);
         else list.push(tag);
-        setFieldValue(shot, section, field, list);
+        target.set(list);
       } else {
-        setFieldValue(shot, section, field, active ? "" : tag);
+        target.set(active ? "" : tag);
       }
       renderDoc();
       renderTags();
       renderJson();
+      renderWarn();
       persistQuiet();
     });
 
-    group.appendChild(chip);
+    group.appendChild(btn);
   });
 
-  el.tagList.appendChild(group);
-}
-
-const PATTERN_KEY = "prompt-json-studio-patterns-v1";
-
-function loadPatterns() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PATTERN_KEY) || "[]");
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
+  if (presets.length) el.tagList.appendChild(group);
+  else {
+    const hint = document.createElement("p");
+    hint.className = "tag-hint";
+    hint.textContent = t("tags.noPresets");
+    el.tagList.appendChild(hint);
   }
 }
 
-function savePatterns(list) {
-  try {
-    localStorage.setItem(PATTERN_KEY, JSON.stringify(list));
-  } catch {
-    setStatus(t("msg.savedFailed"));
-  }
-}
-
-function renderPatternList() {
-  const patterns = loadPatterns();
-  el.patternList.innerHTML = "";
-
-  if (!patterns.length) {
-    const empty = document.createElement("p");
-    empty.className = "pattern-empty";
-    empty.textContent = t("patterns.empty");
-    el.patternList.appendChild(empty);
-    return;
-  }
-
-  patterns.forEach((pattern) => {
-    const item = document.createElement("div");
-    item.className = "pattern";
-
-    const apply = document.createElement("button");
-    apply.type = "button";
-    apply.className = "pattern-apply";
-    apply.title = t("patterns.applyTip");
-    const nm = document.createElement("span");
-    nm.className = "pattern-name";
-    nm.textContent = pattern.name;
-    const ct = document.createElement("span");
-    ct.className = "pattern-meta";
-    ct.textContent = pattern.meta || "";
-    apply.append(nm, ct);
-    apply.addEventListener("click", () => applyPattern(pattern));
-    item.appendChild(apply);
-
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "chip-x";
-    del.innerHTML = "&times;";
-    del.title = t("btn.remove");
-    del.addEventListener("click", () => {
-      savePatterns(loadPatterns().filter((p) => p.id !== pattern.id));
-      renderPatternList();
-      setStatus(t("msg.patternDeleted"));
-    });
-    item.appendChild(del);
-
-    el.patternList.appendChild(item);
-  });
-}
-
-function saveCurrentPattern() {
-  const shot = activeShot();
-  if (!shot) return;
-
-  const name = shot.data.meta.name || t("msg.untitled");
-  const list = loadPatterns();
-  list.unshift({
-    id: `p${Date.now()}`,
-    name,
-    meta: [shot.data.meta.aspect_ratio, shot.data.meta.target_model].filter(Boolean).join(" · "),
-    data: JSON.parse(JSON.stringify(shot.data)),
-    enabled: { ...shot.enabled },
-    fields: { ...shot.fields },
-    locks: {
-      section: { ...shot.locks.section },
-      field: { ...shot.locks.field }
-    }
-  });
-  savePatterns(list.slice(0, 40));
-  renderPatternList();
-  setStatus(t("msg.patternSaved"));
-}
-
-function applyPattern(pattern) {
-  const shot = activeShot();
-  if (!shot) return;
-
-  shot.data = JSON.parse(JSON.stringify(pattern.data));
-  shot.enabled = { ...pattern.enabled };
-  shot.fields = { ...(pattern.fields || {}) };
-  shot.locks = {
-    section: { ...(pattern.locks?.section || {}) },
-    field: { ...(pattern.locks?.field || {}) }
-  };
-
-  renderShotList();
-  renderDoc();
-  renderTags();
-  renderJson();
-  persist(`${t("msg.patternApplied")} ${pattern.name}`);
-}
 
 /* ── i18n application ─────────────────────────────────── */
 
@@ -908,6 +837,9 @@ function applyI18n() {
   });
   document.querySelectorAll("[data-i18n-title]").forEach((node) => {
     node.title = t(node.dataset.i18nTitle);
+  });
+  document.querySelectorAll("[data-i18n-ph]").forEach((node) => {
+    node.placeholder = t(node.dataset.i18nPh);
   });
   el.langSwitch.querySelectorAll(".seg-btn").forEach((b) => {
     b.classList.toggle("is-active", b.dataset.lang === state.lang);
@@ -984,8 +916,6 @@ function bindToolbar() {
     renderAll();
     persist(t("msg.reset"));
   });
-
-  el.savePatternBtn.addEventListener("click", saveCurrentPattern);
 
   el.importInput.addEventListener("change", async (event) => {
     const files = Array.from(event.target.files || []);
@@ -1088,7 +1018,6 @@ function toast(message) {
 
 function renderAll() {
   renderShotList();
-  renderPatternList();
   renderDoc();
   renderTags();
   renderJson();
@@ -1106,14 +1035,7 @@ function renderDoc() {
   const shot = activeShot();
   el.doc.innerHTML = "";
 
-  if (!shot) {
-    el.editorTitle.textContent = "—";
-    el.editorMeta.textContent = "";
-    return;
-  }
-
-  el.editorTitle.textContent = shot.data.meta.name || "—";
-  el.editorMeta.textContent = shot.data.meta.aspect_ratio || "";
+  if (!shot) return;
 
   SCHEMA.forEach((section) => {
     el.doc.appendChild(buildSectionBlock(section, shot));
@@ -1216,6 +1138,7 @@ function docAction(kind, active, title, onClick) {
   return b;
 }
 
+/* Every value renders as chips. Text entry happens only in the tag column. */
 function buildFieldRow(section, field, shot) {
   const fieldKey = `${section.id}.${field.key}`;
   const sectionLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
@@ -1238,108 +1161,11 @@ function buildFieldRow(section, field, shot) {
 
   const val = document.createElement("div");
   val.className = "doc-val";
-  const value = getFieldValue(shot, section, field);
-
-  if (field.type === "list" || field.type === "colors") {
-    const chips = document.createElement("div");
-    chips.className = "chips";
-    (Array.isArray(value) ? value : []).forEach((item, index) => {
-      const chip = document.createElement("span");
-      chip.className = "chip";
-      if (field.type === "colors") {
-        const dot = document.createElement("i");
-        dot.className = "chip-dot";
-        dot.style.backgroundColor = normalizeHex(item) || item;
-        chip.appendChild(dot);
-        const nm = document.createElement("em");
-        nm.className = "chip-name";
-        nm.textContent = nearestColorName(item) || item;
-        chip.appendChild(nm);
-      } else {
-        const txt = document.createElement("em");
-        txt.className = "chip-name";
-        txt.textContent = item;
-        chip.appendChild(txt);
-      }
-      if (!locked) {
-        const x = document.createElement("button");
-        x.type = "button";
-        x.className = "chip-x";
-        x.innerHTML = "&times;";
-        x.title = t("btn.remove");
-        x.addEventListener("click", (event) => {
-          event.stopPropagation();
-          const next = [...value];
-          next.splice(index, 1);
-          setFieldValue(shot, section, field, next);
-          renderDoc();
-          renderTags();
-          renderJson();
-          persistQuiet();
-        });
-        chip.appendChild(x);
-      }
-      chips.appendChild(chip);
-    });
-    if (!chips.children.length) {
-      const none = document.createElement("span");
-      none.className = "doc-empty";
-      none.textContent = t("empty.noItems");
-      chips.appendChild(none);
-    }
-    val.appendChild(chips);
-  } else {
-    let control;
-    if (field.type === "select") {
-      control = document.createElement("select");
-      control.className = "doc-input";
-      (field.options || []).forEach((opt) => {
-        const o = document.createElement("option");
-        o.value = opt;
-        o.textContent = opt || "—";
-        control.appendChild(o);
-      });
-    } else if (field.type === "textarea") {
-      control = document.createElement("textarea");
-      control.className = "doc-input doc-input--area";
-      control.rows = Math.min(field.rows || 2, 3);
-    } else {
-      control = document.createElement("input");
-      control.className = "doc-input";
-      control.type = field.type === "number" ? "number" : "text";
-      if (field.step) control.step = String(field.step);
-      if (field.min !== undefined) control.min = String(field.min);
-      if (field.max !== undefined) control.max = String(field.max);
-      if (field.list) control.setAttribute("list", field.list);
-    }
-
-    control.value = value ?? "";
-    if (field.ph) control.placeholder = t(field.ph);
-    control.disabled = locked;
-
-    const commit = () => {
-      setFieldValue(shot, section, field, control.value);
-      renderJson();
-      renderWarn();
-      renderTags();
-      persistQuiet();
-      if (field.key === "name") {
-        el.editorTitle.textContent = control.value || "—";
-        renderShotList();
-      }
-    };
-    control.addEventListener("input", commit);
-    control.addEventListener("change", commit);
-    control.addEventListener("focus", () => {
-      state.field = fieldKey;
-      persistQuiet();
-      renderDoc();
-      renderTags();
-    });
-
-    val.appendChild(control);
-  }
-
+  val.appendChild(
+    buildValueChips(shot, section, field, getFieldValue(shot, section, field), locked, {
+      emptyLabel: t("empty.noItems")
+    })
+  );
   row.appendChild(val);
 
   const acts = document.createElement("div");
@@ -1348,6 +1174,7 @@ function buildFieldRow(section, field, shot) {
     docAction("eye", included, t("tree.toggleTip"), () => {
       setFieldEnabled(shot, section.id, field.key, !included);
       renderDoc();
+      renderTags();
       renderJson();
       renderWarn();
       persist(included ? t("msg.excluded") : t("msg.included"));
@@ -1358,6 +1185,7 @@ function buildFieldRow(section, field, shot) {
       docAction("lock", fieldLocked, t("tree.lockTip"), () => {
         shot.locks.field[fieldKey] = !shot.locks.field[fieldKey];
         renderDoc();
+        renderTags();
         renderJson();
         persist(shot.locks.field[fieldKey] ? t("msg.locked") : t("msg.unlocked"));
       })
@@ -1374,6 +1202,81 @@ function buildFieldRow(section, field, shot) {
   });
 
   return row;
+}
+
+/* Build the chip list for one value. Strings become a single chip. */
+function buildValueChips(shot, section, field, rawValue, locked, opts = {}) {
+  const wrap = document.createElement("div");
+  wrap.className = "chips";
+
+  const isMulti = field.type === "list" || field.type === "colors";
+  const items = isMulti
+    ? (Array.isArray(rawValue) ? rawValue : [])
+    : rawValue === "" || rawValue === null || rawValue === undefined
+      ? []
+      : [String(rawValue)];
+
+  const removeItem = (index) => {
+    if (isMulti) {
+      const next = [...items];
+      next.splice(index, 1);
+      setFieldValue(shot, section, field, next);
+    } else {
+      setFieldValue(shot, section, field, "");
+    }
+    renderDoc();
+    renderTags();
+    renderJson();
+    renderWarn();
+    persistQuiet();
+  };
+
+  items.forEach((item, index) => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+
+    if (field.type === "colors") {
+      const dot = document.createElement("i");
+      dot.className = "chip-dot";
+      dot.style.backgroundColor = normalizeHex(item) || item;
+      chip.appendChild(dot);
+      const nm = document.createElement("em");
+      nm.className = "chip-name";
+      nm.textContent = nearestColorName(item) || item;
+      chip.appendChild(nm);
+    } else {
+      const txt = document.createElement("em");
+      txt.className = "chip-name";
+      txt.textContent = item;
+      txt.title = item;
+      if (item.length > 42) chip.classList.add("chip--block");
+      chip.appendChild(txt);
+    }
+
+    if (!locked) {
+      const x = document.createElement("button");
+      x.type = "button";
+      x.className = "chip-x";
+      x.innerHTML = "&times;";
+      x.title = t("btn.remove");
+      x.addEventListener("click", (event) => {
+        event.stopPropagation();
+        removeItem(index);
+      });
+      chip.appendChild(x);
+    }
+
+    wrap.appendChild(chip);
+  });
+
+  if (!items.length) {
+    const none = document.createElement("span");
+    none.className = "doc-empty";
+    none.textContent = opts.emptyLabel || "—";
+    wrap.appendChild(none);
+  }
+
+  return wrap;
 }
 
 function buildSubjectsBlock(section, shot) {
@@ -1409,9 +1312,17 @@ function buildSubjectsBlock(section, shot) {
 
     section.fields.forEach((field) => {
       const fieldKey = `subjects.${field.key}`;
+      const fieldLocked = Boolean(shot.locks.field[fieldKey]);
+      const locked = sectionLocked || fieldLocked;
+      const included = fieldEnabled(shot, "subjects", field.key);
+      const datumKey = `${fieldKey}#${index}`;
+
       const row = document.createElement("div");
       row.className = "doc-row doc-row--field";
-      row.dataset.fieldKey = `${fieldKey}.${index}`;
+      row.dataset.fieldKey = datumKey;
+      if (!included) row.classList.add("is-off");
+      if (locked) row.classList.add("is-locked");
+      if (state.field === datumKey) row.classList.add("is-current");
 
       const key = document.createElement("span");
       key.className = "doc-key";
@@ -1421,42 +1332,62 @@ function buildSubjectsBlock(section, shot) {
 
       const val = document.createElement("div");
       val.className = "doc-val";
-      const input = document.createElement("input");
-      input.className = "doc-input";
-      input.type = "text";
-      input.value = subject[field.key] ?? "";
-      input.placeholder = field.ph ? t(field.ph) : "";
-      input.disabled = sectionLocked;
-      input.addEventListener("input", () => {
-        subject[field.key] = input.value;
-        renderJson();
-        renderWarn();
-        persistQuiet();
-      });
-      input.addEventListener("focus", () => {
-        state.field = fieldKey;
-        persistQuiet();
-        renderTags();
-      });
-      val.appendChild(input);
+      const raw = subject[field.key] ?? "";
+
+      const chipWrap = document.createElement("div");
+      chipWrap.className = "chips";
+      if (raw === "") {
+        const none = document.createElement("span");
+        none.className = "doc-empty";
+        none.textContent = "—";
+        chipWrap.appendChild(none);
+      } else {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        const txt = document.createElement("em");
+        txt.className = "chip-name";
+        txt.textContent = raw;
+        txt.title = raw;
+        chip.appendChild(txt);
+        if (!locked) {
+          const x = document.createElement("button");
+          x.type = "button";
+          x.className = "chip-x";
+          x.innerHTML = "&times;";
+          x.title = t("btn.remove");
+          x.addEventListener("click", (event) => {
+            event.stopPropagation();
+            subject[field.key] = "";
+            renderDoc();
+            renderTags();
+            renderJson();
+            renderWarn();
+            persistQuiet();
+          });
+          chip.appendChild(x);
+        }
+        chipWrap.appendChild(chip);
+      }
+      val.appendChild(chipWrap);
       row.appendChild(val);
 
       const acts = document.createElement("div");
       acts.className = "doc-acts";
       acts.appendChild(
-        docAction("eye", fieldEnabled(shot, "subjects", field.key), t("tree.toggleTip"), () => {
-          const now = fieldEnabled(shot, "subjects", field.key);
-          setFieldEnabled(shot, "subjects", field.key, !now);
+        docAction("eye", included, t("tree.toggleTip"), () => {
+          setFieldEnabled(shot, "subjects", field.key, !included);
           renderDoc();
+          renderTags();
           renderJson();
           renderWarn();
-          persist(now ? t("msg.excluded") : t("msg.included"));
+          persist(included ? t("msg.excluded") : t("msg.included"));
         })
       );
       acts.appendChild(
-        docAction("lock", Boolean(shot.locks.field[fieldKey]), t("tree.lockTip"), () => {
+        docAction("lock", fieldLocked, t("tree.lockTip"), () => {
           shot.locks.field[fieldKey] = !shot.locks.field[fieldKey];
           renderDoc();
+          renderTags();
           renderJson();
           persist(shot.locks.field[fieldKey] ? t("msg.locked") : t("msg.unlocked"));
         })
@@ -1464,10 +1395,11 @@ function buildSubjectsBlock(section, shot) {
       row.appendChild(acts);
 
       row.addEventListener("click", () => {
-        state.field = fieldKey;
+        state.field = datumKey;
+        state.subjectIndex = index;
         persistQuiet();
-        renderTags();
         renderDoc();
+        renderTags();
       });
 
       card.appendChild(row);

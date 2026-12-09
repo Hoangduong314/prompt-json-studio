@@ -71,33 +71,19 @@
           <span id="warnText"></span>
         </div>
 
-        <!-- ── patterns ───────────────────────────────── -->
+        <!-- ── shots (= saved patterns) ───────────────── -->
         <aside class="col nav">
           <div class="col-head">
             <h2 data-i18n="col.shots">Shots</h2>
             <button class="btn btn--sm" id="addShotBtn" type="button" data-i18n="btn.addShot">Add shot</button>
           </div>
-          <div class="shots-strip">
-            <div class="frames" id="shotList"></div>
-          </div>
-
-          <div class="col-head col-head--sub">
-            <h2 data-i18n="col.patterns">Patterns</h2>
-            <button class="btn btn--sm" id="savePatternBtn" type="button" data-i18n="btn.savePattern" data-i18n-title="btn.savePattern.title">
-              Save
-            </button>
-          </div>
           <div class="col-body">
-            <div class="pattern-list" id="patternList"></div>
+            <div class="frames" id="shotList"></div>
           </div>
         </aside>
 
         <!-- ── document tree ──────────────────────────── -->
         <section class="col editor">
-          <div class="col-head">
-            <h2 id="editorTitle">—</h2>
-            <span class="count" id="editorMeta"></span>
-          </div>
           <div class="col-body">
             <div class="doc" id="doc"></div>
           </div>
@@ -110,10 +96,10 @@
             <span class="count" id="tagTarget"></span>
           </div>
           <div class="col-body">
-            <p class="tag-hint" id="tagHint" data-i18n="tags.hint">Select a key in the tree, then tap a tag to fill it.</p>
+            <p class="tag-hint" id="tagHint" data-i18n="tags.hint">Pick a key in the tree, then add a tag or a value.</p>
             <div class="tag-list" id="tagList"></div>
             <div class="tag-add is-hidden" id="tagAdd">
-              <input class="input" id="tagNewInput" type="text" placeholder="New value tag" data-i18n-ph="tags.newPlaceholder" />
+              <input class="input" id="tagNewInput" type="text" placeholder="New value" data-i18n-ph="tags.newPlaceholder" />
               <button class="btn btn--sm" id="tagAddBtn" type="button" data-i18n="btn.add">Add</button>
             </div>
           </div>

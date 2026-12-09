@@ -222,42 +222,6 @@ h1, h2, h3, p { margin: 0; }
 .frame-remove { opacity: 0; transition: opacity 110ms ease; }
 .frame:hover .frame-remove, .frame:focus-within .frame-remove { opacity: 1; }
 
-/* ── patterns ────────────────────────────────────────── */
-
-.pattern-list { display: flex; flex-direction: column; gap: 2px; }
-
-.pattern {
-  display: flex; align-items: center; gap: 4px;
-  padding: 2px 4px 2px 2px;
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  transition: background 110ms ease, border-color 110ms ease;
-}
-.pattern:hover { background: var(--surface); border-color: var(--line); }
-
-.pattern-apply {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex; flex-direction: column; gap: 1px;
-  padding: 5px 7px;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  border-radius: 3px;
-}
-.pattern-name { font-size: 12.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pattern:hover .pattern-name { color: var(--text); }
-.pattern-meta { font-size: 9.5px; color: var(--text-faint); letter-spacing: 0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.pattern-empty {
-  padding: 8px 6px;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--text-faint);
-  font-style: italic;
-}
-
 /* ── document tree (middle column) ───────────────────── */
 
 .doc { display: flex; flex-direction: column; gap: 2px; }
@@ -332,34 +296,11 @@ h1, h2, h3, p { margin: 0; }
   padding: 1px 7px;
 }
 
-.doc-val { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.doc-val { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-.doc-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: 100%;
-  background: var(--ground-deep);
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  padding: 3px 7px;
-  font-size: 12.5px;
-  color: var(--text);
-  transition: border-color 120ms ease, background 120ms ease;
-}
-.doc-input::placeholder { color: #55606a; }
-.doc-input:hover:not(:disabled) { border-color: #38434d; }
-.doc-input:focus {
-  outline: none;
-  border-color: var(--amber-dim);
-  background: #0f1418;
-  box-shadow: 0 0 0 2px rgba(227, 164, 78, 0.07);
-}
-.doc-input:disabled { opacity: 0.5; cursor: not-allowed; background: #0b0f13; }
-.doc-input--area { resize: vertical; min-height: 34px; line-height: 1.45; }
-select.doc-input { padding-right: 4px; }
 
 .doc-row.is-off .doc-key { color: #5a646e; text-decoration: line-through; }
-.doc-row.is-off .doc-input { opacity: 0.45; }
+.doc-row.is-off 
 .doc-row.is-locked .doc-key { color: var(--copper); }
 .doc-row.is-current {
   background: rgba(227, 164, 78, 0.14);
@@ -429,7 +370,7 @@ select.doc-input { padding-right: 4px; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 5px;
-  padding: 2px 4px 2px 7px;
+  padding: 3px 5px 3px 9px;
   border: 1px solid var(--line);
   border-radius: 20px;
   background: var(--ground-deep);
@@ -438,6 +379,20 @@ select.doc-input { padding-right: 4px; }
   max-width: 100%;
 }
 .chip-name { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* long free-text values wrap inside the chip instead of being clipped */
+.chip--block {
+  align-items: flex-start;
+  border-radius: 6px;
+  max-width: 100%;
+}
+.chip--block .chip-name {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.4;
+  padding: 1px 0;
+}
+.chip--block .chip-x { margin-top: 1px; }
 .chip-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.2); flex: 0 0 auto; }
 
 .chip-x {
@@ -585,6 +540,15 @@ select.doc-input { padding-right: 4px; }
   .col-body { padding: 8px; }
   .doc-key { min-width: 68px; max-width: 92px; font-size: 11.5px; }
   .status-tip { display: none; }
+
+  /* touch targets: chips and row actions need real hit area on phones */
+  .chip { padding: 5px 6px 5px 10px; font-size: 12px; }
+  .chip-x { width: 22px; height: 22px; font-size: 15px; opacity: 0.7; }
+  .doc-act { width: 30px; height: 30px; }
+  .doc-act svg { width: 13px; height: 13px; }
+  .doc-acts { min-width: 64px; gap: 5px; }
+  .tag { padding: 8px 13px; font-size: 12.5px; }
+  .doc-row { padding: 5px 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
