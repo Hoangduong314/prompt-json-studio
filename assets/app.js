@@ -730,7 +730,9 @@ function bindTagPanel() {
     if (target.isList) {
       const current = target.get();
       const list = Array.isArray(current) ? [...current] : [];
-      if (!list.includes(value)) list.push(value);
+      const key = target.key === "negative.negative_prompt";
+      const clash = list.some((v) => (key ? bareNo(v).toLowerCase() === bareNo(value).toLowerCase() : v === value));
+      if (!clash) list.push(value);
       target.set(list);
     } else {
       target.set(value);
@@ -763,9 +765,22 @@ const ROLE_KEY = "prompt-json-studio-role";
 
 /* Password → hash:  python -c "import hashlib;print(hashlib.sha256(b'your-password').hexdigest())"
    Replace the constant below, commit, and only that password unlocks editing. */
-const ADMIN_PASSWORD_HASH = "8fa23103a4cfa9c49fbe5fc028b7ee016196f20e040e66af9111bf046168d01b"; // sha256("bvp2026")
+const ADMIN_PASSWORD_HASH = "f1cf073e25784dcdbe107d795411be83d4fa20704a088d5625bc827296c139c4"; // sha256("0366677840")
 
 let role = "user"; // "admin" | "user"; persisted in localStorage under ROLE_KEY
+
+/* Gemini / ChatGPT read a negative list best as "no <thing>". Applied at render and
+   export time so saved shots and imported files stay in their original wording. */
+function withNoTag(text) {
+  const value = String(text ?? "").trim();
+  if (!value) return value;
+  return /^no\b/i.test(value) ? value : `no ${value}`;
+}
+
+/* "watermark" and "no watermark" mean the same entry in the negative list */
+function bareNo(text) {
+  return String(text ?? "").trim().replace(/^no\b[\s:,-]*/i, "");
+}
 
 function isAdmin() {
   return role === "admin";
@@ -891,8 +906,19 @@ function normalizeTag(entry) {
 function tagsFor(key) {
   const store = loadCustomTags();
   const saved = store[key];
-  if (Array.isArray(saved)) return saved.map(normalizeTag).filter(Boolean);
-  return (TAG_LIBRARY[key] || []).map((text) => ({ text, image: "" }));
+  const list = Array.isArray(saved)
+    ? saved.map(normalizeTag).filter(Boolean)
+    : (TAG_LIBRARY[key] || []).map((text) => ({ text, image: "" }));
+
+  /* the negative list treats "watermark" and "no watermark" as one tag */
+  if (key !== "negative.negative_prompt") return list;
+  const seen = new Set();
+  return list.filter((tag) => {
+    const canon = bareNo(tag.text).toLowerCase();
+    if (seen.has(canon)) return false;
+    seen.add(canon);
+    return true;
+  });
 }
 
 function setTagsFor(key, list) {
@@ -951,14 +977,18 @@ function renderTags() {
   el.tagAddBtn.disabled = target.locked;
 
   const current = target.get();
+  const negativeKey = target.key === "negative.negative_prompt";
+  const same = (a, b) => (negativeKey ? bareNo(a).toLowerCase() === bareNo(b).toLowerCase() : a === b);
   const isOn = (text) =>
-    target.isList ? Array.isArray(current) && current.includes(text) : String(current || "") === text;
+    target.isList
+      ? Array.isArray(current) && current.some((v) => same(v, text))
+      : same(current || "", text);
 
   const apply = (text) => {
     if (target.locked || !guardEdit()) return;
     if (target.isList) {
       const list = Array.isArray(current) ? [...current] : [];
-      const at = list.indexOf(text);
+      const at = list.findIndex((v) => same(v, text));
       if (at >= 0) list.splice(at, 1);
       else list.push(text);
       target.set(list);
@@ -998,7 +1028,7 @@ function renderTags() {
 
     const label = document.createElement("span");
     label.className = "tag-text";
-    label.textContent = tag.text;
+    label.textContent = target.key === "negative.negative_prompt" ? withNoTag(tag.text) : tag.text;
     btn.appendChild(label);
 
     btn.addEventListener("click", () => apply(tag.text));
@@ -1040,7 +1070,7 @@ function openTagEditor(card, target, tags, index) {
   const textInput = document.createElement("input");
   textInput.className = "input";
   textInput.type = "text";
-  textInput.value = tag.text;
+  textInput.value = target.key === "negative.negative_prompt" ? withNoTag(tag.text) : tag.text;
   textInput.placeholder = t("tags.newPlaceholder");
 
   const imageInput = document.createElement("input");
@@ -1101,14 +1131,18 @@ function openTagEditor(card, target, tags, index) {
     const next = tags.map((tg, i) => (i === index ? { text: nextText, image: pendingImage || "" } : tg));
 
     /* keep an applied value in sync when its tag is renamed */
-    if (nextText !== tag.text) {
+    const sameText = (a, b) =>
+      target.key === "negative.negative_prompt"
+        ? bareNo(a).toLowerCase() === bareNo(b).toLowerCase()
+        : a === b;
+    if (!sameText(nextText, tag.text)) {
       const cur = target.get();
       if (target.isList) {
         const list = Array.isArray(cur) ? [...cur] : [];
-        const at = list.indexOf(tag.text);
+        const at = list.findIndex((v) => sameText(v, tag.text));
         if (at >= 0) list[at] = nextText;
         target.set(list);
-      } else if (String(cur || "") === tag.text) {
+      } else if (sameText(String(cur || ""), tag.text)) {
         target.set(nextText);
       }
       renderDoc();
@@ -1506,7 +1540,8 @@ function buildFieldRow(section, field, shot) {
   val.className = "doc-val";
   val.appendChild(
     buildValueChips(shot, section, field, getFieldValue(shot, section, field), locked, {
-      emptyLabel: t("empty.noItems")
+      emptyLabel: t("empty.noItems"),
+      prefixNo: section.id === "negative"
     })
   );
   row.appendChild(val);
@@ -1548,6 +1583,7 @@ function buildFieldRow(section, field, shot) {
 
 /* Build the chip list for one value. Strings become a single chip. */
 function buildValueChips(shot, section, field, rawValue, locked, opts = {}) {
+  const shown = (item) => (opts.prefixNo ? withNoTag(item) : item);
   const wrap = document.createElement("div");
   wrap.className = "chips";
 
@@ -1588,8 +1624,8 @@ function buildValueChips(shot, section, field, rawValue, locked, opts = {}) {
     } else {
       const txt = document.createElement("em");
       txt.className = "chip-name";
-      txt.textContent = item;
-      txt.title = item;
+      txt.textContent = shown(item);
+      txt.title = shown(item);
       if (item.length > 42) chip.classList.add("chip--block");
       chip.appendChild(txt);
     }
@@ -2025,7 +2061,9 @@ function buildJson(shot) {
   if (shot.enabled.negative) {
     const negativeOn = isOn("negative", "negative_prompt");
     if (negativeOn) {
-      out.negative_prompt = sectionGuard("negative") ? ["[Preserve Original]"] : [...d.negative];
+      out.negative_prompt = sectionGuard("negative")
+        ? ["[Preserve Original]"]
+        : [...d.negative].map(withNoTag);
     }
   }
 

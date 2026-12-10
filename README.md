@@ -34,7 +34,7 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 | **camera** | camera_type, angle, lens, focal_length, aperture, shutter_speed, height, shot_type, aspect_ratio, framing, focal_point, depth_of_field |
 | **lighting** | light_source, direction, color_palette |
 | **style** | art_movement, reference_style, artist_reference, mood *(aesthetics)* + engine, resolution, detail_level, global_illumination, dynamic_range *(rendering craft)* |
-| **negative** | negative_prompt |
+| **negative** | negative_prompt — every entry is emitted as `no <thing>` for Gemini / ChatGPT |
 | **other** | text_in_image, references, notes |
 
 Each idea lives in exactly one section, so the exported prompt doesn't repeat itself. All output keys are `snake_case`.
@@ -77,8 +77,8 @@ lighting:
     - hex: "#2C6E6B"
       name: teal
 negative_prompt:
-  - distorted perspective
-  - crooked vertical lines
+  - no distorted perspective
+  - no crooked vertical lines
 preserve:
   - preserve original camera angle
 strict_preserve: true
@@ -88,7 +88,7 @@ strict_preserve: true
 
 ## Other behaviour
 
-- **Two access levels** — visitors get a **read-only** page: they can browse shots, switch language, copy and download the prompt, but every edit control (chips ×, eye/lock, rename, add/remove shot, tags, import, reset) is hidden and blocked in code. **Admin** unlocks full editing with a password; the unlock is remembered in `localStorage`. The password is a SHA‑256 hash in `app.js` (`ADMIN_PASSWORD_HASH`), so it is a convenience gate, not real security — anyone who can read the JS can read the page's content anyway.
+- **Two access levels** — visitors get a **read-only** page: they can browse shots, switch language, copy and download the prompt, but every edit control (chips ×, eye/lock, rename, add/remove shot, tags, import, reset) is hidden and blocked in code. **Admin** unlocks full editing with a password; the unlock is remembered in `localStorage`. The password is a SHA‑256 hash in `app.js` (`ADMIN_PASSWORD_HASH`; change it with `python -c "import hashlib;print(hashlib.sha256(b'new').hexdigest())"`), so it is a convenience gate, not real security — anyone who can read the JS can read the page's content anyway.
 - **Language** — EN / VI toggle; UI strings, placeholders, tag hints and status messages all switch.
 - **Persistence** — shots, section/field toggles, locks, collapsed sections, language and custom tags all survive a reload.
 
