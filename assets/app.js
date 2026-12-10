@@ -63,6 +63,15 @@ function nearestColorName(hex) {
 
 const SCHEMA = [
   {
+    id: "general",
+    fields: [
+      { key: "category", type: "text", label: "general.category", ph: "general.category.ph" },
+      { key: "building_type", type: "text", label: "general.buildingType", ph: "general.buildingType.ph" },
+      { key: "location", type: "text", label: "general.location", ph: "general.location.ph" },
+      { key: "design_style", type: "text", span: true, label: "general.designStyle", ph: "general.designStyle.ph" }
+    ]
+  },
+  {
     id: "subjects",
     type: "subjects",
     fields: [
@@ -139,6 +148,7 @@ const SCHEMA = [
 ];
 
 const PRESERVE_SECTION = {
+  general: ["preserve original project brief"],
   scene: ["preserve original scene"],
   subjects: ["preserve original subject identity"],
   environment: ["preserve original environment"],
@@ -150,6 +160,10 @@ const PRESERVE_SECTION = {
 };
 
 const PRESERVE_FIELD = {
+  "general.category": ["preserve original category"],
+  "general.building_type": ["preserve original building type"],
+  "general.location": ["preserve original location"],
+  "general.design_style": ["preserve original design style"],
   "subjects.action": ["preserve original main action"],
   "style.mood": ["preserve original mood"],
   "environment.location": ["preserve original location"],
@@ -201,6 +215,27 @@ const I18N = {
     "tags.noPresets": "No preset tags for this key yet — type a value below.",
     "tags.newPlaceholder": "New value",
     "msg.tagAdded": "Value tag added.",
+    "msg.tagSaved": "Tag updated.",
+    "msg.tagDeleted": "Tag removed.",
+    "tags.editTip": "Edit this tag — change its text or add an illustration",
+    "tags.imageUrl": "Image URL (or pick a file)",
+    "tags.pickImage": "Pick image",
+    "tags.clearImage": "Clear image",
+    "role.signIn": "Admin",
+    "role.admin": "Admin on",
+    "role.tip": "Read-only. Click to unlock editing.",
+    "role.signOutTip": "You can edit. Click to return to read-only.",
+    "role.title": "Admin access",
+    "role.note": "This page is read-only. Enter the admin password to edit fields and shots.",
+    "role.placeholder": "Password",
+    "role.wrong": "Wrong password.",
+    "role.unlock": "Unlock",
+    "role.cancel": "Cancel",
+    "role.signedIn": "Admin mode — editing unlocked.",
+    "role.signedOut": "Back to read-only.",
+    "role.lockedMsg": "Read-only mode — unlock admin to edit.",
+    "btn.save": "Save",
+    "btn.cancel": "Cancel",
     "col.output": "Output",
     "btn.reset": "Reset",
     "btn.reset.title": "Discard your edits and restore the built-in shots",
@@ -225,6 +260,15 @@ const I18N = {
     "empty.noShots": "No shots yet. Add one to start.",
     "empty.noItems": "No items yet.",
     "empty.noSubjects": "No subjects yet.",
+    "sec.general": "General",
+    "general.category": "Category",
+    "general.category.ph": "architecture, interior, masterplan, landscape…",
+    "general.buildingType": "Building type",
+    "general.buildingType.ph": "residential, school, factory, office, hotel…",
+    "general.location": "Location",
+    "general.location.ph": "Vietnam, Hanoi, tropical highlands…",
+    "general.designStyle": "Design style",
+    "general.designStyle.ph": "classical, modern, minimalist, brutalist…",
     "sec.subjects": "Subjects",
     "sec.environment": "Environment",
     "sec.camera": "Camera",
@@ -352,6 +396,27 @@ const I18N = {
     "tags.noPresets": "Chưa có tag sẵn cho khoá này — nhập giá trị ở dưới.",
     "tags.newPlaceholder": "Giá trị mới",
     "msg.tagAdded": "Đã thêm tag giá trị.",
+    "msg.tagSaved": "Đã cập nhật tag.",
+    "msg.tagDeleted": "Đã xoá tag.",
+    "tags.editTip": "Sửa tag này — đổi nội dung hoặc thêm ảnh minh hoạ",
+    "tags.imageUrl": "URL ảnh (hoặc chọn tệp)",
+    "tags.pickImage": "Chọn ảnh",
+    "tags.clearImage": "Xoá ảnh",
+    "role.signIn": "Quản trị",
+    "role.admin": "Quản trị: bật",
+    "role.tip": "Chế độ chỉ đọc. Bấm để mở khoá chỉnh sửa.",
+    "role.signOutTip": "Đang được chỉnh sửa. Bấm để về chế độ chỉ đọc.",
+    "role.title": "Quyền quản trị",
+    "role.note": "Trang đang ở chế độ chỉ đọc. Nhập mật khẩu quản trị để sửa trường và các set.",
+    "role.placeholder": "Mật khẩu",
+    "role.wrong": "Sai mật khẩu.",
+    "role.unlock": "Mở khoá",
+    "role.cancel": "Huỷ",
+    "role.signedIn": "Đã vào quyền quản trị — được chỉnh sửa.",
+    "role.signedOut": "Đã về chế độ chỉ đọc.",
+    "role.lockedMsg": "Chế độ chỉ đọc — mở khoá quản trị để sửa.",
+    "btn.save": "Lưu",
+    "btn.cancel": "Huỷ",
     "col.output": "Kết quả",
     "btn.reset": "Khôi phục",
     "btn.reset.title": "Bỏ các thay đổi và khôi phục các shot có sẵn",
@@ -376,11 +441,20 @@ const I18N = {
     "empty.noShots": "Chưa có shot nào. Bấm Thêm shot để bắt đầu.",
     "empty.noItems": "Chưa có mục nào.",
     "empty.noSubjects": "Chưa có đối tượng nào.",
+    "sec.general": "Tổng quát",
+    "general.category": "Thể loại",
+    "general.category.ph": "kiến trúc, nội thất, quy hoạch, cảnh quan…",
+    "general.buildingType": "Loại công trình",
+    "general.buildingType.ph": "nhà ở, trường học, nhà máy, văn phòng, khách sạn…",
+    "general.location": "Vị trí",
+    "general.location.ph": "Việt Nam, Hà Nội, Tây Nguyên…",
+    "general.designStyle": "Phong cách",
+    "general.designStyle.ph": "cổ điển, hiện đại, tối giản, brutalist…",
     "sec.subjects": "Đối tượng",
     "sec.environment": "Môi trường",
     "sec.camera": "Máy ảnh",
     "sec.lighting": "Ánh sáng",
-    "sec.style": "Style",
+    "sec.style": "Phong cách",
     "sec.negative": "Loại trừ",
     "sec.other": "Khác / Tham chiếu",
     "shot.renameTip": "Bấm ✎ hoặc nhấp đúp vào tên để đổi tên",
@@ -508,15 +582,17 @@ document.addEventListener("DOMContentLoaded", () => {
   bindLangSwitch();
   bindTagPanel();
   loadState();
+  loadRole();
+  bindRole();
   applyI18n();
-  renderAll();
+  applyRole();
 });
 
 function cacheElements() {
   [
     "shotList", "statusText", "doc", "toast",
     "addShotBtn", "resetBtn", "importInput", "copyBtn", "downloadBtn", "jsonBtn",
-    "langSwitch",
+    "langSwitch", "roleBtn", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
@@ -524,6 +600,35 @@ function cacheElements() {
 /* ── tag library ──────────────────────────────────────── */
 
 const TAG_LIBRARY = {
+  "general.category": [
+    "architecture",
+    "interior",
+    "urban planning",
+    "landscape",
+    "industrial",
+    "public space"
+  ],
+  "general.building_type": [
+    "residential",
+    "school",
+    "factory",
+    "office building",
+    "hotel",
+    "hospital",
+    "retail",
+    "cultural centre"
+  ],
+  "general.location": ["Vietnam", "Hanoi", "Ho Chi Minh City", "Da Nang", "tropical highlands", "coastal"],
+  "general.design_style": [
+    "classical",
+    "modern",
+    "minimalist",
+    "brutalist",
+    "tropical modernism",
+    "Indochine",
+    "vernacular",
+    "futurist"
+  ],
   "camera.aspect_ratio": ["1:1", "3:2", "2:3", "4:3", "16:9", "9:16", "21:9"],
   "style.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
   "subjects.expression": ["neutral", "subtle smile", "pensive", "laughing", "looking away", "eyes closed"],
@@ -562,8 +667,59 @@ const TAG_LIBRARY = {
   "other.notes": ["keep geometry true to the 3D model", "do not add or remove openings"]
 };
 
+function bindRole() {
+  if (!el.roleBtn) return;
+
+  const openGate = () => {
+    el.roleGate.classList.remove("is-hidden");
+    el.roleError.classList.add("is-hidden");
+    el.rolePassword.value = "";
+    el.rolePassword.focus();
+  };
+
+  const closeGate = () => {
+    el.roleGate.classList.add("is-hidden");
+    el.rolePassword.value = "";
+  };
+
+  el.roleBtn.addEventListener("click", () => {
+    if (isAdmin()) {
+      role = "user";
+      saveRole();
+      applyRole();
+      renderTags();
+      setStatus(t("role.signedOut"));
+      return;
+    }
+    openGate();
+  });
+
+  el.roleCancel.addEventListener("click", closeGate);
+
+  el.roleForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const hash = await sha256(el.rolePassword.value);
+    if (hash && hash === ADMIN_PASSWORD_HASH) {
+      role = "admin";
+      saveRole();
+      closeGate();
+      applyRole();
+      renderTags();
+      setStatus(t("role.signedIn"));
+    } else {
+      el.roleError.classList.remove("is-hidden");
+      el.rolePassword.select();
+    }
+  });
+
+  el.roleGate.addEventListener("click", (event) => {
+    if (event.target === el.roleGate) closeGate();
+  });
+}
+
 function bindTagPanel() {
   const commit = () => {
+    if (!guardEdit()) return;
     const shot = activeShot();
     if (!shot) return;
     const target = resolveTarget(shot);
@@ -581,10 +737,10 @@ function bindTagPanel() {
     }
 
     /* … and is remembered as a reusable tag for that key */
+    const tags = tagsFor(target.key);
+    if (!tags.some((tg) => tg.text === value)) tags.push({ text: value, image: "" });
     const store = loadCustomTags();
-    const list = store[target.key] || [];
-    if (!list.includes(value)) list.push(value);
-    store[target.key] = list;
+    store[target.key] = tags;
     saveCustomTags(store);
 
     el.tagNewInput.value = "";
@@ -603,6 +759,61 @@ function bindTagPanel() {
 /* ── custom value tags (per key, kept in localStorage) ── */
 
 const CUSTOM_TAG_KEY = "prompt-json-studio-tags-v1";
+const ROLE_KEY = "prompt-json-studio-role";
+
+/* Password → hash:  python -c "import hashlib;print(hashlib.sha256(b'your-password').hexdigest())"
+   Replace the constant below, commit, and only that password unlocks editing. */
+const ADMIN_PASSWORD_HASH = "8fa23103a4cfa9c49fbe5fc028b7ee016196f20e040e66af9111bf046168d01b"; // sha256("bvp2026")
+
+let role = "user"; // "admin" | "user"; persisted in localStorage under ROLE_KEY
+
+function isAdmin() {
+  return role === "admin";
+}
+
+function saveRole() {
+  try {
+    localStorage.setItem(ROLE_KEY, role);
+  } catch {
+    /* ignore */
+  }
+}
+
+function loadRole() {
+  try {
+    role = localStorage.getItem(ROLE_KEY) === "admin" ? "admin" : "user";
+  } catch {
+    role = "user";
+  }
+}
+
+async function sha256(text) {
+  if (window.crypto?.subtle) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  /* very old browsers: fall back to a plain compare against nothing (never unlock) */
+  return "";
+}
+
+function applyRole() {
+  document.body.dataset.role = role;
+  const label = el.roleLabel;
+  if (label) label.textContent = isAdmin() ? t("role.admin") : t("role.signIn");
+  const btn = el.roleBtn;
+  if (btn) {
+    btn.classList.toggle("is-admin", isAdmin());
+    btn.title = isAdmin() ? t("role.signOutTip") : t("role.tip");
+  }
+  renderAll();
+}
+
+function guardEdit() {
+  if (isAdmin()) return true;
+  setStatus(t("role.lockedMsg"));
+  return false;
+}
+
 
 function loadCustomTags() {
   try {
@@ -665,6 +876,61 @@ function resolveTarget(shot) {
   };
 }
 
+/* ── tag model ──────────────────────────────────────────
+   A tag is { text, image } where image is a data URL / image URL or "".
+   The per-key list is seeded from TAG_LIBRARY the first time it is edited. */
+
+function normalizeTag(entry) {
+  if (typeof entry === "string") return { text: entry, image: "" };
+  if (!entry || typeof entry !== "object") return null;
+  const text = String(entry.text ?? entry.label ?? "").trim();
+  if (!text) return null;
+  return { text, image: typeof entry.image === "string" ? entry.image : "" };
+}
+
+function tagsFor(key) {
+  const store = loadCustomTags();
+  const saved = store[key];
+  if (Array.isArray(saved)) return saved.map(normalizeTag).filter(Boolean);
+  return (TAG_LIBRARY[key] || []).map((text) => ({ text, image: "" }));
+}
+
+function setTagsFor(key, list) {
+  const store = loadCustomTags();
+  store[key] = list;
+  saveCustomTags(store);
+  renderTags();
+  renderJson();
+  persistQuiet();
+}
+
+/* Downscale any picked image so a whole tag library still fits in localStorage. */
+function readImageFile(file, done) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 320;
+      const scale = Math.min(1, max / Math.max(img.width || max, img.height || max));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round((img.width || max) * scale));
+      canvas.height = Math.max(1, Math.round((img.height || max) * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      let out;
+      try {
+        out = canvas.toDataURL("image/webp", 0.82);
+      } catch {
+        out = canvas.toDataURL("image/png");
+      }
+      done(out.length < String(reader.result).length ? out : String(reader.result));
+    };
+    img.onerror = () => done(String(reader.result));
+    img.src = String(reader.result);
+  };
+  reader.onerror = () => done("");
+  reader.readAsDataURL(file);
+}
+
 function renderTags() {
   const shot = activeShot();
   el.tagList.innerHTML = "";
@@ -685,51 +951,204 @@ function renderTags() {
   el.tagAddBtn.disabled = target.locked;
 
   const current = target.get();
-  const custom = loadCustomTags()[target.key] || [];
-  const presets = [...(TAG_LIBRARY[target.key] || []), ...custom];
+  const isOn = (text) =>
+    target.isList ? Array.isArray(current) && current.includes(text) : String(current || "") === text;
+
+  const apply = (text) => {
+    if (target.locked || !guardEdit()) return;
+    if (target.isList) {
+      const list = Array.isArray(current) ? [...current] : [];
+      const at = list.indexOf(text);
+      if (at >= 0) list.splice(at, 1);
+      else list.push(text);
+      target.set(list);
+    } else {
+      target.set(isOn(text) ? "" : text);
+    }
+    renderDoc();
+    renderTags();
+    renderJson();
+    persistQuiet();
+  };
+
+  const tags = tagsFor(target.key);
 
   const group = document.createElement("div");
-  group.className = "tag-group";
+  group.className = "tag-group" + (tags.some((tg) => tg.image) ? " tag-group--cards" : "");
 
-  presets.forEach((tag) => {
+  tags.forEach((tag, index) => {
+    const card = document.createElement("div");
+    card.className = "tag-card";
+    if (tag.image) card.classList.add("tag-card--img");
+
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "tag";
-    btn.textContent = tag;
     btn.disabled = target.locked;
+    if (isOn(tag.text)) btn.classList.add("is-on");
 
-    const active = target.isList
-      ? Array.isArray(current) && current.includes(tag)
-      : String(current || "") === tag;
-    if (active) btn.classList.add("is-on");
+    if (tag.image) {
+      const thumb = document.createElement("img");
+      thumb.className = "tag-thumb";
+      thumb.src = tag.image;
+      thumb.alt = "";
+      thumb.loading = "lazy";
+      btn.appendChild(thumb);
+    }
 
-    btn.addEventListener("click", () => {
-      if (target.locked) return;
-      if (target.isList) {
-        const list = Array.isArray(current) ? [...current] : [];
-        const at = list.indexOf(tag);
-        if (at >= 0) list.splice(at, 1);
-        else list.push(tag);
-        target.set(list);
-      } else {
-        target.set(active ? "" : tag);
-      }
-      renderDoc();
-      renderTags();
-      renderJson();
-      persistQuiet();
-    });
+    const label = document.createElement("span");
+    label.className = "tag-text";
+    label.textContent = tag.text;
+    btn.appendChild(label);
 
-    group.appendChild(btn);
+    btn.addEventListener("click", () => apply(tag.text));
+    card.appendChild(btn);
+
+    if (!target.locked) {
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "tag-edit";
+      edit.innerHTML = "✎";
+      edit.title = t("tags.editTip");
+      edit.setAttribute("aria-label", t("tags.editTip"));
+      edit.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openTagEditor(card, target, tags, index);
+      });
+      card.appendChild(edit);
+    }
+
+    group.appendChild(card);
   });
 
-  if (presets.length) el.tagList.appendChild(group);
+  if (tags.length) el.tagList.appendChild(group);
   else {
     const hint = document.createElement("p");
     hint.className = "tag-hint";
     hint.textContent = t("tags.noPresets");
     el.tagList.appendChild(hint);
   }
+}
+
+/* Inline editor: change a tag's text and/or attach an illustration. */
+function openTagEditor(card, target, tags, index) {
+  if (!guardEdit()) return;
+  const tag = tags[index];
+  const box = document.createElement("div");
+  box.className = "tag-editor";
+
+  const textInput = document.createElement("input");
+  textInput.className = "input";
+  textInput.type = "text";
+  textInput.value = tag.text;
+  textInput.placeholder = t("tags.newPlaceholder");
+
+  const imageInput = document.createElement("input");
+  imageInput.className = "input";
+  imageInput.type = "text";
+  imageInput.value = /^data:/.test(tag.image) ? "" : tag.image;
+  imageInput.placeholder = t("tags.imageUrl");
+
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.accept = "image/*";
+  fileInput.className = "tag-file";
+
+  const fileLabel = document.createElement("label");
+  fileLabel.className = "btn btn--sm tag-file-btn";
+  fileLabel.textContent = t("tags.pickImage");
+  fileLabel.appendChild(fileInput);
+
+  const preview = document.createElement("img");
+  preview.className = "tag-preview";
+  let pendingImage = tag.image;
+  const syncPreview = () => {
+    if (pendingImage) {
+      preview.src = pendingImage;
+      preview.classList.remove("is-hidden");
+    } else {
+      preview.removeAttribute("src");
+      preview.classList.add("is-hidden");
+    }
+  };
+  syncPreview();
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    readImageFile(file, (data) => {
+      pendingImage = data || pendingImage;
+      imageInput.value = "";
+      syncPreview();
+    });
+  });
+
+  imageInput.addEventListener("input", () => {
+    pendingImage = imageInput.value.trim();
+    syncPreview();
+  });
+
+  const row = document.createElement("div");
+  row.className = "tag-editor-row";
+
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "btn btn--sm btn--primary";
+  save.textContent = t("btn.save");
+  save.addEventListener("click", () => {
+    const nextText = textInput.value.trim();
+    if (!nextText) return;
+    const next = tags.map((tg, i) => (i === index ? { text: nextText, image: pendingImage || "" } : tg));
+
+    /* keep an applied value in sync when its tag is renamed */
+    if (nextText !== tag.text) {
+      const cur = target.get();
+      if (target.isList) {
+        const list = Array.isArray(cur) ? [...cur] : [];
+        const at = list.indexOf(tag.text);
+        if (at >= 0) list[at] = nextText;
+        target.set(list);
+      } else if (String(cur || "") === tag.text) {
+        target.set(nextText);
+      }
+      renderDoc();
+      renderJson();
+    }
+    setTagsFor(target.key, next);
+    setStatus(t("msg.tagSaved"));
+  });
+
+  const removeImg = document.createElement("button");
+  removeImg.type = "button";
+  removeImg.className = "btn btn--sm";
+  removeImg.textContent = t("tags.clearImage");
+  removeImg.addEventListener("click", () => {
+    pendingImage = "";
+    imageInput.value = "";
+    syncPreview();
+  });
+
+  const del = document.createElement("button");
+  del.type = "button";
+  del.className = "btn btn--sm btn--danger";
+  del.textContent = t("btn.remove");
+  del.addEventListener("click", () => {
+    setTagsFor(target.key, tags.filter((_, i) => i !== index));
+    setStatus(t("msg.tagDeleted"));
+  });
+
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "btn btn--sm";
+  cancel.textContent = t("btn.cancel");
+  cancel.addEventListener("click", () => renderTags());
+
+  row.append(save, removeImg, del, cancel);
+  box.append(textInput, imageInput, fileLabel, preview, row);
+
+  card.replaceWith(box);
+  textInput.focus();
+  textInput.select();
 }
 
 
@@ -767,6 +1186,7 @@ function bindLangSwitch() {
 
 function bindToolbar() {
   el.addShotBtn.addEventListener("click", () => {
+    if (!guardEdit()) return;
     const shot = blankShot(state.shots.length + 1);
     state.shots.push(shot);
     state.activeId = shot.id;
@@ -813,6 +1233,7 @@ function bindToolbar() {
   });
 
   el.resetBtn.addEventListener("click", () => {
+    if (!guardEdit()) return;
     if (!confirm(t("msg.resetConfirm"))) return;
     state.shots = defaultShots();
     state.activeId = state.shots[0].id;
@@ -823,6 +1244,10 @@ function bindToolbar() {
   });
 
   el.importInput.addEventListener("change", async (event) => {
+    if (!guardEdit()) {
+      event.target.value = "";
+      return;
+    }
     const files = Array.from(event.target.files || []);
     if (!files.length) return;
     const imported = [];
@@ -987,8 +1412,9 @@ function buildSectionBlock(section, shot) {
 
   const key = document.createElement("span");
   key.className = "doc-key doc-key--sec";
-  key.textContent = `${section.id}:`;
-  key.title = t(`sec.${section.id}`);
+  key.textContent = `${t(`sec.${section.id}`)}:`;
+  key.title = `${section.id} — ${t(`sec.${section.id}`)}`;
+  key.dataset.rawKey = section.id;
   head.appendChild(key);
 
   if (section.alwaysEmitted) {
@@ -1048,6 +1474,7 @@ function docAction(kind, active, title, onClick) {
   b.innerHTML = kind === "eye" ? (active ? EYE_ON : EYE_OFF) : active ? LOCK_ON : LOCK_OFF;
   b.addEventListener("click", (event) => {
     event.stopPropagation();
+    if (!guardEdit()) return;
     onClick();
   });
   return b;
@@ -1070,8 +1497,9 @@ function buildFieldRow(section, field, shot) {
 
   const key = document.createElement("span");
   key.className = "doc-key";
-  key.textContent = `${field.key}:`;
-  key.title = t(field.label);
+  key.textContent = `${t(field.label)}:`;
+  key.title = `${field.key} — ${t(field.label)}`;
+  key.dataset.rawKey = field.key;
   row.appendChild(key);
 
   const val = document.createElement("div");
@@ -1174,6 +1602,7 @@ function buildValueChips(shot, section, field, rawValue, locked, opts = {}) {
       x.title = t("btn.remove");
       x.addEventListener("click", (event) => {
         event.stopPropagation();
+        if (!guardEdit()) return;
         removeItem(index);
       });
       chip.appendChild(x);
@@ -1214,6 +1643,7 @@ function buildSubjectsBlock(section, shot) {
       rm.innerHTML = "&times;";
       rm.title = t("btn.remove");
       rm.addEventListener("click", () => {
+        if (!guardEdit()) return;
         shot.data.subjects.splice(index, 1);
         renderDoc();
         renderJson();
@@ -1239,8 +1669,9 @@ function buildSubjectsBlock(section, shot) {
 
       const key = document.createElement("span");
       key.className = "doc-key";
-      key.textContent = `${field.key}:`;
-      key.title = t(field.label);
+      key.textContent = `${t(field.label)}:`;
+      key.title = `${field.key} — ${t(field.label)}`;
+      key.dataset.rawKey = field.key;
       row.appendChild(key);
 
       const val = document.createElement("div");
@@ -1325,6 +1756,7 @@ function buildSubjectsBlock(section, shot) {
     add.className = "btn btn--sm";
     add.textContent = t("btn.addSubject");
     add.addEventListener("click", () => {
+      if (!guardEdit()) return;
       shot.data.subjects.push(blankSubject());
       renderDoc();
       renderJson();
@@ -1351,6 +1783,7 @@ function download(name, text, type) {
 
 /* Rename a shot in place, in the shots column — the only editable shot property. */
 function beginShotRename(shotId) {
+  if (!guardEdit()) return;
   const shot = state.shots.find((s) => s.id === shotId);
   const row = el.shotList.querySelector(`.frame[data-shot-id="${shotId}"]`);
   if (!shot || !row || row.querySelector(".frame-rename")) return;
@@ -1501,6 +1934,7 @@ function activeShot() {
 }
 
 function removeShot(id) {
+  if (!guardEdit()) return;
   if (state.shots.length === 1) {
     setStatus(t("msg.onlyOneShot"));
     return;
@@ -1565,6 +1999,10 @@ function buildJson(shot) {
   const title = (d.meta?.name || "").trim();
   if (title) out.name = title;
 
+
+  if (shot.enabled.general) {
+    out.general = sectionGuard("general") ? "[Preserve Original]" : buildSection("general");
+  }
 
   if (shot.enabled.subjects) {
     const fieldsOn = SCHEMA.find((s) => s.id === "subjects").fields.filter((f) =>
@@ -1651,6 +2089,10 @@ function blankShot(index) {
 function defaultShots() {
   const s1 = blankShot(1);
   s1.data.meta.name = "Chân dung giờ vàng";
+  s1.data.general.category = "architecture";
+  s1.data.general.building_type = "residential";
+  s1.data.general.location = "Vietnam";
+  s1.data.general.design_style = "tropical modernism";
   s1.data.camera.aspect_ratio = "4:5";
   s1.data.style.mood = "yên tĩnh, hoài niệm, ấm áp";
   s1.data.subjects = [
@@ -1693,6 +2135,10 @@ function defaultShots() {
 
   const s2 = blankShot(2);
   s2.data.meta.name = "Kiến trúc góc thấp";
+  s2.data.general.category = "architecture";
+  s2.data.general.building_type = "office building";
+  s2.data.general.location = "Vietnam";
+  s2.data.general.design_style = "minimalist, brutalist";
   s2.data.camera.aspect_ratio = "4:5";
   s2.data.style.mood = "hiện đại, sạch, sang trọng";
   s2.data.subjects = [
@@ -1774,6 +2220,9 @@ function normalizeShot(raw, fallbackName) {
   const scene = readSection("scene", ["mood", "action"]);
   if (scene?.mood) shot.data.style.mood = scene.mood;
   var legacyAction = scene?.action || "";
+
+  const general = readSection("general", ["category", "building_type", "location", "design_style"]);
+  if (general) shot.data.general = { ...shot.data.general, ...general };
 
   const environment = readSection("environment", ["location", "weather", "time_of_day"]);
   if (environment) {

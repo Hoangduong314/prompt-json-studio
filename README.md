@@ -19,14 +19,16 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 - Collapse chevrons per section; the collapsed state is remembered.
 
 **Right — Value tags**
-- Shows preset tags for the key you selected in the tree (`camera.angle` → eye level, low angle looking up, …). Tapping a tag fills that key; for list keys it toggles the item in or out.
+- Shows the tags for the key you selected in the tree (`camera.angle` → eye level, low angle looking up, …). Tapping a tag fills that key; for list keys it toggles the item in or out.
 - **New value** + **Add** turns whatever you typed into a chip on the selected key, and remembers it as a tag for that key while doing so.
-- Custom tags live in `localStorage`, per key, and appear alongside the presets next time.
+- Every tag is editable: **✎** opens an inline editor where you can rename it and attach an **illustration** (image URL or a picked file, downscaled to 320px before it is stored). A tag that has an illustration renders as a card — picture on top, name underneath.
+- Tags live in `localStorage`, per key, seeded from the built-in presets the first time you edit one.
 
 ## Sections
 
 | Section | Keys |
 |---|---|
+| **general** | category, building_type, location, design_style — frames the whole image |
 | **subjects** | per subject: subject, outfit, expression, pose, action |
 | **environment** | location, weather, time_of_day, entourage |
 | **camera** | camera_type, angle, lens, focal_length, aperture, shutter_speed, height, shot_type, aspect_ratio, framing, focal_point, depth_of_field |
@@ -86,6 +88,7 @@ strict_preserve: true
 
 ## Other behaviour
 
+- **Two access levels** — visitors get a **read-only** page: they can browse shots, switch language, copy and download the prompt, but every edit control (chips ×, eye/lock, rename, add/remove shot, tags, import, reset) is hidden and blocked in code. **Admin** unlocks full editing with a password; the unlock is remembered in `localStorage`. The password is a SHA‑256 hash in `app.js` (`ADMIN_PASSWORD_HASH`), so it is a convenience gate, not real security — anyone who can read the JS can read the page's content anyway.
 - **Language** — EN / VI toggle; UI strings, placeholders, tag hints and status messages all switch.
 - **Persistence** — shots, section/field toggles, locks, collapsed sections, language and custom tags all survive a reload.
 
