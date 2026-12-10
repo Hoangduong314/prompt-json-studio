@@ -1233,9 +1233,24 @@ function saveSchemaOverrides(map) {
   }
 }
 
+/* a label can be an i18n key, or plain text left over from an older saved schema:
+   in that case borrow the stock translation for the same section + key */
+function fieldLabel(section, field) {
+  const raw = String(field?.label ?? "");
+  const direct = t(raw);
+  if (direct && direct !== raw) return direct;
+
+  const stock = DEFAULT_SECTIONS.find((sec) => sec.id === section?.id)?.fields.find((f) => f.key === field?.key);
+  if (stock?.label) {
+    const alt = t(stock.label);
+    if (alt && alt !== stock.label) return alt;
+  }
+  return raw || field?.key || "";
+}
+
 function fieldsOf(section) {
   return section.fields.map((f) => {
-    const entry = { key: f.key, name: t(f.label), type: f.type || "text" };
+    const entry = { key: f.key, name: fieldLabel(section, f), type: f.type || "text" };
     if (f.rows) entry.rows = f.rows;
     if (f.span) entry.span = true;
     if (f.group) entry.group = f.group;
@@ -1254,6 +1269,8 @@ function toSchemaField(entry, keepGroup) {
 
 /* the label of a section: a stored custom name, else the built-in i18n key */
 function secLabel(section) {
+  /* a duplicate follows the language of its stock section */
+  if (section.dupOf) return `${t(`sec.${section.dupOf}`)} ${section.dupNo}`;
   return section.name || t(`sec.${section.id}`);
 }
 
@@ -1270,7 +1287,12 @@ function buildSections(saved) {
     /* one shape only: a section is a flat field list, except the exclude list */
     if (entry.id === "exclude" || entry.type === "list") section.type = "list";
     if (base?.alwaysEmitted) section.alwaysEmitted = true;
-    if (entry.name) section.name = entry.name;
+    if (entry.dupOf) {
+      section.dupOf = entry.dupOf;
+      section.dupNo = Number(entry.dupNo) || 2;
+    } else if (entry.name) {
+      section.name = entry.name;
+    }
     out.push(section);
   });
   return out;
@@ -1547,7 +1569,7 @@ function renderTags() {
     return;
   }
 
-  el.tagTarget.textContent = t(target.field.label);
+  el.tagTarget.textContent = fieldLabel(target.section, target.field);
   el.tagHint.classList.add("is-hidden");
   el.tagAdd.classList.remove("is-hidden");
   el.tagNewInput.disabled = target.locked;
@@ -2054,7 +2076,12 @@ function loadState() {
     state.lang = saved.lang === "vi" ? "vi" : "en";
     state.restored = true;
   } else {
-    state.shots = defaultShots();
+    try {
+      state.shots = defaultShots();
+    } catch (error) {
+      /* a half-deleted schema must not leave the app with no document at all */
+      state.shots = [blankShot(1)];
+    }
     state.activeId = state.shots[0].id;
   }
 }
@@ -2104,7 +2131,7 @@ function toast(message) {
 /* a row matches the search box when its key, its label or one of its chips does */
 function matchesSearch(shot, section, field, q) {
   if (field.key.toLowerCase().includes(q)) return true;
-  if (String(t(field.label) || "").toLowerCase().includes(q)) return true;
+  if (fieldLabel(section, field).toLowerCase().includes(q)) return true;
   const value = getFieldValue(shot, section, field);
   const values = Array.isArray(value) ? value : [value];
   return values.some((v) => String(v ?? "").toLowerCase().includes(q));
@@ -2132,8 +2159,12 @@ function addDefaultSection(defId) {
 
   const clone = JSON.parse(JSON.stringify(def));
   clone.id = id;
-  if (id !== base) clone.name = `${t(`sec.${def.id}`)} ${n - 1}`;
-  else delete clone.name;
+  if (id !== base) {
+    clone.dupOf = base;
+    clone.dupNo = n - 1;
+  } else {
+    delete clone.name;
+  }
 
   /* put it back where it belongs in the stock order */
   let at = SCHEMA.findIndex((s) => s.id === base);
@@ -2369,7 +2400,9 @@ function duplicateSection(section) {
 
   const clone = JSON.parse(JSON.stringify(section));
   clone.id = id;
-  clone.name = `${secLabel(section)} ${n}`;
+  delete clone.name;
+  clone.dupOf = section.dupOf || base;
+  clone.dupNo = section.dupNo ? section.dupNo + 1 : n;
   if (section.type) clone.type = section.type;
 
   const at = SCHEMA.findIndex((s) => s.id === base);
@@ -2430,8 +2463,8 @@ function buildFieldRow(section, field, shot) {
 
   const key = document.createElement("span");
   key.className = "doc-key";
-  key.textContent = `${t(field.label)}:`;
-  key.title = `${field.key} — ${t(field.label)}`;
+  key.textContent = `${fieldLabel(section, field)}:`;
+  key.title = `${field.key} — ${fieldLabel(section, field)}`;
   key.dataset.rawKey = field.key;
   row.appendChild(key);
 
@@ -2906,75 +2939,87 @@ function defaultShots() {
   const s0 = blankShot(1);
   s0.data.meta.name = "Shot trống";
 
+  /* the demo shots describe the stock document; if the admin deleted a section,
+     writing into it must not throw — a detached block absorbs the value */
+  const soft = (shot) =>
+    new Proxy(shot.data, {
+      get(target, key) {
+        if (typeof key === "string" && !(key in target)) target[key] = {};
+        return target[key];
+      }
+    });
+
   const s1 = blankShot(2);
-  s1.data.meta.name = "Chân dung giờ vàng";
-  s1.data.general.category = "architecture";
-  s1.data.general.building_type = "residential";
-  s1.data.general.design_style = "tropical modernism";
-  s1.data.camera.aspect_ratio = "4:5";
-  s1.data.style.mood = "yên tĩnh, hoài niệm, ấm áp";
-  s1.data.subjects.subject = "nữ, 25 tuổi, tóc dài đen";
-  s1.data.subjects.outfit = "sơ mi linen trắng, quần ống rộng màu be";
-  s1.data.subjects.expression = "mắt nhìn xa, môi hơi mỉm";
-  s1.data.subjects.pose_and_action = "đứng nghiêng ba phần tư, vai thả lỏng, một tay chạm nhẹ lên lá.";
-  s1.data.environment.location = "khu vườn nhiệt đới ven phố";
-  s1.data.environment.weather = "trời quang, gió nhẹ";
-  s1.data.environment.time_of_day = "giờ vàng, khoảng 17h30";
-  s1.data.environment.entourage = ["vài tia nắng xuyên lá", "bóng đổ dài trên lối đá"];
-  s1.data.camera.framing = "chủ thể lệch phải theo một phần ba, tiền cảnh lá mờ";
-  s1.data.camera.focal_point = "khuôn mặt và bàn tay chạm lá";
-  s1.data.camera.depth_of_field = "nông, hậu cảnh xoá mềm";
-  s1.data.camera.camera_type = "mirrorless full-frame";
-  s1.data.camera.camera_angle = "ngang tầm mắt, hơi thấp";
-  s1.data.camera.lens = "85mm short telephoto, compressed portrait";
-  s1.data.camera.height = "1,5 m";
-  s1.data.camera.shot_type = "trung cảnh";
-  s1.data.camera.camera_angle = "eye level";
-  s1.data.lighting.light_source = "nắng chiều tự nhiên";
-  s1.data.lighting.direction = "sáng xiên từ phải, ngược nhẹ";
-  s1.data.lighting.color_palette = ["#F4E3C8", "#C08B5C", "#3D5A40", "#E8DDD0", "#2B2B2B"];
-  s1.data.style.art_movement = "tropical modernism, quiet editorial photography";
-  s1.data.style.materials_and_textures = ["linen weave", "warm oak grain", "rough lime plaster"];
-  s1.data.lighting.color_grading = "warm Kodak Portra 400 film tones";
-  s1.data.style.reference_style = "biên tập tạp chí Kinfolk";
-  s1.data.style.artist_reference = "";
-  s1.data.style.detail_level = "chi tiết cao, da và vải rõ thớ";
-  s1.data.exclude = ["blurry", "extra fingers", "watermark", "oversaturated"];
+  const d1 = soft(s1);
+  d1.meta.name = "Chân dung giờ vàng";
+  d1.general.category = "architecture";
+  d1.general.building_type = "residential";
+  d1.general.design_style = "tropical modernism";
+  d1.camera.aspect_ratio = "4:5";
+  d1.style.mood = "yên tĩnh, hoài niệm, ấm áp";
+  d1.subjects.subject = "nữ, 25 tuổi, tóc dài đen";
+  d1.subjects.outfit = "sơ mi linen trắng, quần ống rộng màu be";
+  d1.subjects.expression = "mắt nhìn xa, môi hơi mỉm";
+  d1.subjects.pose_and_action = "đứng nghiêng ba phần tư, vai thả lỏng, một tay chạm nhẹ lên lá.";
+  d1.environment.location = "khu vườn nhiệt đới ven phố";
+  d1.environment.weather = "trời quang, gió nhẹ";
+  d1.environment.time_of_day = "giờ vàng, khoảng 17h30";
+  d1.environment.entourage = ["vài tia nắng xuyên lá", "bóng đổ dài trên lối đá"];
+  d1.camera.framing = "chủ thể lệch phải theo một phần ba, tiền cảnh lá mờ";
+  d1.camera.focal_point = "khuôn mặt và bàn tay chạm lá";
+  d1.camera.depth_of_field = "nông, hậu cảnh xoá mềm";
+  d1.camera.camera_type = "mirrorless full-frame";
+  d1.camera.camera_angle = "ngang tầm mắt, hơi thấp";
+  d1.camera.lens = "85mm short telephoto, compressed portrait";
+  d1.camera.height = "1,5 m";
+  d1.camera.shot_type = "trung cảnh";
+  d1.camera.camera_angle = "eye level";
+  d1.lighting.light_source = "nắng chiều tự nhiên";
+  d1.lighting.direction = "sáng xiên từ phải, ngược nhẹ";
+  d1.lighting.color_palette = ["#F4E3C8", "#C08B5C", "#3D5A40", "#E8DDD0", "#2B2B2B"];
+  d1.style.art_movement = "tropical modernism, quiet editorial photography";
+  d1.style.materials_and_textures = ["linen weave", "warm oak grain", "rough lime plaster"];
+  d1.lighting.color_grading = "warm Kodak Portra 400 film tones";
+  d1.style.reference_style = "biên tập tạp chí Kinfolk";
+  d1.style.artist_reference = "";
+  d1.style.detail_level = "chi tiết cao, da và vải rõ thớ";
+  d1.exclude = ["blurry", "extra fingers", "watermark", "oversaturated"];
   s1.enabled.exclude = true;
 
   const s2 = blankShot(2);
-  s2.data.meta.name = "Kiến trúc góc thấp";
-  s2.data.general.category = "architecture";
-  s2.data.general.building_type = "office building";
-  s2.data.general.design_style = "minimalist, brutalist";
-  s2.data.camera.aspect_ratio = "4:5";
-  s2.data.style.mood = "hiện đại, sạch, sang trọng";
-  s2.data.subjects.subject = "biệt thự 3 tầng khối hộp";
-  s2.data.subjects.outfit = "tường trắng, khung kim loại đen, vách kính lớn";
-  s2.data.subjects.pose_and_action = "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động.";
-  s2.data.environment.location = "khu phố nhiệt đới";
-  s2.data.environment.weather = "trời quang, sáng dịu";
-  s2.data.environment.time_of_day = "giữa trưa";
-  s2.data.environment.entourage = ["người đi bộ mờ chuyển động ở tiền cảnh", "xe hơi đỗ ven đường"];
-  s2.data.camera.framing = "công trình neo giữa, cây viền hai bên, lớp cảnh rõ";
-  s2.data.camera.focal_point = "mảng kính lớn của tầng hai";
-  s2.data.camera.depth_of_field = "sâu, toàn khung nét";
-  s2.data.camera.camera_type = "DSLR full-frame";
-  s2.data.camera.camera_angle = "góc thấp nhìn lên";
-  s2.data.camera.lens = "tilt-shift 24mm, keeps verticals true";
-  s2.data.camera.height = "1,2 m";
-  s2.data.camera.shot_type = "toàn cảnh";
-  s2.data.camera.camera_angle = "low angle looking up";
-  s2.data.lighting.light_source = "ánh sáng ban ngày tự nhiên";
-  s2.data.lighting.direction = "sáng bên, khối kiến trúc nổi rõ";
-  s2.data.lighting.color_palette = ["#F8F9FA", "#E9ECEF", "#1F2124", "#3D6B4F", "#A0C4D8"];
-  s2.data.style.art_movement = "minimalist tropical modernism";
-  s2.data.style.materials_and_textures = ["exposed board-formed concrete", "matte powder-coated steel", "honed stone"];
-  s2.data.lighting.color_grading = "muted earthy tones, high-contrast desaturated";
-  s2.data.style.reference_style = "nhiếp ảnh kiến trúc biên tập";
-  s2.data.style.artist_reference = "";
-  s2.data.style.detail_level = "vi bề mặt đá và vữa";
-  s2.data.exclude = [
+  const d2 = soft(s2);
+  d2.meta.name = "Kiến trúc góc thấp";
+  d2.general.category = "architecture";
+  d2.general.building_type = "office building";
+  d2.general.design_style = "minimalist, brutalist";
+  d2.camera.aspect_ratio = "4:5";
+  d2.style.mood = "hiện đại, sạch, sang trọng";
+  d2.subjects.subject = "biệt thự 3 tầng khối hộp";
+  d2.subjects.outfit = "tường trắng, khung kim loại đen, vách kính lớn";
+  d2.subjects.pose_and_action = "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động.";
+  d2.environment.location = "khu phố nhiệt đới";
+  d2.environment.weather = "trời quang, sáng dịu";
+  d2.environment.time_of_day = "giữa trưa";
+  d2.environment.entourage = ["người đi bộ mờ chuyển động ở tiền cảnh", "xe hơi đỗ ven đường"];
+  d2.camera.framing = "công trình neo giữa, cây viền hai bên, lớp cảnh rõ";
+  d2.camera.focal_point = "mảng kính lớn của tầng hai";
+  d2.camera.depth_of_field = "sâu, toàn khung nét";
+  d2.camera.camera_type = "DSLR full-frame";
+  d2.camera.camera_angle = "góc thấp nhìn lên";
+  d2.camera.lens = "tilt-shift 24mm, keeps verticals true";
+  d2.camera.height = "1,2 m";
+  d2.camera.shot_type = "toàn cảnh";
+  d2.camera.camera_angle = "low angle looking up";
+  d2.lighting.light_source = "ánh sáng ban ngày tự nhiên";
+  d2.lighting.direction = "sáng bên, khối kiến trúc nổi rõ";
+  d2.lighting.color_palette = ["#F8F9FA", "#E9ECEF", "#1F2124", "#3D6B4F", "#A0C4D8"];
+  d2.style.art_movement = "minimalist tropical modernism";
+  d2.style.materials_and_textures = ["exposed board-formed concrete", "matte powder-coated steel", "honed stone"];
+  d2.lighting.color_grading = "muted earthy tones, high-contrast desaturated";
+  d2.style.reference_style = "nhiếp ảnh kiến trúc biên tập";
+  d2.style.artist_reference = "";
+  d2.style.detail_level = "vi bề mặt đá và vữa";
+  d2.exclude = [
     "distorted perspective",
     "crooked vertical lines",
     "blurry textures",
@@ -2983,7 +3028,7 @@ function defaultShots() {
     "watermark",
     "floating objects"
   ];
-  s2.data.other.notes = "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính";
+  d2.other.notes = "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính";
   s2.enabled.exclude = true;
 
   return [s0, s1, s2];
