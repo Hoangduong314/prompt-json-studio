@@ -628,18 +628,24 @@ h1, h2, h3, p { margin: 0; }
   background: var(--amber-wash);
 }
 
-/* read-only: hide every affordance that would change the document */
-body[data-role="user"] .chip-x,
-body[data-role="user"] .doc-act,
-body[data-role="user"] .frame-edit,
-body[data-role="user"] .frame-remove,
-body[data-role="user"] .tag-edit,
-body[data-role="user"] #addShotBtn,
-body[data-role="user"] #tagAdd,
-body[data-role="user"] .doc-subjects > .btn,
-body[data-role="user"] label:has(#importInput) { display: none; }
-/* keep the eye in the shots column hidden but do not hide the whole column */
-body[data-role="user"] .doc-row { cursor: pointer; }
+/* the access mode is always on screen, next to the status message */
+.mode-badge {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border: 1px dashed #55616d;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface);
+  letter-spacing: 0.02em;
+}
+.mode-badge.is-admin {
+  border-style: solid;
+  border-color: var(--amber-dim);
+  color: var(--amber);
+  background: var(--amber-wash);
+}
 
 .gate {
   position: fixed; inset: 0; z-index: 60;

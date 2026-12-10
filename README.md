@@ -88,7 +88,7 @@ strict_preserve: true
 
 ## Other behaviour
 
-- **Two access levels** — visitors get a **read-only** page: they can browse shots, switch language, copy and download the prompt, but every edit control (chips ×, eye/lock, rename, add/remove shot, tags, import, reset) is hidden and blocked in code. **Admin** unlocks full editing with a password; the unlock is remembered in `localStorage`. The password is a SHA‑256 hash in `app.js` (`ADMIN_PASSWORD_HASH`; change it with `python -c "import hashlib;print(hashlib.sha256(b'new').hexdigest())"`), so it is a convenience gate, not real security — anyone who can read the JS can read the page's content anyway.
+- **Two access levels** — everyone can edit, but only **Admin** can save. A visitor (badge *Session — nothing is saved*) can add shots, add tags, rename, lock and fill fields freely; none of it touches `localStorage`, so closing the tab throws it away. Signing in sets the badge to *Admin — changes are saved*, writes the current session through to `localStorage` and keeps every later edit durable. The unlock is remembered across reloads until you sign out. The password is a SHA‑256 hash in `app.js` (`ADMIN_PASSWORD_HASH`; change it with `python -c "import hashlib;print(hashlib.sha256(b'new').hexdigest())"`), so it is a convenience gate, not real security — anyone who can read the JS can read the page's content anyway.
 - **Language** — EN / VI toggle; UI strings, placeholders, tag hints and status messages all switch.
 - **Persistence** — shots, section/field toggles, locks, collapsed sections, language and custom tags all survive a reload.
 

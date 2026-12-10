@@ -221,18 +221,21 @@ const I18N = {
     "tags.imageUrl": "Image URL (or pick a file)",
     "tags.pickImage": "Pick image",
     "tags.clearImage": "Clear image",
-    "role.signIn": "Admin",
-    "role.admin": "Admin on",
-    "role.tip": "Read-only. Click to unlock editing.",
-    "role.signOutTip": "You can edit. Click to return to read-only.",
+    "role.signIn": "Guest",
+    "role.admin": "Admin",
+    "role.tip": "Session only — edits vanish when you close the tab. Sign in to save.",
+    "role.signOutTip": "Signed in — edits are saved. Click to go back to session only.",
     "role.title": "Admin access",
-    "role.note": "This page is read-only. Enter the admin password to edit fields and shots.",
+    "role.note": "Visitors can edit in this session only — close the tab and it is gone. Sign in to save permanently.",
     "role.placeholder": "Password",
     "role.wrong": "Wrong password.",
     "role.unlock": "Unlock",
     "role.cancel": "Cancel",
     "role.signedIn": "Admin mode — editing unlocked.",
     "role.signedOut": "Back to read-only.",
+    "role.sessionOnly": "session only, not saved",
+    "role.badgeSession": "Session — nothing is saved",
+    "role.badgeSaved": "Admin — changes are saved",
     "role.lockedMsg": "Read-only mode — unlock admin to edit.",
     "btn.save": "Save",
     "btn.cancel": "Cancel",
@@ -402,18 +405,21 @@ const I18N = {
     "tags.imageUrl": "URL ảnh (hoặc chọn tệp)",
     "tags.pickImage": "Chọn ảnh",
     "tags.clearImage": "Xoá ảnh",
-    "role.signIn": "Quản trị",
-    "role.admin": "Quản trị: bật",
-    "role.tip": "Chế độ chỉ đọc. Bấm để mở khoá chỉnh sửa.",
-    "role.signOutTip": "Đang được chỉnh sửa. Bấm để về chế độ chỉ đọc.",
+    "role.signIn": "Khách",
+    "role.admin": "Quản trị",
+    "role.tip": "Chỉ trong phiên — đóng tab là mất. Đăng nhập để lưu lâu dài.",
+    "role.signOutTip": "Đã đăng nhập — thay đổi được lưu. Bấm để về chế độ chỉ trong phiên.",
     "role.title": "Quyền quản trị",
-    "role.note": "Trang đang ở chế độ chỉ đọc. Nhập mật khẩu quản trị để sửa trường và các set.",
+    "role.note": "Khách chỉ sửa được trong phiên này — đóng tab là mất. Đăng nhập để lưu lâu dài.",
     "role.placeholder": "Mật khẩu",
     "role.wrong": "Sai mật khẩu.",
     "role.unlock": "Mở khoá",
     "role.cancel": "Huỷ",
     "role.signedIn": "Đã vào quyền quản trị — được chỉnh sửa.",
     "role.signedOut": "Đã về chế độ chỉ đọc.",
+    "role.sessionOnly": "chỉ trong phiên, chưa lưu",
+    "role.badgeSession": "Chỉ trong phiên — không lưu",
+    "role.badgeSaved": "Quản trị — thay đổi được lưu",
     "role.lockedMsg": "Chế độ chỉ đọc — mở khoá quản trị để sửa.",
     "btn.save": "Lưu",
     "btn.cancel": "Huỷ",
@@ -592,7 +598,7 @@ function cacheElements() {
   [
     "shotList", "statusText", "doc", "toast",
     "addShotBtn", "resetBtn", "importInput", "copyBtn", "downloadBtn", "jsonBtn",
-    "langSwitch", "roleBtn", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
+    "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
@@ -704,6 +710,8 @@ function bindRole() {
       saveRole();
       closeGate();
       applyRole();
+      persistQuiet(); // the session work becomes the saved document
+      saveCustomTags(loadCustomTags());
       renderTags();
       setStatus(t("role.signedIn"));
     } else {
@@ -820,26 +828,38 @@ function applyRole() {
     btn.classList.toggle("is-admin", isAdmin());
     btn.title = isAdmin() ? t("role.signOutTip") : t("role.tip");
   }
+  if (el.modeBadge) {
+    el.modeBadge.textContent = isAdmin() ? t("role.badgeSaved") : t("role.badgeSession");
+    el.modeBadge.classList.toggle("is-admin", isAdmin());
+  }
   renderAll();
 }
 
+/* Editing is always allowed. Persisting is not: a visitor works in a sandbox and
+   their shots / tags disappear with the tab; admin writes to localStorage. */
 function guardEdit() {
-  if (isAdmin()) return true;
-  setStatus(t("role.lockedMsg"));
-  return false;
+  return true;
 }
 
 
+/* Tags live in memory for the session. Visitors get their own sandbox copy;
+   admin writes it through to localStorage. */
+let tagCache = null;
+
 function loadCustomTags() {
+  if (tagCache) return tagCache;
   try {
     const raw = JSON.parse(localStorage.getItem(CUSTOM_TAG_KEY) || "{}");
-    return raw && typeof raw === "object" ? raw : {};
+    tagCache = raw && typeof raw === "object" ? raw : {};
   } catch {
-    return {};
+    tagCache = {};
   }
+  return tagCache;
 }
 
 function saveCustomTags(store) {
+  tagCache = store;
+  if (!isAdmin()) return; // session-only, never persisted
   try {
     localStorage.setItem(CUSTOM_TAG_KEY, JSON.stringify(store));
   } catch {
@@ -1343,10 +1363,11 @@ function loadState() {
 
 function persist(message) {
   persistQuiet();
-  if (message) setStatus(message);
+  if (message) setStatus(isAdmin() ? message : `${message} · ${t("role.sessionOnly")}`);
 }
 
 function persistQuiet() {
+  if (!isAdmin()) return; // a session-only edit never reaches storage
   try {
     localStorage.setItem(
       STORAGE_KEY,
