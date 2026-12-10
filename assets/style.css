@@ -141,7 +141,7 @@ h1, h2, h3, p { margin: 0; }
   grid-template-columns: 272px minmax(0, 1fr) minmax(320px, 30vw);
   grid-template-rows: auto minmax(0, 1fr);
   gap: 1px;
-  background: var(--ground);
+  background: var(--line);
 }
 
 
@@ -787,122 +787,60 @@ body[data-role="user"] .doc-act--fields { display: none; }
   .gate { padding: 12px; }
 }
 
-/* ── section tabs ─────────────────────────────────────── */
-.doc-tabs {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 8px 5px;
-  flex-wrap: wrap;
-  flex: 0 0 auto;
-  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08));
-}
+/* ── sections in the tree ────────────────────────────── */
+.doc-sec { border-top: 1px solid var(--line-soft); }
+.doc-sec:first-child { border-top: 0; }
 
-
-.doc-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  padding: 2px 5px 2px 3px;
-  border-radius: 7px;
+.doc-row--sec {
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
   background: transparent;
-  border: 1px solid transparent;
-  color: var(--text-dim);
-  white-space: nowrap;
-  flex: 0 0 auto;
 }
-.doc-tab .doc-act { width: 20px; height: 20px; }
-.doc-tab .doc-act svg { width: 12px; height: 12px; }
-.doc-tab.is-active {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: inset 0 -2px 0 var(--amber);
-}
-.doc-tab.is-active .doc-tab__label { color: var(--text-hi); }
-.doc-tab.is-off .doc-tab__label { opacity: 0.45; text-decoration: line-through; }
-.doc-tab.is-locked { border-color: transparent; }
-.doc-tab.is-locked .doc-tab__label { font-style: italic; }
+.doc-row--sec:hover { background: rgba(255, 255, 255, 0.02); }
+.doc-sec.is-off .doc-key--sec { opacity: 0.5; text-decoration: line-through; }
+.doc-sec.is-locked .doc-key--sec { font-style: italic; }
 
-.doc-tab__label {
-  font-family: var(--ui);
+.doc-key--sec { min-width: 0; flex: 1 1 auto; color: var(--text); font-size: 15px; }
+.doc-chev {
+  flex: 0 0 auto;
+  width: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  padding: 2px 3px;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  border-radius: 4px;
-}
-.doc-tab__label:hover { color: var(--text-hi); }
-
-.doc-tab__more,
-.doc-tab__del {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: none;
-  color: var(--text-faint);
-  cursor: pointer;
-  border-radius: 4px;
-  font-size: 13px;
   line-height: 1;
-}
-.doc-tab__more:hover { color: var(--amber); }
-.doc-tab__del:hover { color: #e07a6a; }
-
-.doc-tab--add {
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border: 1px dashed var(--line, rgba(255,255,255,0.16));
-  background: none;
-  color: var(--text-faint);
+  padding: 0;
   cursor: pointer;
-  border-radius: 7px;
-  font-size: 15px;
-  line-height: 1;
 }
-.doc-tab--add:hover { color: var(--amber); border-color: var(--amber-line, rgba(232,176,92,0.45)); }
-
-/* the single visible section keeps the old look */
-.doc-sec { padding: 10px 12px 18px; }
-
-/* on phones only the active tab shows its admin icons */
-@media (max-width: 640px) {
-  .doc-tab:not(.is-active) .doc-tab__more,
-  .doc-tab:not(.is-active) .doc-tab__del { display: none; }
-  .doc-tabs { padding: 6px 8px 0; gap: 2px; }
-  .doc-tab .doc-act { width: 20px; height: 20px; }
+.doc-chev:hover { color: var(--amber); }
+.doc-badge {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 4px;
 }
+.doc-act--fields, .doc-act--dels { color: var(--text-faint); font-size: 14px; line-height: 1; }
+.doc-act--fields:hover { color: var(--amber); }
+.doc-act--dels:hover { color: var(--danger); }
 
-/* the admin icons only appear on hover or on the open tab */
-.doc-tab .doc-tab__more,
-.doc-tab .doc-tab__del { opacity: 0; pointer-events: none; transition: opacity 0.12s ease; }
-.doc-tab:is-active { }
-.doc-tab.is-active .doc-tab__more,
-.doc-tab.is-active .doc-tab__del { opacity: 1; pointer-events: auto; }
-.doc-tab:hover .doc-tab__more,
-.doc-tab:hover .doc-tab__del { opacity: 1; pointer-events: auto; }
-.doc-tabs:hover .doc-tab:not(.is-active) .doc-tab__more,
-.doc-tabs:hover .doc-tab:not(.is-active) .doc-tab__del { opacity: 0.55; }
-.doc-tab:not(.is-active):hover .doc-tab__more,
-.doc-tab:not(.is-active):hover .doc-tab__del { opacity: 1; }
-
-/* group headings of the inpaint tab line up with the field labels */
-.doc-group-head {
-  margin: 10px 0 4px;
-  padding-left: 58px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-dim);
-  letter-spacing: 0.02em;
+.doc-addsec {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 14px 12px 22px;
+  padding: 8px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 13.5px;
+  cursor: pointer;
 }
-.doc-group-head:first-of-type { margin-top: 4px; }
+.doc-addsec:hover { color: var(--amber); border-color: var(--amber-line, rgba(232,176,92,0.45)); }
 
 /* a nested object reads as a child block of the section */
 .doc-row--nested { margin-left: 14px; padding-left: 8px; border-left: 2px solid var(--line); border-radius: 0 3px 3px 0; }
@@ -943,4 +881,15 @@ body[data-role="user"] .doc-act--fields { display: none; }
   .doc-acts { order: 1; }
   .doc-row--nested { margin-left: 6px; }
   .doc-subject-head { flex-wrap: wrap; }
+}
+
+/* the object-type column is only shown for the Inpaint blocks */
+#fieldGate.no-groupcol .field-group,
+#fieldGate.no-groupcol .field-head > span:nth-child(4) { display: none; }
+#fieldGate.no-groupcol .field-head > span:nth-child(3) { flex: 0 0 104px; }
+
+/* explicit column rules (the grid gap alone is too subtle) */
+.col.editor, .col.tags { border-left: 1px solid var(--line); }
+@media (max-width: 900px) {
+  .col.editor, .col.tags { border-left: 0; border-top: 1px solid var(--line); }
 }
