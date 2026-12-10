@@ -44,7 +44,7 @@ Each idea lives in exactly one section, so the exported prompt doesn't repeat it
 
 There is no preview panel: the tree *is* the document, and the toolbar exports it.
 
-- **Prompt** — the whole thing in one copy: an opening instruction line, a blank line, then the full YAML. The instruction defaults to *“Tạo prompt chi tiết theo cấu trúc yaml sau để render bức ảnh sau:”*; admin edits it with the **✎** next to the button (stored in `localStorage`, reset by saving an empty box).
+- **RePrompt** — the opening instruction line, a blank line, then the *skeleton* of the document: section and field names with empty values only, no tags — a fill-in-the-blanks form to hand to a model. The instruction defaults to *“Tạo prompt chi tiết theo cấu trúc yaml sau để render bức ảnh sau:”*; admin edits it with the **✎** next to the button (stored in `localStorage`, reset by saving an empty box).
 - **Copy** — YAML only, to the clipboard.
 - **Download** — `.yaml` file.
 - **JSON** — `.json` file, for tools that want JSON.
