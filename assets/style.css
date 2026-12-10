@@ -927,3 +927,20 @@ body[data-role="user"] .doc-act--fields { display: none; }
 @media (max-width: 560px) {
   .field-head { display: none; }
 }
+
+/* duplicate button on object cards */
+.chip-x--dup { font-size: 12px; letter-spacing: 0; }
+.doc-subject-head .doc-acts { margin-left: 2px; }
+.doc-subject.is-off { opacity: 0.55; }
+.doc-subject.is-off .doc-subject-head strong { text-decoration: line-through; }
+.doc-subject.is-locked { border-color: rgba(232, 176, 92, 0.28); }
+
+/* phones: the key drops under its own value so nothing is truncated */
+@media (max-width: 640px) {
+  .doc-row--field { flex-wrap: wrap; }
+  .doc-key { min-width: 0; max-width: 100%; flex: 1 1 auto; }
+  .doc-val { flex: 1 1 100%; order: 3; padding-left: 44px; }
+  .doc-acts { order: 1; }
+  .doc-row--nested { margin-left: 6px; }
+  .doc-subject-head { flex-wrap: wrap; }
+}

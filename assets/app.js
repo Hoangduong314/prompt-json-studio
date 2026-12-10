@@ -269,14 +269,15 @@ const I18N = {
     "tabs.needKey": "The key is required.",
     "tabs.keyLetter": "The key must start with a letter.",
     "tabs.keyTaken": "The key is already used:",
-    "fields.layout": "Layout",
+    "sec.fields": "Fields",
+    "obj.needOne": "Keep at least one object of this type.", "btn.addObject": "Add object", "fields.layout": "Layout",
     "fields.layoutSingle": "One group of fields",
     "fields.layoutCards": "Many groups (01, 02, …)",
     "fields.layoutOps": "Many operations (inpaint)",
     "fields.colKey": "Key",
     "fields.colName": "Label",
     "fields.colType": "Type",
-    "fields.colGroup": "Nested object (blank = none)",
+    "fields.colGroup": "Object type (blank = loose field)",
     "fields.group": "Nested object (blank = directly in the section)",
     "fields.groupNone": "in the section",
     "fields.title": "Section fields",
@@ -519,14 +520,15 @@ const I18N = {
     "tabs.needKey": "Cần nhập khoá.",
     "tabs.keyLetter": "Khoá phải bắt đầu bằng chữ cái.",
     "tabs.keyTaken": "Khoá đã tồn tại:",
-    "fields.layout": "Bố cục",
+    "sec.fields": "Các field lẻ",
+    "obj.needOne": "Cần giữ ít nhất một object loại này.", "btn.addObject": "Thêm object", "fields.layout": "Bố cục",
     "fields.layoutSingle": "Một nhóm trường",
     "fields.layoutCards": "Nhiều nhóm (01, 02, …)",
     "fields.layoutOps": "Nhiều thao tác (inpaint)",
     "fields.colKey": "Khoá",
     "fields.colName": "Tên",
     "fields.colType": "Kiểu",
-    "fields.colGroup": "Object lồng (trống = không)",
+    "fields.colGroup": "Loại object (trống = field lẻ)",
     "fields.group": "Object lồng (trống = nằm ngay trong mục)",
     "fields.groupNone": "trong mục",
     "fields.title": "Các trường của mục",
@@ -1096,19 +1098,30 @@ function reconcileFieldData(sectionId, fields) {
     }
 
     if (!block || typeof block !== "object" || Array.isArray(block)) return;
-    const groupNames = [...new Set(fields.filter((f) => f.group).map((f) => f.group))];
+    const typeIds = [...new Set(fields.filter((f) => f.group).map((f) => f.group))];
     Object.keys(block).forEach((k) => {
-      if (keys.has(k) || groupNames.includes(k)) return;
+      if (keys.has(k) || typeIds.includes(k)) return;
       delete block[k];
     });
-    fields.forEach((f) => {
-      if (f.group) {
-        if (typeof block[f.group] !== "object" || Array.isArray(block[f.group])) block[f.group] = {};
-        if (block[f.group][f.key] === undefined) block[f.group][f.key] = f.type === "list" || f.type === "colors" ? [] : "";
-        return;
-      }
+
+    fields.filter((f) => !f.group).forEach((f) => {
       if (block[f.key] !== undefined) return;
       block[f.key] = f.type === "list" || f.type === "colors" ? [] : "";
+    });
+
+    /* each object type keeps at least one instance, with the new field set */
+    typeIds.forEach((typeId) => {
+      const typeFields = fields.filter((f) => f.group === typeId);
+      if (!Array.isArray(block[typeId]) || !block[typeId].length) block[typeId] = [{}];
+      block[typeId].forEach((inst) => {
+        if (!inst || typeof inst !== "object") return;
+        Object.keys(inst).forEach((k) => {
+          if (!typeFields.some((f) => f.key === k)) delete inst[k];
+        });
+        typeFields.forEach((f) => {
+          if (inst[f.key] === undefined) inst[f.key] = f.type === "list" || f.type === "colors" ? [] : "";
+        });
+      });
     });
   });
 }
@@ -1540,14 +1553,35 @@ function resolveTarget(shot) {
   if (!raw) return null;
 
   const [pathPart, indexPart] = raw.split("#");
-  const idx = pathPart.lastIndexOf(".");
-  if (idx < 0) return null;
+  const parts = pathPart.split(".");
+  if (parts.length < 2) return null;
 
-  const sectionId = pathPart.slice(0, idx);
-  const fieldName = pathPart.slice(idx + 1);
+  /* section.field — or section.objectType.field for an object instance */
+  const sectionId = parts[0];
+  const fieldName = parts[parts.length - 1];
+  const objectType = parts.length > 2 ? parts[1] : null;
   const section = SCHEMA.find((s) => s.id === sectionId);
   const field = section?.fields.find((f) => f.key === fieldName);
   if (!section || !field) return null;
+
+  if (objectType && section.type !== "ops" && section.type !== "cards" && section.type !== "subjects") {
+    const list = instancesOf(shot, section, objectType);
+    const index = indexPart !== undefined ? Number(indexPart) : state.subjectIndex ?? 0;
+    const inst = list[index] || list[0];
+    if (!inst) return null;
+    return {
+      section,
+      field,
+      key: `${sectionId}.${objectType}.${fieldName}`,
+      isList: field.type === "list" || field.type === "colors",
+      get: () => inst[fieldName] ?? (field.type === "list" ? [] : ""),
+      set: (v) => (inst[fieldName] = v),
+      locked:
+        Boolean(shot.locks.section[sectionId]) ||
+        Boolean(objState(shot, sectionId, objectType, index).locked) ||
+        Boolean(shot.locks.field[`${sectionId}.${objectType}.${fieldName}`])
+    };
+  }
 
   if (section.type === "cards") {
     const list = shot.data[sectionId];
@@ -2176,14 +2210,15 @@ function structureText(shot) {
 
     const on = (f) => fieldEnabled(shot, section.id, f.key);
     const loose = section.fields.filter((f) => !f.group && on(f)).map((f) => f.key);
-    const groups = [];
-    section.fields.filter((f) => f.group && on(f)).forEach((f) => !groups.includes(f.group) && groups.push(f.group));
-    if (!loose.length && !groups.length) return;
+    const types = objectTypesOf(section)
+      .map((type) => ({ id: type.id, keys: type.fields.filter(on).map((f) => f.key) }))
+      .filter((t) => t.keys.length);
+    if (!loose.length && !types.length) return;
     lines.push(`${section.id}:`);
     loose.forEach((k) => lines.push(`  ${k}:`));
-    groups.forEach((group) => {
-      lines.push(`  ${group}:`);
-      section.fields.filter((f) => f.group === group && on(f)).forEach((f) => lines.push(`    ${f.key}:`));
+    types.forEach((type) => {
+      lines.push(`  ${type.id}:`);
+      type.keys.forEach((k, i) => lines.push(`${i === 0 ? "    - " : "      "}${k}:`));
     });
   });
 
@@ -2328,20 +2363,148 @@ function renderDoc() {
   else if (section.type === "ops") body.appendChild(buildOpsBlock(section, shot));
   else if (section.type === "cards") body.appendChild(buildCardsBlock(section, shot));
   else {
-    /* loose fields, then each nested object (global_integration, …) as its own block */
-    section.fields.filter((f) => !f.group).forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
-    const groups = [];
-    section.fields.filter((f) => f.group).forEach((f) => !groups.includes(f.group) && groups.push(f.group));
-    groups.forEach((group) => {
-      const heading = document.createElement("div");
-      heading.className = "doc-group-head";
-      heading.textContent = `${group}:`;
-      body.appendChild(heading);
-      section.fields.filter((f) => f.group === group).forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+    /* loose fields, then one repeatable card list per object type */
+    const loose = section.fields.filter((f) => !f.group);
+    const types = objectTypesOf(section);
+    if (loose.length) {
+      const head = document.createElement("div");
+      head.className = "doc-group-head";
+      head.textContent = `${t("sec.fields")}:`;
+      body.appendChild(head);
+      loose.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+    }
+    types.forEach((type) => {
+      const head = document.createElement("div");
+      head.className = "doc-group-head";
+      head.textContent = `${type.id}:`;
+      body.appendChild(head);
+      body.appendChild(buildObjectType(section, shot, type));
     });
   }
   panel.appendChild(body);
   el.doc.appendChild(panel);
+}
+
+/* ── one object type inside a section: hide/lock + duplicate per instance ── */
+
+function buildObjectType(section, shot, type) {
+  const wrap = document.createElement("div");
+  wrap.className = "doc-subjects";
+  wrap.dataset.objType = `${section.id}.${type.id}`;
+
+  const sectionLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
+  const list = instancesOf(shot, section, type.id);
+
+  list.forEach((inst, index) => {
+    const flag = objState(shot, section.id, type.id, index);
+    const card = document.createElement("div");
+    card.className = "doc-subject";
+    if (flag.off) card.classList.add("is-off");
+    if (flag.locked) card.classList.add("is-locked");
+
+    const head = document.createElement("div");
+    head.className = "doc-subject-head";
+    const label = document.createElement("strong");
+    const hint = (inst[type.fields[0]?.key] || "").toString().trim();
+    label.textContent = `${type.id} ${String(index + 1).padStart(2, "0")}${hint ? ` · ${hint}` : ""}`;
+    head.appendChild(label);
+
+    /* hide + lock of the whole object instance */
+    const acts = document.createElement("div");
+    acts.className = "doc-acts";
+    acts.appendChild(
+      docAction("eye", !flag.off, t("tree.toggleTip"), () => {
+        flag.off = !flag.off;
+        renderDoc();
+        renderJson();
+        persist(flag.off ? t("msg.excluded") : t("msg.included"));
+      })
+    );
+    acts.appendChild(
+      docAction("lock", flag.locked, t("tree.lockTip"), () => {
+        flag.locked = !flag.locked;
+        renderDoc();
+        renderJson();
+        persist(flag.locked ? t("msg.locked") : t("msg.unlocked"));
+      })
+    );
+    head.appendChild(acts);
+
+    if (!sectionLocked) {
+      const dup = document.createElement("button");
+      dup.type = "button";
+      dup.className = "chip-x chip-x--dup";
+      dup.innerHTML = "&#10530;";
+      dup.title = t("btn.duplicate");
+      dup.addEventListener("click", () => {
+        if (!guardEdit()) return;
+        list.splice(index + 1, 0, JSON.parse(JSON.stringify(inst)));
+        renderDoc();
+        renderJson();
+        persist(t("msg.addedSubject"));
+      });
+      head.appendChild(dup);
+
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "chip-x";
+      rm.innerHTML = "&times;";
+      rm.title = t("btn.remove");
+      rm.addEventListener("click", () => {
+        if (!guardEdit()) return;
+        if (list.length === 1) {
+          setStatus(t("obj.needOne"));
+          return;
+        }
+        list.splice(index, 1);
+        state.subjectIndex = Math.max(0, Math.min(state.subjectIndex || 0, list.length - 1));
+        renderDoc();
+        renderJson();
+        persist(t("msg.removedSubject"));
+      });
+      head.appendChild(rm);
+    }
+    card.appendChild(head);
+
+    type.fields.forEach((field) => {
+      const fieldKey = `${section.id}.${type.id}.${field.key}`;
+      card.appendChild(
+        buildOpsRow({
+          section,
+          field,
+          shot,
+          datumKey: `${fieldKey}#${index}`,
+          fieldKey,
+          locked: sectionLocked || flag.locked || Boolean(shot.locks.field[fieldKey]),
+          value: inst[field.key] ?? blankFieldValue(field),
+          setValue: (v) => (inst[field.key] = v),
+          onSelect: () => {
+            state.subjectIndex = index;
+            state.tab = section.id;
+          }
+        })
+      );
+    });
+
+    wrap.appendChild(card);
+  });
+
+  if (!sectionLocked) {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "btn btn--sm";
+    add.textContent = `${t("btn.addObject")} · ${type.id} +`;
+    add.addEventListener("click", () => {
+      if (!guardEdit()) return;
+      list.push(blankInstance(type.fields));
+      renderDoc();
+      renderJson();
+      persist(t("msg.addedSubject"));
+    });
+    wrap.appendChild(add);
+  }
+
+  return wrap;
 }
 
 /* ── generic repeatable section: N groups, each a copy of the field set ── */
@@ -2442,7 +2605,46 @@ function buildOpsBlock(section, shot) {
     label.textContent = `${secLabel(section)} ${String(index + 1).padStart(2, "0")}${action ? ` · ${action}` : ""}`;
     head.appendChild(label);
 
+    /* hide + lock of the whole operation object */
+    const flag = objState(shot, section.id, "operation", index);
+    if (flag.off) card.classList.add("is-off");
+    if (flag.locked) card.classList.add("is-locked");
+
+    const acts = document.createElement("div");
+    acts.className = "doc-acts";
+    acts.appendChild(
+      docAction("eye", !flag.off, t("tree.toggleTip"), () => {
+        flag.off = !flag.off;
+        renderDoc();
+        renderJson();
+        persist(flag.off ? t("msg.excluded") : t("msg.included"));
+      })
+    );
+    acts.appendChild(
+      docAction("lock", flag.locked, t("tree.lockTip"), () => {
+        flag.locked = !flag.locked;
+        renderDoc();
+        renderJson();
+        persist(flag.locked ? t("msg.locked") : t("msg.unlocked"));
+      })
+    );
+    head.appendChild(acts);
+
     if (!sectionLocked) {
+      const dup = document.createElement("button");
+      dup.type = "button";
+      dup.className = "chip-x chip-x--dup";
+      dup.innerHTML = "&#10530;";
+      dup.title = t("btn.duplicate");
+      dup.addEventListener("click", () => {
+        if (!guardEdit()) return;
+        block.operations.splice(index + 1, 0, JSON.parse(JSON.stringify(operation)));
+        renderDoc();
+        renderJson();
+        persist(t("msg.addedSubject"));
+      });
+      head.appendChild(dup);
+
       const rm = document.createElement("button");
       rm.type = "button";
       rm.className = "chip-x";
@@ -3210,7 +3412,9 @@ function getFieldValue(shot, section, field) {
   }
   const block = shot.data[section.id] || {};
   if (field.group) {
-    return block[field.group]?.[field.key] ?? (field.type === "list" || field.type === "colors" ? [] : "");
+    const list = Array.isArray(block[field.group]) ? block[field.group] : [];
+    const inst = list[state.subjectIndex ?? 0] || list[0];
+    return inst?.[field.key] ?? (field.type === "list" || field.type === "colors" ? [] : "");
   }
   return block[field.key] ?? "";
 }
@@ -3245,8 +3449,10 @@ function setFieldValue(shot, section, field, value) {
   }
   const block = shot.data[section.id];
   if (field.group) {
-    if (!block[field.group]) block[field.group] = {};
-    block[field.group][field.key] = value;
+    if (!Array.isArray(block[field.group])) block[field.group] = [{}];
+    const index = Math.min(state.subjectIndex ?? 0, block[field.group].length - 1);
+    if (!block[field.group][index]) block[field.group][index] = {};
+    block[field.group][index][field.key] = value;
     return;
   }
   block[field.key] = value;
@@ -3313,7 +3519,8 @@ function buildJson(shot) {
   /* Build one section object, dropping keys the user switched off. */
   const buildSection = (section) => {
     const out = {};
-    section.fields.forEach((field) => {
+
+    section.fields.filter((f) => !f.group).forEach((field) => {
       if (!isOn(section.id, field.key)) return;
       let value = getFieldValue(shot, section, field);
       if (field.type === "number") {
@@ -3323,14 +3530,31 @@ function buildJson(shot) {
           ? value
           : (value || []).map((hex) => ({ hex: normalizeHex(hex) || hex, name: nearestColorName(hex) || "" }));
       }
-      const entry = guard(value, section.id, field.key);
-      if (field.group) {
-        if (!out[field.group]) out[field.group] = {};
-        out[field.group][field.key] = entry;
-      } else {
-        out[field.key] = entry;
-      }
+      out[field.key] = guard(value, section.id, field.key);
     });
+
+    objectTypesOf(section).forEach((type) => {
+      const fieldsOn = type.fields.filter((f) => isOn(section.id, f.key));
+      if (!fieldsOn.length) return;
+      const list = (shot.data[section.id]?.[type.id] || []).filter(
+        (_, index) => !objState(shot, section.id, type.id, index).off
+      );
+      if (!list.length) return;
+      out[type.id] = list.map((inst, index) => {
+        const lockedObj = objState(shot, section.id, type.id, index).locked;
+        const entry = {};
+        fieldsOn.forEach((f) => {
+          let value = inst[f.key];
+          if (f.type === "number") value = num(value);
+          if (f.type === "colors" && !lockedObj) {
+            value = (value || []).map((hex) => ({ hex: normalizeHex(hex) || hex, name: nearestColorName(hex) || "" }));
+          }
+          entry[f.key] = lockedObj ? "[Preserve Original]" : guard(value, section.id, `${type.id}.${f.key}`);
+        });
+        return entry;
+      });
+    });
+
     return out;
   };
 
@@ -3395,7 +3619,7 @@ function buildJson(shot) {
       const block = d[id] || {};
       const fields = section.fields.filter((f) => !f.group && isOn(id, f.key));
       /* only the keys an operation actually uses (the yaml stays short) */
-      const ops = (block.operations || []).map((op) => {
+      const ops = (block.operations || []).filter((_, i) => !objState(shot, id, "operation", i).off).map((op) => {
         const entry = {};
         fields.forEach((f) => {
           const raw = op[f.key];
@@ -3491,18 +3715,66 @@ function blankSectionData(id) {
 }
 
 /* a fresh data object: loose fields at the top, grouped fields inside nested objects */
+/* a section owns loose fields plus any number of object *types*; every field
+   carrying the same `group` belongs to one object type (advanced, operation…) */
+function objectTypesOf(section) {
+  const out = [];
+  (section?.fields || []).forEach((field) => {
+    if (!field.group) return;
+    let type = out.find((t) => t.id === field.group);
+    if (!type) {
+      type = { id: field.group, fields: [] };
+      out.push(type);
+    }
+    type.fields.push(field);
+  });
+  return out;
+}
+
+function blankFieldValue(field) {
+  return field.type === "list" || field.type === "colors" ? [] : "";
+}
+
+function blankInstance(fields) {
+  const inst = {};
+  fields.forEach((f) => (inst[f.key] = blankFieldValue(f)));
+  return inst;
+}
+
 function blankFieldsOf(section) {
   const obj = {};
-  (section?.fields || []).forEach((field) => {
-    const blank = field.type === "list" || field.type === "colors" ? [] : "";
-    if (field.group) {
-      if (!obj[field.group]) obj[field.group] = {};
-      obj[field.group][field.key] = blank;
-    } else {
-      obj[field.key] = blank;
-    }
+  (section?.fields || []).filter((f) => !f.group).forEach((f) => (obj[f.key] = blankFieldValue(f)));
+  /* every object type starts with one instance, so it can be duplicated */
+  objectTypesOf(section).forEach((type) => {
+    obj[type.id] = [blankInstance(type.fields)];
   });
   return obj;
+}
+
+function instancesOf(shot, section, typeId) {
+  const block = shot.data[section.id];
+  if (!block || typeof block !== "object") return [];
+  const fields = objectTypesOf(section).find((t) => t.id === typeId)?.fields || [];
+
+  /* older data kept one plain object per type — wrap it into a single instance */
+  if (block[typeId] && typeof block[typeId] === "object" && !Array.isArray(block[typeId])) {
+    block[typeId] = [{ ...blankInstance(fields), ...block[typeId] }];
+  }
+  if (!Array.isArray(block[typeId]) || !block[typeId].length) {
+    block[typeId] = [blankInstance(fields)];
+  }
+  return block[typeId];
+}
+
+function objStateKey(sectionId, typeId, index) {
+  return `${sectionId}.${typeId}#${index}`;
+}
+
+function objState(shot, sectionId, typeId, index) {
+  const key = objStateKey(sectionId, typeId, index);
+  if (!shot.objState) shot.objState = {};
+  if (!shot.objState[key]) shot.objState[key] = { off: false, locked: false };
+  return shot.objState[key];
 }
 
 function blankSubject() {
@@ -3523,7 +3795,8 @@ function blankShot(index) {
     data,
     enabled,
     fields: {},
-    locks: { section: {}, field: {} }
+    locks: { section: {}, field: {} },
+    objState: {}
   };
 }
 
@@ -3654,17 +3927,27 @@ function normalizeShot(raw, fallbackName) {
   if (scene?.mood) shot.data.style.mood = scene.mood;
   var legacyAction = scene?.action || "";
 
-  /* every nested object (advanced:, global_integration:, …) of a plain section */
+  /* every object type (advanced:, …) of a plain section is a list of instances */
   SCHEMA.filter((sec) => sec.type !== "ops" && sec.type !== "cards" && sec.type !== "subjects" && sec.type !== "list").forEach((section) => {
     const block = src[section.id];
     if (!block || typeof block !== "object" || Array.isArray(block)) return;
-    section.fields.filter((f) => f.group).forEach((f) => {
-      const raw = block[f.group]?.[f.key];
-      if (raw === undefined) return;
-      const value = f.type === "list" || f.type === "colors" ? toStringArray(raw) : String(raw ?? "");
+    objectTypesOf(section).forEach((type) => {
+      const raw = block[type.id];
+      if (raw === undefined || raw === null) return;
+      const list = Array.isArray(raw) ? raw : [raw];
       if (!shot.data[section.id]) shot.data[section.id] = {};
-      if (typeof shot.data[section.id][f.group] !== "object") shot.data[section.id][f.group] = {};
-      shot.data[section.id][f.group][f.key] = value;
+      shot.data[section.id][type.id] = list.map((source) => {
+        const inst = blankInstance(type.fields);
+        if (source && typeof source === "object") {
+          type.fields.forEach((f) => {
+            if (source[f.key] === undefined) return;
+            inst[f.key] =
+              f.type === "list" || f.type === "colors" ? toStringArray(source[f.key]) : String(source[f.key] ?? "");
+          });
+        }
+        return inst;
+      });
+      if (!shot.data[section.id][type.id].length) shot.data[section.id][type.id] = [blankInstance(type.fields)];
     });
   });
 
@@ -3690,7 +3973,7 @@ function normalizeShot(raw, fallbackName) {
     if (!block || typeof block !== "object" || Array.isArray(block)) return;
     const clean = {};
     section.fields.forEach((f) => {
-      const raw = f.group ? block[f.group]?.[f.key] : block[f.key];
+      const raw = f.group ? block[f.group]?.[0]?.[f.key] : block[f.key];
       if (raw === undefined) return;
       const value = f.type === "list" || f.type === "colors" ? toStringArray(raw) : String(raw ?? "");
       if (!f.group) {
@@ -3853,6 +4136,7 @@ function normalizeShot(raw, fallbackName) {
   if (raw.locks && raw.locks.section) shot.locks.section = { ...raw.locks.section };
   if (raw.locks && raw.locks.field) shot.locks.field = { ...raw.locks.field };
   if (raw.fields && typeof raw.fields === "object") shot.fields = { ...raw.fields };
+  if (raw.objState && typeof raw.objState === "object") shot.objState = { ...raw.objState };
 
   return shot;
 }
