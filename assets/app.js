@@ -67,8 +67,7 @@ const SCHEMA = [
     fields: [
       { key: "category", type: "text", label: "general.category", ph: "general.category.ph" },
       { key: "building_type", type: "text", label: "general.buildingType", ph: "general.buildingType.ph" },
-      { key: "location", type: "text", label: "general.location", ph: "general.location.ph" },
-      { key: "design_style", type: "text", span: true, label: "general.designStyle", ph: "general.designStyle.ph" }
+      { key: "design_style", type: "text", label: "general.designStyle", ph: "general.designStyle.ph" }
     ]
   },
   {
@@ -78,8 +77,7 @@ const SCHEMA = [
       { key: "subject", type: "text", label: "subjects.subject", ph: "subjects.subject.ph" },
       { key: "outfit", type: "text", label: "subjects.outfit", ph: "subjects.outfit.ph" },
       { key: "expression", type: "text", label: "subjects.expression", ph: "subjects.expression.ph" },
-      { key: "pose", type: "text", label: "subjects.pose", ph: "subjects.pose.ph" },
-      { key: "action", type: "textarea", rows: 2, span: true, label: "subjects.action", ph: "subjects.action.ph" }
+      { key: "pose_and_action", type: "textarea", rows: 2, span: true, label: "subjects.poseAndAction", ph: "subjects.poseAndAction.ph" }
     ]
   },
   {
@@ -94,14 +92,11 @@ const SCHEMA = [
   {
     id: "camera",
     fields: [
-      { key: "camera_type", type: "text", label: "camera.cameraType", ph: "camera.cameraType.ph" },
-      { key: "angle", type: "text", label: "camera.angle", ph: "camera.angle.ph" },
-      { key: "lens", type: "text", label: "camera.lens", ph: "camera.lens.ph" },
-      { key: "focal_length", type: "text", label: "camera.focalLength", ph: "camera.focalLength.ph" },
-      { key: "aperture", type: "text", label: "camera.aperture", ph: "camera.aperture.ph" },
-      { key: "shutter_speed", type: "text", label: "camera.shutterSpeed", ph: "camera.shutterSpeed.ph" },
-      { key: "height", type: "text", label: "camera.height", ph: "camera.height.ph" },
       { key: "shot_type", type: "text", label: "camera.shotType", ph: "camera.shotType.ph" },
+      { key: "camera_angle", type: "text", label: "camera.angle", ph: "camera.angle.ph" },
+      { key: "lens", type: "text", span: true, label: "camera.lens", ph: "camera.lens.ph" },
+      { key: "camera_type", type: "text", label: "camera.cameraType", ph: "camera.cameraType.ph" },
+      { key: "height", type: "text", label: "camera.height", ph: "camera.height.ph" },
       { key: "aspect_ratio", type: "text", label: "camera.aspectRatio", ph: "16:9", list: "aspectRatios" },
       { key: "framing", type: "text", span: true, label: "camera.framing", ph: "camera.framing.ph" },
       { key: "focal_point", type: "text", label: "camera.focalPoint", ph: "camera.focalPoint.ph" },
@@ -113,7 +108,8 @@ const SCHEMA = [
     fields: [
       { key: "light_source", type: "text", label: "lighting.lightSource", ph: "lighting.lightSource.ph" },
       { key: "direction", type: "text", label: "lighting.direction", ph: "lighting.direction.ph" },
-      { key: "color_palette", type: "colors", span: true, label: "lighting.colorPalette", ph: "lighting.colorPalette.ph" }
+      { key: "color_palette", type: "colors", span: true, label: "lighting.colorPalette", ph: "lighting.colorPalette.ph" },
+      { key: "color_grading", type: "text", span: true, label: "lighting.colorGrading", ph: "lighting.colorGrading.ph" }
     ]
   },
   {
@@ -122,19 +118,16 @@ const SCHEMA = [
       { key: "art_movement", type: "text", label: "style.artMovement", ph: "style.artMovement.ph" },
       { key: "reference_style", type: "text", label: "style.referenceStyle", ph: "style.referenceStyle.ph" },
       { key: "artist_reference", type: "text", span: true, label: "style.artistReference", ph: "style.artistReference.ph" },
-      { key: "engine", type: "text", label: "style.engine", ph: "style.engine.ph" },
-      { key: "resolution", type: "text", label: "style.resolution", ph: "style.resolution.ph" },
+      { key: "materials_and_textures", type: "list", span: true, label: "style.materials", ph: "style.materials.ph" },
       { key: "detail_level", type: "text", span: true, label: "style.detailLevel", ph: "style.detailLevel.ph" },
-      { key: "global_illumination", type: "text", label: "style.globalIllumination", ph: "style.globalIllumination.ph" },
-      { key: "mood", type: "text", label: "style.mood", ph: "style.mood.ph" },
-      { key: "dynamic_range", type: "text", label: "style.dynamicRange", ph: "style.dynamicRange.ph" }
+      { key: "mood", type: "text", label: "style.mood", ph: "style.mood.ph" }
     ]
   },
   {
-    id: "negative",
+    id: "exclude",
     type: "list",
     fields: [
-      { key: "negative_prompt", type: "list", span: true, label: "negative.items", ph: "negative.items.ph" }
+      { key: "exclude", type: "list", span: true, label: "exclude.items", ph: "exclude.items.ph" }
     ]
   },
   {
@@ -155,16 +148,14 @@ const PRESERVE_SECTION = {
   camera: ["preserve original camera setup"],
   lighting: ["preserve original lighting"],
   style: ["preserve original style"],
-  negative: ["preserve original negative prompt"],
+  exclude: ["preserve original exclusion list"],
   other: ["preserve original extra instructions"]
 };
 
 const PRESERVE_FIELD = {
   "general.category": ["preserve original category"],
   "general.building_type": ["preserve original building type"],
-  "general.location": ["preserve original location"],
   "general.design_style": ["preserve original design style"],
-  "subjects.action": ["preserve original main action"],
   "style.mood": ["preserve original mood"],
   "environment.location": ["preserve original location"],
   "environment.weather": ["preserve original weather"],
@@ -176,22 +167,17 @@ const PRESERVE_FIELD = {
   "camera.camera_type": ["preserve original camera type"],
   "camera.angle": ["preserve original camera angle"],
   "camera.lens": ["preserve original lens"],
-  "camera.focal_length": ["preserve original focal length"],
-  "camera.aperture": ["preserve original aperture"],
-  "camera.shutter_speed": ["preserve original shutter speed"],
   "camera.height": ["preserve original camera height"],
   "camera.shot_type": ["preserve original shot type"],
   "lighting.light_source": ["preserve original light source"],
   "lighting.direction": ["preserve original light direction"],
   "lighting.color_palette": ["preserve original colour palette"],
+  "lighting.color_grading": ["preserve original colour grading"],
+  "style.materials_and_textures": ["preserve original materials and textures"],
   "style.art_movement": ["preserve original art movement"],
   "style.reference_style": ["preserve original reference style"],
   "style.artist_reference": ["preserve original artist reference"],
-  "style.engine": ["preserve original render engine"],
-  "style.resolution": ["preserve original resolution"],
   "style.detail_level": ["preserve original detail level"],
-  "style.global_illumination": ["preserve original global illumination"],
-  "style.dynamic_range": ["preserve original dynamic range"],
   "other.text_in_image": ["preserve original text in image"],
   other: ["preserve original reference notes"]
 };
@@ -221,6 +207,9 @@ const I18N = {
     "tags.imageUrl": "Image URL (or pick a file)",
     "tags.pickImage": "Pick image",
     "tags.clearImage": "Clear image",
+    "tags.restore": "↺ Defaults",
+    "tags.restoreTip": "Restore the built-in tag list for this key",
+    "msg.tagsRestored": "Tag list restored to defaults.",
     "role.signIn": "Guest",
     "role.admin": "Admin",
     "role.tip": "Session only — edits vanish when you close the tab. Sign in to save.",
@@ -243,6 +232,13 @@ const I18N = {
     "btn.reset": "Reset",
     "btn.reset.title": "Discard your edits and restore the built-in shots",
     "btn.import": "Import",
+    "btn.prompt": "Prompt",
+    "btn.prompt.title": "Copy the opening instruction followed by the whole YAML",
+    "prompt.title": "Opening instruction",
+    "prompt.note": "This line is written above the YAML whenever you copy or export the prompt. Admin only.",
+    "prompt.save": "Save",
+    "msg.promptCopied": "Prompt copied with the opening line.",
+    "msg.instructionSaved": "Opening instruction saved.",
     "btn.import.title": "Load prompt .json or .yaml files",
     "btn.copy": "Copy",
     "btn.copy.title": "Copy the active shot in the current view",
@@ -268,8 +264,6 @@ const I18N = {
     "general.category.ph": "architecture, interior, masterplan, landscape…",
     "general.buildingType": "Building type",
     "general.buildingType.ph": "residential, school, factory, office, hotel…",
-    "general.location": "Location",
-    "general.location.ph": "Vietnam, Hanoi, tropical highlands…",
     "general.designStyle": "Design style",
     "general.designStyle.ph": "classical, modern, minimalist, brutalist…",
     "sec.subjects": "Subjects",
@@ -277,31 +271,33 @@ const I18N = {
     "sec.camera": "Camera",
     "sec.lighting": "Lighting",
     "sec.style": "Style",
-    "sec.negative": "Negative",
+    "sec.exclude": "Exclude",
     "sec.other": "Other / Ref",
     "shot.renameTip": "Click ✎ or double-click the name to rename",
+    "shot.duplicateTip": "Duplicate this shot",
+    "msg.duplicatedShot": "Shot duplicated.",
     "meta.name": "Name",
     "meta.name.ph": "Golden hour portrait",
     "camera.aspectRatio": "Aspect ratio",
-    "subjects.action": "Main action",
-    "subjects.action.ph": "What is happening in the frame.",
-            "style.mood": "Mood / atmosphere",
+            "style.materials": "Materials & textures",
+    "style.materials.ph": "exposed concrete, warm oak, brushed brass…",
+    "style.mood": "Mood / atmosphere",
     "style.mood.ph": "calm, tense, nostalgic…",
     "subjects.subject": "Subject",
     "subjects.subject.ph": "who or what is the focus",
     "subjects.outfit": "Outfit",
     "subjects.outfit.ph": "clothing, materials, colours",
+    "subjects.poseAndAction": "Pose & action",
+    "subjects.poseAndAction.ph": "standing three-quarter, one hand on the railing…",
     "subjects.expression": "Expression",
     "subjects.expression.ph": "smiling, pensive, neutral…",
-    "subjects.pose": "Pose",
-    "subjects.pose.ph": "standing, leaning, mid-stride…",
     "environment.location": "Location",
     "environment.location.ph": "tropical garden by the street, wet plaza…",
     "environment.weather": "Weather",
     "environment.weather.ph": "clear, overcast, light rain…",
     "environment.timeOfDay": "Time of day",
     "environment.timeOfDay.ph": "golden hour, noon, night…",
-    "environment.entourage": "Entourage / scale elements",
+    "environment.entourage": "Entourage",
     "environment.entourage.ph": "walking pedestrians, passing cars…",
     "camera.framing": "Framing & layout",
     "camera.framing.ph": "rule of thirds, subject right of centre, layered planes…",
@@ -315,12 +311,6 @@ const I18N = {
     "camera.angle.ph": "low angle looking up, eye level…",
     "camera.lens": "Lens",
     "camera.lens.ph": "tilt-shift, macro, anamorphic…",
-    "camera.focalLength": "Focal length",
-    "camera.focalLength.ph": "24mm, 50mm, 85mm…",
-    "camera.aperture": "Aperture",
-    "camera.aperture.ph": "f/1.8",
-    "camera.shutterSpeed": "Shutter speed",
-    "camera.shutterSpeed.ph": "1/250s",
     "camera.height": "Camera height",
     "camera.height.ph": "1.6 m, 12 m drone…",
     "camera.shotType": "Shot type",
@@ -329,6 +319,8 @@ const I18N = {
     "lighting.lightSource.ph": "soft daylight, tungsten lamp, neon…",
     "lighting.direction": "Light direction",
     "lighting.direction.ph": "side light, backlit, top-down…",
+    "lighting.colorGrading": "Colour grading",
+    "lighting.colorGrading.ph": "warm Kodak Portra 400 tones, muted earthy palette, high-contrast desaturated…",
     "lighting.colorPalette": "Colour palette",
     "lighting.colorPalette.ph": "pick a colour",
     "style.artMovement": "Art movement",
@@ -337,18 +329,10 @@ const I18N = {
     "style.referenceStyle.ph": "ArchDaily editorial photography…",
     "style.artistReference": "Artist reference",
     "style.artistReference.ph": "in the style of …",
-    "style.engine": "Render engine",
-    "style.engine.ph": "Octane, Unreal, Cycles…",
-    "style.resolution": "Resolution",
-    "style.resolution.ph": "8k",
     "style.detailLevel": "Detail treatment",
     "style.detailLevel.ph": "micro-textures on stone and plaster…",
-    "style.globalIllumination": "Global illumination",
-    "style.globalIllumination.ph": "multi-bounce GI, ray tracing…",
-    "style.dynamicRange": "Dynamic range",
-    "style.dynamicRange.ph": "HDR with preserved highlights…",
-    "negative.items": "Excluded elements",
-    "negative.items.ph": "distorted perspective, warped verticals…",
+    "exclude.items": "Excluded elements",
+    "exclude.items.ph": "distorted perspective, warped verticals…",
     "other.textInImage": "Text in image",
     "other.textInImage.ph": "exact wording to render",
     "other.references": "Reference links",
@@ -405,6 +389,9 @@ const I18N = {
     "tags.imageUrl": "URL ảnh (hoặc chọn tệp)",
     "tags.pickImage": "Chọn ảnh",
     "tags.clearImage": "Xoá ảnh",
+    "tags.restore": "↺ Mặc định",
+    "tags.restoreTip": "Khôi phục danh sách tag gốc cho khoá này",
+    "msg.tagsRestored": "Đã khôi phục danh sách tag gốc.",
     "role.signIn": "Khách",
     "role.admin": "Quản trị",
     "role.tip": "Chỉ trong phiên — đóng tab là mất. Đăng nhập để lưu lâu dài.",
@@ -427,6 +414,13 @@ const I18N = {
     "btn.reset": "Khôi phục",
     "btn.reset.title": "Bỏ các thay đổi và khôi phục các shot có sẵn",
     "btn.import": "Nhập tệp",
+    "btn.prompt": "Prompt",
+    "btn.prompt.title": "Chép câu lệnh mở đầu kèm toàn bộ YAML",
+    "prompt.title": "Câu lệnh mở đầu",
+    "prompt.note": "Câu này được chèn lên trên YAML mỗi khi chép hoặc xuất prompt. Chỉ quản trị sửa được.",
+    "prompt.save": "Lưu",
+    "msg.promptCopied": "Đã chép prompt kèm câu lệnh mở đầu.",
+    "msg.instructionSaved": "Đã lưu câu lệnh mở đầu.",
     "btn.import.title": "Nạp tệp prompt .json hoặc .yaml",
     "btn.copy": "Sao chép",
     "btn.copy.title": "Sao chép shot đang chọn theo định dạng đang xem",
@@ -452,8 +446,6 @@ const I18N = {
     "general.category.ph": "kiến trúc, nội thất, quy hoạch, cảnh quan…",
     "general.buildingType": "Loại công trình",
     "general.buildingType.ph": "nhà ở, trường học, nhà máy, văn phòng, khách sạn…",
-    "general.location": "Vị trí",
-    "general.location.ph": "Việt Nam, Hà Nội, Tây Nguyên…",
     "general.designStyle": "Phong cách",
     "general.designStyle.ph": "cổ điển, hiện đại, tối giản, brutalist…",
     "sec.subjects": "Đối tượng",
@@ -461,31 +453,33 @@ const I18N = {
     "sec.camera": "Máy ảnh",
     "sec.lighting": "Ánh sáng",
     "sec.style": "Phong cách",
-    "sec.negative": "Loại trừ",
+    "sec.exclude": "Loại trừ",
     "sec.other": "Khác / Tham chiếu",
     "shot.renameTip": "Bấm ✎ hoặc nhấp đúp vào tên để đổi tên",
+    "shot.duplicateTip": "Nhân bản shot này",
+    "msg.duplicatedShot": "Đã nhân bản shot.",
     "meta.name": "Tên",
     "meta.name.ph": "Chân dung giờ vàng",
     "camera.aspectRatio": "Tỷ lệ khung hình",
-    "subjects.action": "Hành động chính",
-    "subjects.action.ph": "Điều gì đang diễn ra trong khung hình.",
-            "style.mood": "Mood / không khí",
+            "style.materials": "Chất liệu bề mặt",
+    "style.materials.ph": "bê tông trần, gỗ sồi ấm, đồng xước…",
+    "style.mood": "Mood / không khí",
     "style.mood.ph": "yên tĩnh, căng thẳng, hoài niệm…",
     "subjects.subject": "Nhân vật / vật thể",
     "subjects.subject.ph": "ai hoặc cái gì là tâm điểm",
     "subjects.outfit": "Trang phục",
     "subjects.outfit.ph": "quần áo, chất liệu, màu sắc",
+    "subjects.poseAndAction": "Tư thế & hành động",
+    "subjects.poseAndAction.ph": "đứng nghiêng ba phần tư, một tay đặt lên lan can…",
     "subjects.expression": "Biểu cảm",
     "subjects.expression.ph": "mỉm cười, trầm tư, trung tính…",
-    "subjects.pose": "Tư thế",
-    "subjects.pose.ph": "đứng, tựa người, đang bước…",
     "environment.location": "Địa điểm",
     "environment.location.ph": "vườn nhiệt đới ven phố, quảng trường ướt…",
     "environment.weather": "Thời tiết",
     "environment.weather.ph": "trong xanh, âm u, mưa nhẹ…",
     "environment.timeOfDay": "Thời gian trong ngày",
     "environment.timeOfDay.ph": "giờ vàng, giữa trưa, ban đêm…",
-    "environment.entourage": "Người / xe tạo tỷ lệ",
+    "environment.entourage": "Người / xe",
     "environment.entourage.ph": "người đi bộ mờ chuyển động, xe đỗ ven đường…",
     "camera.framing": "Bố cục khung hình",
     "camera.framing.ph": "một phần ba, chủ thể lệch phải, lớp cảnh rõ…",
@@ -499,12 +493,6 @@ const I18N = {
     "camera.angle.ph": "góc thấp nhìn lên, ngang tầm mắt…",
     "camera.lens": "Ống kính",
     "camera.lens.ph": "tilt-shift, macro, anamorphic…",
-    "camera.focalLength": "Tiêu cự",
-    "camera.focalLength.ph": "24mm, 50mm, 85mm…",
-    "camera.aperture": "Khẩu độ",
-    "camera.aperture.ph": "f/1.8",
-    "camera.shutterSpeed": "Tốc độ màn trập",
-    "camera.shutterSpeed.ph": "1/250s",
     "camera.height": "Độ cao máy",
     "camera.height.ph": "1,6 m, drone 12 m…",
     "camera.shotType": "Cỡ cảnh",
@@ -513,6 +501,8 @@ const I18N = {
     "lighting.lightSource.ph": "ánh sáng ban ngày dịu, đèn tungsten, neon…",
     "lighting.direction": "Hướng sáng",
     "lighting.direction.ph": "sáng bên, ngược sáng, từ trên xuống…",
+    "lighting.colorGrading": "Xử lý màu hậu kỳ",
+    "lighting.colorGrading.ph": "tông ấm Kodak Portra 400, đất trầm, tương phản cao nhưng nhạt màu…",
     "lighting.colorPalette": "Tông màu chủ đạo",
     "lighting.colorPalette.ph": "chọn một màu",
     "style.artMovement": "Trường phái nghệ thuật",
@@ -521,18 +511,10 @@ const I18N = {
     "style.referenceStyle.ph": "nhiếp ảnh biên tập kiểu ArchDaily…",
     "style.artistReference": "Hoạ sĩ tham chiếu",
     "style.artistReference.ph": "theo phong cách của …",
-    "style.engine": "Engine render",
-    "style.engine.ph": "Octane, Unreal, Cycles…",
-    "style.resolution": "Độ phân giải",
-    "style.resolution.ph": "8k",
     "style.detailLevel": "Xử lý chi tiết",
     "style.detailLevel.ph": "vi bề mặt trên đá và vữa…",
-    "style.globalIllumination": "Chiếu sáng toàn cục",
-    "style.globalIllumination.ph": "GI đa lần nảy, ray tracing…",
-    "style.dynamicRange": "Dải tương phản",
-    "style.dynamicRange.ph": "HDR giữ chi tiết vùng sáng…",
-    "negative.items": "Các yếu tố loại trừ",
-    "negative.items.ph": "méo phối cảnh, đường đứng nghiêng…",
+    "exclude.items": "Các yếu tố loại trừ",
+    "exclude.items.ph": "méo phối cảnh, đường đứng nghiêng…",
     "other.textInImage": "Chữ trong ảnh",
     "other.textInImage.ph": "nội dung chữ cần hiển thị",
     "other.references": "Link ảnh tham chiếu",
@@ -599,7 +581,8 @@ function cacheElements() {
     "shotList", "statusText", "doc", "toast",
     "addShotBtn", "resetBtn", "importInput", "copyBtn", "downloadBtn", "jsonBtn",
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
-    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn"
+    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn",
+    "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
 
@@ -624,7 +607,6 @@ const TAG_LIBRARY = {
     "retail",
     "cultural centre"
   ],
-  "general.location": ["Vietnam", "Hanoi", "Ho Chi Minh City", "Da Nang", "tropical highlands", "coastal"],
   "general.design_style": [
     "classical",
     "modern",
@@ -635,39 +617,74 @@ const TAG_LIBRARY = {
     "vernacular",
     "futurist"
   ],
-  "camera.aspect_ratio": ["1:1", "3:2", "2:3", "4:3", "16:9", "9:16", "21:9"],
-  "style.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
+  "environment.location": ["Vietnam", "Hanoi", "Ho Chi Minh City", "Da Nang", "tropical highlands", "coastal"],
   "subjects.expression": ["neutral", "subtle smile", "pensive", "laughing", "looking away", "eyes closed"],
-  "subjects.pose": ["standing", "leaning", "mid-stride", "seated", "turning back", "hand on object"],
+  "subjects.pose_and_action": [
+    "standing three-quarter",
+    "leaning against the wall",
+    "mid-stride walking through",
+    "seated, hands in lap",
+    "turning back, looking over the shoulder",
+    "one hand resting on the railing"
+  ],
   "subjects.outfit": ["linen shirt", "wool coat", "tailored suit", "flowing dress", "workwear", "knitwear"],
   "environment.weather": ["clear", "overcast", "light rain", "fog", "snow", "hazy"],
   "environment.time_of_day": ["golden hour", "blue hour", "midday", "dusk", "night", "dawn"],
   "environment.entourage": ["motion-blurred pedestrians", "passing cars", "parked bicycles", "birds in flight", "street vendor"],
+  "camera.aspect_ratio": ["1:1", "3:2", "2:3", "4:3", "16:9", "9:16", "21:9"],
+  "camera.shot_type": ["extreme wide", "wide", "medium", "close-up", "detail"],
+  "camera.camera_angle": [
+    "eye level",
+    "low angle looking up",
+    "high angle looking down",
+    "bird's-eye view",
+    "worm's-eye view",
+    "over-the-shoulder",
+    "dutch tilt"
+  ],
+  "camera.lens": [
+    "14mm ultra-wide, exaggerating depth",
+    "24mm wide, architecture with straight verticals",
+    "35mm street documentary",
+    "50mm natural perspective",
+    "85mm short telephoto, compressed portrait",
+    "135mm telephoto, flattened layers",
+    "tilt-shift 24mm, keeps verticals true"
+  ],
+  "camera.camera_type": ["DSLR", "mirrorless", "medium format", "drone", "cinema camera", "phone"],
+  "camera.height": ["0.8 m", "1.2 m", "1.5 m", "1.7 m", "3 m", "12 m drone"],
   "camera.framing": ["rule of thirds", "centred", "symmetrical", "layered planes", "tight crop", "wide establishing"],
   "camera.focal_point": ["glass facade", "subject's hands", "doorway", "horizon line", "central stair"],
   "camera.depth_of_field": ["shallow", "deep", "foreground bokeh", "tilt-shift miniature"],
-  "camera.camera_type": ["DSLR", "mirrorless", "medium format", "drone", "cinema camera", "phone"],
-  "camera.angle": ["eye level", "low angle looking up", "high angle", "bird's eye", "dutch tilt", "worm's eye"],
-  "camera.lens": ["tilt-shift", "prime", "macro", "anamorphic", "wide zoom", "telephoto"],
-  "camera.focal_length": ["16mm", "24mm", "35mm", "50mm", "85mm", "135mm", "200mm"],
-  "camera.aperture": ["f/1.4", "f/1.8", "f/2.8", "f/4", "f/8", "f/11"],
-  "camera.shutter_speed": ["1/60s", "1/125s", "1/250s", "1/500s", "1/1000s", "long exposure"],
-  "camera.height": ["0.8 m", "1.2 m", "1.5 m", "1.7 m", "3 m", "12 m drone"],
-  "camera.shot_type": ["extreme wide", "wide", "medium", "close-up", "detail"],
   "lighting.light_source": ["soft daylight", "hard midday sun", "tungsten lamp", "neon sign", "candlelight", "overcast sky"],
   "lighting.direction": ["side light", "backlit", "front fill", "top-down", "rim light", "grazing light"],
+  "lighting.color_grading": [
+    "warm Kodak Portra 400 film tones",
+    "muted earthy tones",
+    "high-contrast desaturated",
+    "cool cinematic teal and orange",
+    "soft pastel haze",
+    "rich contrast, deep shadows"
+  ],
   "style.art_movement": ["minimalist tropical modernism", "brutalism", "art nouveau", "bauhaus", "japandi", "industrial"],
   "style.reference_style": ["ArchDaily editorial", "Kinfolk magazine", "architectural digest", "cinematic still", "documentary photo"],
   "style.artist_reference": ["in the style of Tadao Ando", "in the style of Peter Zumthor", "in the style of Gregory Crewdson"],
-  "style.engine": ["Octane", "Unreal Engine", "Cycles", "V-Ray", "Corona", "photorealistic"],
-  "style.resolution": ["2k", "4k", "8k"],
+  "style.materials_and_textures": [
+    "exposed board-formed concrete",
+    "warm oak grain",
+    "brushed brass",
+    "rough lime plaster",
+    "linen weave",
+    "honed stone",
+    "matte powder-coated steel",
+    "dark timber slats"
+  ],
   "style.detail_level": ["micro-textures on stone", "clean minimal surfaces", "fine fabric weave", "highly detailed"],
-  "style.global_illumination": ["multi-bounce GI", "ray tracing", "ambient occlusion", "soft env light"],
-  "style.dynamic_range": ["HDR with preserved highlights", "filmic rolloff", "flat log"],
-  "negative.negative_prompt": [
+  "style.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
+  "exclude.exclude": [
     "distorted perspective", "crooked vertical lines", "blurry textures", "cartoonish",
     "oversaturated", "watermark", "floating objects", "extra fingers", "text artifacts",
-    "low resolution", "jpeg artifacts"
+    "low resolution", "jpeg artifacts", "plastic-looking surfaces", "waxy skin"
   ],
   "other.text_in_image": ["no text", "signage only"],
   "other.notes": ["keep geometry true to the 3D model", "do not add or remove openings"]
@@ -738,7 +755,7 @@ function bindTagPanel() {
     if (target.isList) {
       const current = target.get();
       const list = Array.isArray(current) ? [...current] : [];
-      const key = target.key === "negative.negative_prompt";
+      const key = target.key === "exclude.exclude";
       const clash = list.some((v) => (key ? bareNo(v).toLowerCase() === bareNo(value).toLowerCase() : v === value));
       if (!clash) list.push(value);
       target.set(list);
@@ -764,12 +781,46 @@ function bindTagPanel() {
   el.tagNewInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") commit();
   });
+
+  /* admin can drop the edits and fall back to the built-in list for this key */
+  el.tagResetBtn.addEventListener("click", () => {
+    if (!guardEdit()) return;
+    const shot = activeShot();
+    const target = shot ? resolveTarget(shot) : null;
+    if (!target) return;
+    const store = loadCustomTags();
+    delete store[target.key];
+    saveCustomTags(store);
+    renderTags();
+    setStatus(isAdmin() ? t("msg.tagsRestored") : `${t("msg.tagsRestored")} · ${t("role.sessionOnly")}`);
+  });
 }
 
 /* ── custom value tags (per key, kept in localStorage) ── */
 
 const CUSTOM_TAG_KEY = "prompt-json-studio-tags-v1";
 const ROLE_KEY = "prompt-json-studio-role";
+const INSTRUCTION_KEY = "prompt-json-studio-instruction";
+const DEFAULT_INSTRUCTION =
+  "Tạo prompt chi tiết theo cấu trúc yaml sau để render bức ảnh sau:";
+
+function loadInstruction() {
+  try {
+    const saved = localStorage.getItem(INSTRUCTION_KEY);
+    if (typeof saved === "string" && saved.trim()) return saved;
+  } catch {
+    /* ignore */
+  }
+  return DEFAULT_INSTRUCTION;
+}
+
+function saveInstruction(text) {
+  try {
+    localStorage.setItem(INSTRUCTION_KEY, text);
+  } catch {
+    /* ignore */
+  }
+}
 
 /* Password → hash:  python -c "import hashlib;print(hashlib.sha256(b'your-password').hexdigest())"
    Replace the constant below, commit, and only that password unlocks editing. */
@@ -931,7 +982,7 @@ function tagsFor(key) {
     : (TAG_LIBRARY[key] || []).map((text) => ({ text, image: "" }));
 
   /* the negative list treats "watermark" and "no watermark" as one tag */
-  if (key !== "negative.negative_prompt") return list;
+  if (key !== "exclude.exclude") return list;
   const seen = new Set();
   return list.filter((tag) => {
     const canon = bareNo(tag.text).toLowerCase();
@@ -997,7 +1048,7 @@ function renderTags() {
   el.tagAddBtn.disabled = target.locked;
 
   const current = target.get();
-  const negativeKey = target.key === "negative.negative_prompt";
+  const negativeKey = target.key === "exclude.exclude";
   const same = (a, b) => (negativeKey ? bareNo(a).toLowerCase() === bareNo(b).toLowerCase() : a === b);
   const isOn = (text) =>
     target.isList
@@ -1048,7 +1099,7 @@ function renderTags() {
 
     const label = document.createElement("span");
     label.className = "tag-text";
-    label.textContent = target.key === "negative.negative_prompt" ? withNoTag(tag.text) : tag.text;
+    label.textContent = target.key === "exclude.exclude" ? withNoTag(tag.text) : tag.text;
     btn.appendChild(label);
 
     btn.addEventListener("click", () => apply(tag.text));
@@ -1090,7 +1141,7 @@ function openTagEditor(card, target, tags, index) {
   const textInput = document.createElement("input");
   textInput.className = "input";
   textInput.type = "text";
-  textInput.value = target.key === "negative.negative_prompt" ? withNoTag(tag.text) : tag.text;
+  textInput.value = target.key === "exclude.exclude" ? withNoTag(tag.text) : tag.text;
   textInput.placeholder = t("tags.newPlaceholder");
 
   const imageInput = document.createElement("input");
@@ -1152,7 +1203,7 @@ function openTagEditor(card, target, tags, index) {
 
     /* keep an applied value in sync when its tag is renamed */
     const sameText = (a, b) =>
-      target.key === "negative.negative_prompt"
+      target.key === "exclude.exclude"
         ? bareNo(a).toLowerCase() === bareNo(b).toLowerCase()
         : a === b;
     if (!sameText(nextText, tag.text)) {
@@ -1271,6 +1322,60 @@ function bindToolbar() {
     }
   });
 
+  /* copy the ready-to-paste prompt: opening instruction + full YAML structure */
+  el.promptBtn.addEventListener("click", async () => {
+    const shot = activeShot();
+    if (!shot) return;
+    const text = promptText(shot);
+    let ok = true;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    if (ok) {
+      toast(`${t("msg.copiedToast")} · ${t("btn.prompt")}`);
+      setStatus(t("msg.promptCopied"), { session: true });
+    } else {
+      toast(t("msg.copyBlocked"));
+      setStatus(t("msg.copyBlocked"));
+    }
+  });
+
+  /* admin edits the opening line */
+  const openPromptGate = () => {
+    el.promptText.value = loadInstruction();
+    el.promptGate.classList.remove("is-hidden");
+    el.promptText.focus();
+    el.promptText.select();
+  };
+
+  el.promptEditBtn.addEventListener("click", () => {
+    if (!guardEdit()) return;
+    openPromptGate();
+  });
+
+  el.promptCancel.addEventListener("click", () => el.promptGate.classList.add("is-hidden"));
+
+  el.promptForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!guardEdit()) return;
+    saveInstruction(el.promptText.value.trim() || DEFAULT_INSTRUCTION);
+    el.promptGate.classList.add("is-hidden");
+    setStatus(t("msg.instructionSaved"));
+  });
+
+  el.promptGate.addEventListener("click", (event) => {
+    if (event.target === el.promptGate) el.promptGate.classList.add("is-hidden");
+  });
+
   el.jsonBtn.addEventListener("click", () => {
     const shot = activeShot();
     if (!shot) return;
@@ -1333,6 +1438,13 @@ function bindToolbar() {
   });
 }
 
+/* the whole prompt: the opening instruction, then the YAML body */
+function promptText(shot) {
+  const instruction = loadInstruction().trim();
+  const body = toYaml(buildJson(shot));
+  return instruction ? `${instruction}\n\n${body}` : body;
+}
+
 function outputText(shot, format) {
   const obj = buildJson(shot);
   return format === "json" ? JSON.stringify(obj, null, 2) : toYaml(obj);
@@ -1385,8 +1497,9 @@ function persistQuiet() {
   }
 }
 
-function setStatus(message) {
-  el.statusText.textContent = message;
+function setStatus(message, opts = {}) {
+  const note = opts.session && !isAdmin() ? ` · ${t("role.sessionOnly")}` : "";
+  el.statusText.textContent = `${message}${note}`;
   el.statusText.classList.add("is-flash");
   clearTimeout(setStatus._t);
   setStatus._t = setTimeout(() => el.statusText.classList.remove("is-flash"), 900);
@@ -1562,7 +1675,7 @@ function buildFieldRow(section, field, shot) {
   val.appendChild(
     buildValueChips(shot, section, field, getFieldValue(shot, section, field), locked, {
       emptyLabel: t("empty.noItems"),
-      prefixNo: section.id === "negative"
+      prefixNo: section.id === "exclude"
     })
   );
   row.appendChild(val);
@@ -1930,6 +2043,17 @@ function renderShotList() {
       beginShotRename(shot.id);
     });
 
+    const duplicate = document.createElement("button");
+    duplicate.type = "button";
+    duplicate.className = "btn btn--sm frame-duplicate";
+    duplicate.textContent = "⧉";
+    duplicate.title = t("shot.duplicateTip");
+    duplicate.setAttribute("aria-label", t("shot.duplicateTip"));
+    duplicate.addEventListener("click", (event) => {
+      event.stopPropagation();
+      duplicateShot(shot.id);
+    });
+
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "btn btn--danger btn--sm frame-remove";
@@ -1950,7 +2074,7 @@ function renderShotList() {
 
     const actions = document.createElement("div");
     actions.className = "frame-actions";
-    actions.append(edit, remove);
+    actions.append(edit, duplicate, remove);
 
     row.append(num, main, actions);
     el.shotList.appendChild(row);
@@ -1988,6 +2112,24 @@ function setFieldValue(shot, section, field, value) {
 
 function activeShot() {
   return state.shots.find((s) => s.id === state.activeId) ?? null;
+}
+
+/* Copy a shot, its toggles and its locks, right after the original. */
+function duplicateShot(id) {
+  const index = state.shots.findIndex((s) => s.id === id);
+  if (index === -1) return;
+  const source = state.shots[index];
+  const copy = normalizeShot(JSON.parse(JSON.stringify(source)), source.data.meta.name || "Shot");
+  copy.id = `s${Date.now()}${Math.floor(Math.random() * 100000)}`;
+  const base = (source.data.meta.name || "Shot").replace(/\s*\(\d+\)$/, "");
+  let n = 2;
+  while (state.shots.some((s) => s.data.meta.name === `${base} (${n})`)) n += 1;
+  copy.data.meta.name = `${base} (${n})`;
+
+  state.shots.splice(index + 1, 0, copy);
+  state.activeId = copy.id;
+  renderAll();
+  persist(t("msg.duplicatedShot"));
 }
 
 function removeShot(id) {
@@ -2079,12 +2221,9 @@ function buildJson(shot) {
     out[id] = sectionGuard(id) ? "[Preserve Original]" : buildSection(id);
   });
 
-  if (shot.enabled.negative) {
-    const negativeOn = isOn("negative", "negative_prompt");
-    if (negativeOn) {
-      out.negative_prompt = sectionGuard("negative")
-        ? ["[Preserve Original]"]
-        : [...d.negative].map(withNoTag);
+  if (shot.enabled.exclude) {
+    if (isOn("exclude", "exclude")) {
+      out.exclude = sectionGuard("exclude") ? ["[Preserve Original]"] : [...d.exclude].map(withNoTag);
     }
   }
 
@@ -2112,19 +2251,18 @@ function buildJson(shot) {
 
 function blankSectionData(id) {
   if (id === "subjects") return [blankSubject()];
-  if (id === "negative") return [];
-  if (id === "lighting") return { light_source: "", direction: "", color_palette: [] };
-  if (id === "environment") return { location: "", weather: "", time_of_day: "", entourage: [] };
-  if (id === "other") return { text_in_image: "", references: [], notes: "" };
+  if (id === "exclude") return [];
 
   const section = SCHEMA.find((s) => s.id === id);
   const obj = {};
-  section.fields.forEach((field) => (obj[field.key] = ""));
+  section.fields.forEach((field) => {
+    obj[field.key] = field.type === "list" || field.type === "colors" ? [] : "";
+  });
   return obj;
 }
 
 function blankSubject() {
-  return { subject: "", outfit: "", expression: "", pose: "", action: "" };
+  return { subject: "", outfit: "", expression: "", pose_and_action: "" };
 }
 
 function blankShot(index) {
@@ -2134,7 +2272,7 @@ function blankShot(index) {
 
   const enabled = {};
   SCHEMA.filter((s) => !s.alwaysEmitted).forEach((s) => (enabled[s.id] = true));
-  enabled.negative = false;
+  enabled.exclude = false;
 
   return {
     id: `s${Date.now()}${Math.floor(Math.random() * 100000)}`,
@@ -2150,7 +2288,6 @@ function defaultShots() {
   s1.data.meta.name = "Chân dung giờ vàng";
   s1.data.general.category = "architecture";
   s1.data.general.building_type = "residential";
-  s1.data.general.location = "Vietnam";
   s1.data.general.design_style = "tropical modernism";
   s1.data.camera.aspect_ratio = "4:5";
   s1.data.style.mood = "yên tĩnh, hoài niệm, ấm áp";
@@ -2159,8 +2296,7 @@ function defaultShots() {
       subject: "nữ, 25 tuổi, tóc dài đen",
       outfit: "sơ mi linen trắng, quần ống rộng màu be",
       expression: "mắt nhìn xa, môi hơi mỉm",
-      pose: "đứng nghiêng, vai thả lỏng",
-      action: "Nhân vật đứng nghiêng, tay chạm nhẹ vào lá."
+      pose_and_action: "đứng nghiêng ba phần tư, vai thả lỏng, một tay chạm nhẹ lên lá."
     }
   ];
   s1.data.environment.location = "khu vườn nhiệt đới ven phố";
@@ -2171,32 +2307,27 @@ function defaultShots() {
   s1.data.camera.focal_point = "khuôn mặt và bàn tay chạm lá";
   s1.data.camera.depth_of_field = "nông, hậu cảnh xoá mềm";
   s1.data.camera.camera_type = "mirrorless full-frame";
-  s1.data.camera.angle = "ngang tầm mắt, hơi thấp";
-  s1.data.camera.lens = "85mm prime";
-  s1.data.camera.focal_length = "85mm";
-  s1.data.camera.aperture = "f/1.8";
-  s1.data.camera.shutter_speed = "1/500s";
+  s1.data.camera.camera_angle = "ngang tầm mắt, hơi thấp";
+  s1.data.camera.lens = "85mm short telephoto, compressed portrait";
   s1.data.camera.height = "1,5 m";
   s1.data.camera.shot_type = "trung cảnh";
+  s1.data.camera.camera_angle = "eye level";
   s1.data.lighting.light_source = "nắng chiều tự nhiên";
   s1.data.lighting.direction = "sáng xiên từ phải, ngược nhẹ";
   s1.data.lighting.color_palette = ["#F4E3C8", "#C08B5C", "#3D5A40", "#E8DDD0", "#2B2B2B"];
-  s1.data.style.art_movement = "nhiếp ảnh hiện thực đương đại";
+  s1.data.style.art_movement = "tropical modernism, quiet editorial photography";
+  s1.data.style.materials_and_textures = ["linen weave", "warm oak grain", "rough lime plaster"];
+  s1.data.lighting.color_grading = "warm Kodak Portra 400 film tones";
   s1.data.style.reference_style = "biên tập tạp chí Kinfolk";
   s1.data.style.artist_reference = "";
-  s1.data.style.engine = "photorealistic";
-  s1.data.style.resolution = "8k";
   s1.data.style.detail_level = "chi tiết cao, da và vải rõ thớ";
-  s1.data.style.global_illumination = "ánh sáng môi trường mềm";
-  s1.data.style.dynamic_range = "HDR giữ chi tiết vùng sáng";
-  s1.data.negative = ["blurry", "extra fingers", "watermark", "oversaturated"];
-  s1.enabled.negative = true;
+  s1.data.exclude = ["blurry", "extra fingers", "watermark", "oversaturated"];
+  s1.enabled.exclude = true;
 
   const s2 = blankShot(2);
   s2.data.meta.name = "Kiến trúc góc thấp";
   s2.data.general.category = "architecture";
   s2.data.general.building_type = "office building";
-  s2.data.general.location = "Vietnam";
   s2.data.general.design_style = "minimalist, brutalist";
   s2.data.camera.aspect_ratio = "4:5";
   s2.data.style.mood = "hiện đại, sạch, sang trọng";
@@ -2205,8 +2336,7 @@ function defaultShots() {
       subject: "biệt thự 3 tầng khối hộp",
       outfit: "tường trắng, khung kim loại đen, vách kính lớn",
       expression: "",
-      pose: "chiếm trung tâm khung hình",
-      action: "Tĩnh vật kiến trúc, không có chuyển động."
+      pose_and_action: "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động."
     }
   ];
   s2.data.environment.location = "khu phố nhiệt đới";
@@ -2217,25 +2347,21 @@ function defaultShots() {
   s2.data.camera.focal_point = "mảng kính lớn của tầng hai";
   s2.data.camera.depth_of_field = "sâu, toàn khung nét";
   s2.data.camera.camera_type = "DSLR full-frame";
-  s2.data.camera.angle = "góc thấp nhìn lên";
-  s2.data.camera.lens = "tilt-shift";
-  s2.data.camera.focal_length = "24mm";
-  s2.data.camera.aperture = "f/8";
-  s2.data.camera.shutter_speed = "1/250s";
+  s2.data.camera.camera_angle = "góc thấp nhìn lên";
+  s2.data.camera.lens = "tilt-shift 24mm, keeps verticals true";
   s2.data.camera.height = "1,2 m";
   s2.data.camera.shot_type = "toàn cảnh";
+  s2.data.camera.camera_angle = "low angle looking up";
   s2.data.lighting.light_source = "ánh sáng ban ngày tự nhiên";
   s2.data.lighting.direction = "sáng bên, khối kiến trúc nổi rõ";
   s2.data.lighting.color_palette = ["#F8F9FA", "#E9ECEF", "#1F2124", "#3D6B4F", "#A0C4D8"];
-  s2.data.style.art_movement = "modernism nhiệt đới tối giản";
+  s2.data.style.art_movement = "minimalist tropical modernism";
+  s2.data.style.materials_and_textures = ["exposed board-formed concrete", "matte powder-coated steel", "honed stone"];
+  s2.data.lighting.color_grading = "muted earthy tones, high-contrast desaturated";
   s2.data.style.reference_style = "nhiếp ảnh kiến trúc biên tập";
   s2.data.style.artist_reference = "";
-  s2.data.style.engine = "Octane";
-  s2.data.style.resolution = "8k";
   s2.data.style.detail_level = "vi bề mặt đá và vữa";
-  s2.data.style.global_illumination = "GI đa lần nảy";
-  s2.data.style.dynamic_range = "HDR giữ chi tiết vùng sáng";
-  s2.data.negative = [
+  s2.data.exclude = [
     "distorted perspective",
     "crooked vertical lines",
     "blurry textures",
@@ -2245,7 +2371,7 @@ function defaultShots() {
     "floating objects"
   ];
   s2.data.other.notes = "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính";
-  s2.enabled.negative = true;
+  s2.enabled.exclude = true;
 
   return [s1, s2];
 }
@@ -2280,7 +2406,7 @@ function normalizeShot(raw, fallbackName) {
   if (scene?.mood) shot.data.style.mood = scene.mood;
   var legacyAction = scene?.action || "";
 
-  const general = readSection("general", ["category", "building_type", "location", "design_style"]);
+  const general = readSection("general", ["category", "building_type", "design_style"]);
   if (general) shot.data.general = { ...shot.data.general, ...general };
 
   const environment = readSection("environment", ["location", "weather", "time_of_day"]);
@@ -2294,11 +2420,8 @@ function normalizeShot(raw, fallbackName) {
 
   const camera = readSection("camera", [
     "camera_type",
-    "angle",
+    "camera_angle",
     "lens",
-    "focal_length",
-    "aperture",
-    "shutter_speed",
     "height",
     "shot_type",
     "framing",
@@ -2306,6 +2429,14 @@ function normalizeShot(raw, fallbackName) {
     "depth_of_field"
   ]);
   if (camera) shot.data.camera = { ...shot.data.camera, ...camera };
+
+  /* older files: angle / focal_length / aperture / shutter_speed */
+  const legacyAngle = src.camera?.angle ?? src.camera?.camera_angle;
+  if (legacyAngle && !shot.data.camera.camera_angle) shot.data.camera.camera_angle = legacyAngle;
+  if (!shot.data.camera.lens) {
+    const lens = [src.camera?.lens, src.camera?.focal_length].filter(Boolean).join(", ");
+    if (lens) shot.data.camera.lens = lens;
+  }
 
   /* older files kept framing / focal point / depth of field in their own block */
   if (src.composition && typeof src.composition === "object") {
@@ -2316,6 +2447,9 @@ function normalizeShot(raw, fallbackName) {
 
   const lighting = readSection("lighting", ["light_source", "direction"]);
   if (lighting) shot.data.lighting = { ...shot.data.lighting, ...lighting };
+  if (src.lighting && typeof src.lighting.color_grading === "string") {
+    shot.data.lighting.color_grading = src.lighting.color_grading;
+  }
   if (src.lighting && Array.isArray(src.lighting.color_palette)) {
     shot.data.lighting.color_palette = src.lighting.color_palette
       .map((entry) => (typeof entry === "string" ? entry : entry && entry.hex ? entry.hex : ""))
@@ -2328,17 +2462,16 @@ function normalizeShot(raw, fallbackName) {
     "art_movement",
     "reference_style",
     "artist_reference",
-    "engine",
-    "resolution",
     "detail_level",
-    "global_illumination",
-    "dynamic_range",
     "mood"
   ];
   ["style", "rendering", "look"].forEach((blockId) => {
     const block = readSection(blockId, STYLE_KEYS);
     if (block) shot.data.style = { ...shot.data.style, ...block };
   });
+  if (src.style && Array.isArray(src.style.materials_and_textures)) {
+    shot.data.style.materials_and_textures = toStringArray(src.style.materials_and_textures);
+  }
 
   const other = readSection("other", ["text_in_image", "notes"]);
   if (other) {
@@ -2350,19 +2483,21 @@ function normalizeShot(raw, fallbackName) {
 
   if (Array.isArray(src.subjects) && src.subjects.length) {
     if (typeof src.subjects[0] === "string") {
-      shot.data.subjects = [{ subject: src.subjects[0], outfit: "", expression: "", pose: "", action: legacyAction }];
+      shot.data.subjects = [{ subject: src.subjects[0], outfit: "", expression: "", pose_and_action: legacyAction }];
     } else {
       shot.data.subjects = src.subjects.map((s) => ({
         subject: s.subject ?? s.type ?? s.description ?? "",
         outfit: s.outfit ?? "",
         expression: s.expression ?? "",
-        pose: s.pose ?? s.position ?? "",
-        action: s.action ?? legacyAction
+        pose_and_action:
+          s.pose_and_action ??
+          [s.pose ?? s.position ?? "", s.action ?? legacyAction].filter(Boolean).join(". ")
       }));
     }
   }
 
-  shot.data.negative = toStringArray(src.negative_prompt ?? src.negative);
+  /* exclude replaces the old negative prompt; old files keep their wording */
+  shot.data.exclude = toStringArray(src.exclude ?? src.negative_prompt ?? src.negative);
 
   if (raw.enabled && typeof raw.enabled === "object") {
     Object.keys(shot.enabled).forEach((k) => {

@@ -140,7 +140,7 @@ h1, h2, h3, p { margin: 0; }
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr) minmax(320px, 30vw);
+  grid-template-columns: 272px minmax(0, 1fr) minmax(320px, 30vw);
   grid-template-rows: auto minmax(0, 1fr);
   gap: 1px;
   background: var(--line-soft);
@@ -214,8 +214,9 @@ h1, h2, h3, p { margin: 0; }
 
 /* shot actions stay visible: rename and delete both live in this column */
 .frame-actions { display: flex; align-items: center; gap: 4px; }
-.frame-remove { opacity: 0.55; transition: opacity 110ms ease; }
-.frame:hover .frame-remove, .frame:focus-within .frame-remove { opacity: 1; }
+.frame-duplicate, .frame-remove { opacity: 0.55; transition: opacity 110ms ease; }
+.frame:hover .frame-duplicate, .frame:hover .frame-remove,
+.frame:focus-within .frame-duplicate, .frame:focus-within .frame-remove { opacity: 1; }
 
 /* ── document tree (middle column) ───────────────────── */
 
@@ -265,8 +266,8 @@ h1, h2, h3, p { margin: 0; }
 
 .doc-key {
   flex: 0 0 auto;
-  min-width: 116px;
-  max-width: 190px;
+  min-width: 120px;
+  max-width: 230px;
   font-size: 15px;
   font-weight: 600;
   color: var(--text-dim);
@@ -589,7 +590,6 @@ h1, h2, h3, p { margin: 0; }
   .doc-act svg { width: 13px; height: 13px; }
   .doc-acts { min-width: 64px; gap: 5px; }
   .tag { padding: 8px 13px; font-size: 15px; }
-  .frame-edit, .frame-remove { min-width: 32px; min-height: 32px; font-size: 14px; }
   .doc-row { padding: 5px 4px; }
 }
 
@@ -609,16 +609,17 @@ h1, h2, h3, p { margin: 0; }
   padding: 2px 6px;
   outline: none;
 }
-.frame-edit {
+.frame-edit, .frame-duplicate, .frame-remove {
   flex: 0 0 auto;
-  padding: 2px 7px;
-  font-size: 13px;
+  padding: 2px 5px;
+  min-width: 24px;
+  font-size: 12.5px;
   line-height: 1.2;
-  color: var(--text-dim);
   background: transparent;
-  border-color: var(--line);
 }
-.frame-edit:hover:not(:disabled) { color: var(--amber); border-color: var(--amber-dim); }
+.frame-edit, .frame-duplicate { color: var(--text-dim); border-color: var(--line); }
+.frame-edit:hover:not(:disabled),
+.frame-duplicate:hover:not(:disabled) { color: var(--amber); border-color: var(--amber-dim); }
 
 /* ── access roles ────────────────────────────────────── */
 .btn--role { border-color: var(--line); }
@@ -671,3 +672,22 @@ h1, h2, h3, p { margin: 0; }
 .gate-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .gate-box .input { border-color: #3b4753; background: var(--ground-deep); }
 .gate-box .input:focus { border-color: var(--amber); }
+
+/* phone touch targets must beat the desktop rules above, so they come last */
+@media (max-width: 560px) {
+  .frame-actions { gap: 6px; }
+  .frame-edit, .frame-duplicate, .frame-remove {
+    min-width: 42px;
+    min-height: 42px;
+    padding: 0;
+    font-size: 16px;
+    border-radius: 6px;
+  }
+}
+
+/* opening-instruction editor */
+.btn--icon { padding: 0 8px; min-width: 30px; min-height: 34px; color: var(--text-dim); }
+.btn--icon:hover:not(:disabled) { color: var(--amber); border-color: var(--amber-dim); }
+body[data-role="user"] #promptEditBtn { display: none; }
+.gate-box--wide { width: min(620px, 94vw); }
+.gate-box textarea.textarea { width: 100%; min-height: 92px; resize: vertical; line-height: 1.5; }

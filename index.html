@@ -56,7 +56,13 @@
           <button class="btn" id="jsonBtn" type="button" data-i18n="btn.json" data-i18n-title="btn.json.title">
             JSON
           </button>
-          <button class="btn btn--primary" id="downloadBtn" type="button" data-i18n="btn.download" data-i18n-title="btn.download.title">
+          <button class="btn" id="promptBtn" type="button" data-i18n="btn.prompt" data-i18n-title="btn.prompt.title">
+            Prompt
+          </button>
+          <button class="btn btn--icon" id="promptEditBtn" type="button" data-i18n-title="prompt.title" aria-label="Opening instruction">
+            ✎
+          </button>
+          <button class="btn" id="downloadBtn" type="button" data-i18n="btn.download" data-i18n-title="btn.download.title">
             Download
           </button>
         </div>
@@ -94,6 +100,7 @@
             <div class="tag-add is-hidden" id="tagAdd">
               <input class="input" id="tagNewInput" type="text" placeholder="New value" data-i18n-ph="tags.newPlaceholder" />
               <button class="btn btn--sm" id="tagAddBtn" type="button" data-i18n="btn.add">Add</button>
+              <button class="btn btn--sm" id="tagResetBtn" type="button" data-i18n="tags.restore" data-i18n-title="tags.restoreTip">↺</button>
             </div>
           </div>
         </aside>
@@ -104,6 +111,18 @@
         <p class="status" id="statusText">—</p>
         <span class="status-tip" data-i18n="status.tip">Ctrl / ⌘ + S downloads</span>
       </footer>
+    </div>
+
+    <div class="gate is-hidden" id="promptGate" role="dialog" aria-modal="true" aria-labelledby="promptGateTitle">
+      <form class="gate-box gate-box--wide" id="promptForm">
+        <h3 id="promptGateTitle" data-i18n="prompt.title">Opening instruction</h3>
+        <p class="gate-note" data-i18n="prompt.note">This line is written above the YAML whenever you copy the prompt.</p>
+        <textarea class="textarea" id="promptText" rows="4" spellcheck="false"></textarea>
+        <div class="gate-actions">
+          <button class="btn btn--primary" id="promptSave" type="submit" data-i18n="prompt.save">Save</button>
+          <button class="btn" id="promptCancel" type="button" data-i18n="role.cancel">Cancel</button>
+        </div>
+      </form>
     </div>
 
     <div class="gate is-hidden" id="roleGate" role="dialog" aria-modal="true" aria-labelledby="roleGateTitle">
