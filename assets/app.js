@@ -261,6 +261,8 @@ const I18N = {
     "tabs.layout": "Layout",
     "tabs.addTip": "Add section",
     "palette.title": "Default sections",
+    "tree.collapseAll": "Collapse all",
+    "tree.expandAll": "Expand all",
     "palette.fields": "fields",
     "palette.added": "Section added",
     "tabs.removeTip": "Remove this tab",
@@ -515,6 +517,8 @@ const I18N = {
     "tabs.layout": "Bố cục",
     "tabs.addTip": "Thêm mục",
     "palette.title": "Mục mặc định",
+    "tree.collapseAll": "Thu gọn tất cả",
+    "tree.expandAll": "Mở tất cả",
     "palette.fields": "trường",
     "palette.added": "Đã thêm mục",
     "tabs.removeTip": "Xoá tab này",
@@ -2089,6 +2093,19 @@ function renderPalette() {
   cap.textContent = t("palette.title");
   el.secPalette.appendChild(cap);
 
+  const allCollapsed = SCHEMA.every((sec) => state.collapsed[sec.id]);
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "sec-palette__toggle";
+  toggle.textContent = allCollapsed ? t("tree.expandAll") : t("tree.collapseAll");
+  toggle.title = toggle.textContent;
+  toggle.addEventListener("click", () => {
+    const next = !SCHEMA.every((sec) => state.collapsed[sec.id]);
+    SCHEMA.forEach((sec) => (state.collapsed[sec.id] = next));
+    persistQuiet();
+    renderPalette();
+    renderDoc();
+  });
   DEFAULT_SECTIONS.forEach((def) => {
     const chip = document.createElement("button");
     chip.type = "button";
@@ -2099,6 +2116,7 @@ function renderPalette() {
     chip.addEventListener("click", () => addDefaultSection(def.id));
     el.secPalette.appendChild(chip);
   });
+  el.secPalette.appendChild(toggle);
 }
 
 function addDefaultSection(defId) {
@@ -2243,7 +2261,7 @@ function buildSectionBlock(section, shot) {
   const dup = document.createElement("button");
   dup.type = "button";
   dup.className = "doc-act doc-act--dupsec";
-  dup.innerHTML = "&#10530;";
+  dup.textContent = "⧉";
   dup.title = t("sec.duplicateTip");
   dup.setAttribute("aria-label", t("sec.duplicateTip"));
   dup.addEventListener("click", (event) => {

@@ -139,7 +139,7 @@ h1, h2, h3, p { margin: 0; }
   min-height: 0;
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr) minmax(320px, 30vw);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 1px;
   background: var(--line);
 }
@@ -916,3 +916,19 @@ body[data-role="user"] .doc-act--fields { display: none; }
   color: var(--amber);
 }
 @media (max-width: 900px) { .sec-palette { padding: 8px; } }
+
+/* the border is part of the card, hover must not redraw it */
+.doc-sec:hover, .doc-sec:focus, .doc-sec:focus-within { border-color: var(--line); }
+.doc-sec--flat:hover { border: 0; }
+.sec-palette__toggle {
+  margin-left: auto;
+  font-size: 12px;
+  line-height: 1;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.sec-palette__toggle:hover { color: var(--amber); border-color: var(--amber-dim); }
