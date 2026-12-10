@@ -124,6 +124,25 @@ const SCHEMA = [
     ]
   },
   {
+    id: "inpaint",
+    type: "ops",
+    fields: [
+      { key: "action", type: "text", label: "inpaint.action", ph: "inpaint.action.ph", list: "inpaintActions" },
+      { key: "enabled", type: "text", label: "inpaint.enabled", ph: "true" },
+      { key: "target", type: "text", span: true, label: "inpaint.target", ph: "inpaint.target.ph" },
+      { key: "location", type: "text", label: "inpaint.location", ph: "inpaint.location.ph" },
+      { key: "value", type: "text", span: true, label: "inpaint.value", ph: "inpaint.value.ph" },
+      { key: "attribute", type: "text", label: "inpaint.attribute", ph: "inpaint.attribute.ph" },
+      { key: "details", type: "textarea", rows: 2, span: true, label: "inpaint.details", ph: "inpaint.details.ph" },
+      { key: "infill", type: "textarea", rows: 2, span: true, label: "inpaint.infill", ph: "inpaint.infill.ph" },
+      { key: "reference", type: "text", label: "inpaint.reference", ph: "inpaint.reference.ph" },
+      { key: "lighting", type: "textarea", rows: 2, span: true, group: "integration", label: "inpaint.lighting", ph: "inpaint.lighting.ph" },
+      { key: "perspective_and_depth", type: "textarea", rows: 2, span: true, group: "integration", label: "inpaint.perspective", ph: "inpaint.perspective.ph" },
+      { key: "realism", type: "textarea", rows: 2, span: true, group: "integration", label: "inpaint.realism", ph: "inpaint.realism.ph" },
+      { key: "keep_unchanged", type: "list", span: true, group: "preservation", label: "inpaint.keepUnchanged", ph: "inpaint.keepUnchanged.ph" }
+    ]
+  },
+  {
     id: "exclude",
     type: "list",
     fields: [
@@ -297,6 +316,36 @@ const I18N = {
     "sec.camera": "Camera",
     "sec.lighting": "Lighting",
     "sec.style": "Style",
+    "sec.inpaint": "Inpaint",
+    "inpaint.action": "Action",
+    "inpaint.action.ph": "replace / add / remove / modify",
+    "inpaint.enabled": "Enabled",
+    "inpaint.target": "Target",
+    "inpaint.target.ph": "the object to change, e.g. the blue denim jacket",
+    "inpaint.location": "Location",
+    "inpaint.location.ph": "center foreground",
+    "inpaint.value": "Value",
+    "inpaint.value.ph": "what it becomes",
+    "inpaint.attribute": "Attribute",
+    "inpaint.attribute.ph": "material and colour",
+    "inpaint.details": "Details",
+    "inpaint.details.ph": "texture, folds, scale hints",
+    "inpaint.infill": "Infill",
+    "inpaint.infill.ph": "what fills the hole left by the removal",
+    "inpaint.reference": "Reference",
+    "inpaint.reference.ph": "image_2",
+    "inpaint.lighting": "Lighting",
+    "inpaint.lighting.ph": "match original lighting direction and colour temperature",
+    "inpaint.perspective": "Perspective & depth",
+    "inpaint.perspective.ph": "keep camera angle, focal length, bokeh",
+    "inpaint.realism": "Realism",
+    "inpaint.realism.ph": "seamless blending, contact shadows, reflections",
+    "inpaint.keepUnchanged": "Keep unchanged",
+    "inpaint.keepUnchanged.ph": "faces, composition, colour grading",
+    "inpaint.globalIntegration": "Global integration",
+    "inpaint.preservation": "Preservation",
+    "inpaint.addOperation": "Add operation",
+    "inpaint.needOne": "Keep at least one operation.",
     "sec.exclude": "Exclude",
     "sec.other": "Other / Ref",
     "shot.renameTip": "Click ✎ or double-click the name to rename",
@@ -505,6 +554,36 @@ const I18N = {
     "sec.camera": "Máy ảnh",
     "sec.lighting": "Ánh sáng",
     "sec.style": "Phong cách",
+    "sec.inpaint": "Sửa ảnh (Inpaint)",
+    "inpaint.action": "Thao tác",
+    "inpaint.action.ph": "replace / add / remove / modify",
+    "inpaint.enabled": "Bật",
+    "inpaint.target": "Đối tượng",
+    "inpaint.target.ph": "vật thể cần đổi, ví dụ áo denim xanh của người giữa",
+    "inpaint.location": "Vị trí",
+    "inpaint.location.ph": "tiền cảnh giữa",
+    "inpaint.value": "Giá trị",
+    "inpaint.value.ph": "thứ thay thế vào",
+    "inpaint.attribute": "Thuộc tính",
+    "inpaint.attribute.ph": "chất liệu và màu",
+    "inpaint.details": "Chi tiết",
+    "inpaint.details.ph": "vân bề mặt, nếp gấp, tỉ lệ",
+    "inpaint.infill": "Lấp chỗ trống",
+    "inpaint.infill.ph": "thứ lấp vào chỗ vừa xoá",
+    "inpaint.reference": "Ảnh tham chiếu",
+    "inpaint.reference.ph": "image_2",
+    "inpaint.lighting": "Ánh sáng",
+    "inpaint.lighting.ph": "bám hướng sáng, nhiệt màu và cường độ gốc",
+    "inpaint.perspective": "Phối cảnh & độ sâu",
+    "inpaint.perspective.ph": "giữ góc máy, tiêu cự, bokeh nền",
+    "inpaint.realism": "Chân thực",
+    "inpaint.realism.ph": "hoà khớp mượt, bóng đổ tiếp xúc, phản xạ bề mặt",
+    "inpaint.keepUnchanged": "Giữ nguyên",
+    "inpaint.keepUnchanged.ph": "khuôn mặt, bố cục, màu phim",
+    "inpaint.globalIntegration": "Hoà hợp toàn cảnh",
+    "inpaint.preservation": "Bảo toàn",
+    "inpaint.addOperation": "Thêm thao tác",
+    "inpaint.needOne": "Cần giữ ít nhất một thao tác.",
     "sec.exclude": "Loại trừ",
     "sec.other": "Khác / Tham chiếu",
     "shot.renameTip": "Bấm ✎ hoặc nhấp đúp vào tên để đổi tên",
@@ -647,6 +726,9 @@ function cacheElements() {
 /* ── tag library ──────────────────────────────────────── */
 
 const TAG_LIBRARY = {
+  "inpaint.action": ["replace", "add", "remove", "modify"],
+  "inpaint.enabled": ["true", "false"],
+  "inpaint.reference": ["image_1", "image_2", "image_3"],
   "general.category": [
     "architecture",
     "interior",
@@ -1290,6 +1372,39 @@ function resolveTarget(shot) {
   const field = section?.fields.find((f) => f.key === fieldName);
   if (!section || !field) return null;
 
+  if (section.type === "ops") {
+    const block = shot.data[sectionId] || {};
+    const index = indexPart !== undefined ? Number(indexPart) : state.subjectIndex ?? 0;
+
+    if (field.group === "integration" || field.group === "preservation") {
+      const target = field.group === "integration" ? block.integration : block.preservation;
+      return {
+        section,
+        field,
+        key: `${sectionId}.${fieldName}`,
+        isList: field.type === "list" || field.type === "colors",
+        get: () => target?.[fieldName] ?? (field.type === "list" ? [] : ""),
+        set: (v) => {
+          if (!target) return;
+          target[fieldName] = v;
+        },
+        locked: Boolean(shot.locks.section[sectionId]) || Boolean(shot.locks.field[`${sectionId}.${fieldName}`])
+      };
+    }
+
+    const operation = block.operations?.[index];
+    if (!operation) return null;
+    return {
+      section,
+      field,
+      key: `${sectionId}.${fieldName}`,
+      isList: false,
+      get: () => operation[fieldName] ?? "",
+      set: (v) => (operation[fieldName] = v),
+      locked: Boolean(shot.locks.section[sectionId]) || Boolean(shot.locks.field[`${sectionId}.${fieldName}`])
+    };
+  }
+
   if (section.type === "subjects") {
     const subjectIndex = indexPart !== undefined ? Number(indexPart) : state.subjectIndex ?? 0;
     const subject = shot.data.subjects[subjectIndex];
@@ -1836,6 +1951,25 @@ function structureText(shot) {
       return;
     }
 
+    if (section.type === "ops") {
+      const opKeys = section.fields.filter((f) => !f.group && fieldEnabled(shot, section.id, f.key)).map((f) => f.key);
+      if (opKeys.length) {
+        lines.push("operations:");
+        opKeys.forEach((k, i) => lines.push(`${i === 0 ? "  - " : "    "}${k}:`));
+      }
+      const integration = section.fields.filter((f) => f.group === "integration" && fieldEnabled(shot, section.id, f.key));
+      if (integration.length) {
+        lines.push("global_integration:");
+        integration.forEach((f) => lines.push(`  ${f.key}:`));
+      }
+      const preservation = section.fields.filter((f) => f.group === "preservation" && fieldEnabled(shot, section.id, f.key));
+      if (preservation.length) {
+        lines.push("preservation:");
+        preservation.forEach((f) => lines.push(`  ${f.key}:`));
+      }
+      return;
+    }
+
     const keys = section.fields.filter((f) => fieldEnabled(shot, section.id, f.key)).map((f) => f.key);
     if (!keys.length) return;
     lines.push(`${section.id}:`);
@@ -1980,9 +2114,205 @@ function renderDoc() {
   const body = document.createElement("div");
   body.className = "doc-body";
   if (section.type === "subjects") body.appendChild(buildSubjectsBlock(section, shot));
+  else if (section.type === "ops") body.appendChild(buildOpsBlock(section, shot));
   else section.fields.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
   panel.appendChild(body);
   el.doc.appendChild(panel);
+}
+
+/* ── inpaint operations: repeatable cards grouped by field.group ── */
+
+function buildOpsBlock(section, shot) {
+  const wrap = document.createElement("div");
+  wrap.className = "doc-subjects";
+  const sectionLocked = Boolean(shot.locks.section[section.id]);
+  const block = shot.data[section.id] || { operations: [], integration: {}, preservation: {} };
+
+  block.operations.forEach((operation, index) => {
+    const card = document.createElement("div");
+    card.className = "doc-subject";
+
+    const head = document.createElement("div");
+    head.className = "doc-subject-head";
+    const label = document.createElement("strong");
+    const action = (operation.action || "").trim();
+    label.textContent = `${t("sec.inpaint")} ${String(index + 1).padStart(2, "0")}${action ? ` · ${action}` : ""}`;
+    head.appendChild(label);
+
+    if (!sectionLocked) {
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "chip-x";
+      rm.innerHTML = "&times;";
+      rm.title = t("btn.remove");
+      rm.addEventListener("click", () => {
+        if (!guardEdit()) return;
+        if (block.operations.length === 1) {
+          setStatus(t("inpaint.needOne"));
+          return;
+        }
+        block.operations.splice(index, 1);
+        state.subjectIndex = Math.max(0, Math.min(state.subjectIndex || 0, block.operations.length - 1));
+        renderDoc();
+        renderJson();
+        persist(t("msg.removedSubject"));
+      });
+      head.appendChild(rm);
+    }
+    card.appendChild(head);
+
+    opsFields(section, null).forEach((field) => {
+      const fieldKey = `${section.id}.${field.key}`;
+      card.appendChild(
+        buildOpsRow({
+          section,
+          field,
+          shot,
+          datumKey: `${fieldKey}#${index}`,
+          fieldKey,
+          locked: sectionLocked || Boolean(shot.locks.field[fieldKey]),
+          value: operation[field.key] ?? "",
+          setValue: (v) => (operation[field.key] = v),
+          onSelect: () => {
+            state.subjectIndex = index;
+            state.tab = section.id;
+          }
+        })
+      );
+    });
+
+    wrap.appendChild(card);
+  });
+
+  if (!sectionLocked) {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "btn btn--sm";
+    add.textContent = t("inpaint.addOperation");
+    add.addEventListener("click", () => {
+      if (!guardEdit()) return;
+      block.operations.push(blankOperation());
+      renderDoc();
+      renderJson();
+      persist(t("msg.addedSubject"));
+    });
+    wrap.appendChild(add);
+  }
+
+  const integration = opsFields(section, "integration");
+  if (integration.length) {
+    const heading = document.createElement("div");
+    heading.className = "doc-group-head";
+    heading.textContent = `${t("inpaint.globalIntegration")}:`;
+    wrap.appendChild(heading);
+    integration.forEach((field) => {
+      const fieldKey = `${section.id}.${field.key}`;
+      wrap.appendChild(
+        buildOpsRow({
+          section,
+          field,
+          shot,
+          datumKey: fieldKey,
+          fieldKey,
+          locked: sectionLocked || Boolean(shot.locks.field[fieldKey]),
+          value: block.integration[field.key] ?? "",
+          setValue: (v) => (block.integration[field.key] = v),
+          onSelect: () => (state.tab = section.id)
+        })
+      );
+    });
+  }
+
+  const preservation = opsFields(section, "preservation");
+  if (preservation.length) {
+    const heading = document.createElement("div");
+    heading.className = "doc-group-head";
+    heading.textContent = `${t("inpaint.preservation")}:`;
+    wrap.appendChild(heading);
+    preservation.forEach((field) => {
+      const fieldKey = `${section.id}.${field.key}`;
+      wrap.appendChild(
+        buildOpsRow({
+          section,
+          field,
+          shot,
+          datumKey: fieldKey,
+          fieldKey,
+          locked: sectionLocked || Boolean(shot.locks.field[fieldKey]),
+          value: block.preservation[field.key] ?? [],
+          setValue: (v) => (block.preservation[field.key] = v),
+          onSelect: () => (state.tab = section.id)
+        })
+      );
+    });
+  }
+
+  return wrap;
+}
+
+/* a field row with an explicit getter/setter (used by the ops cards) */
+function buildOpsRow(opts) {
+  const { section, field, shot, datumKey, fieldKey, locked, value, setValue, onSelect } = opts;
+  const included = fieldEnabled(shot, section.id, field.key);
+
+  const row = document.createElement("div");
+  row.className = "doc-row doc-row--field";
+  row.dataset.fieldKey = datumKey;
+  if (!included) row.classList.add("is-off");
+  if (locked) row.classList.add("is-locked");
+  if (state.field === datumKey) row.classList.add("is-current");
+
+  const key = document.createElement("span");
+  key.className = "doc-key";
+  key.textContent = `${t(field.label)}:`;
+  key.title = `${field.key} — ${t(field.label)}`;
+  key.dataset.rawKey = field.key;
+  row.appendChild(key);
+
+  const val = document.createElement("div");
+  val.className = "doc-val";
+  val.appendChild(
+    buildValueChips(shot, section, field, value, locked, {
+      emptyLabel: t("empty.noItems"),
+      setValue,
+      datumKey,
+      onSelect
+    })
+  );
+  row.appendChild(val);
+
+  const acts = document.createElement("div");
+  acts.className = "doc-acts";
+  acts.appendChild(
+    docAction("eye", included, t("tree.toggleTip"), () => {
+      setFieldEnabled(shot, section.id, field.key, !included);
+      renderDoc();
+      renderTags();
+      renderJson();
+      persist(included ? t("msg.excluded") : t("msg.included"));
+    })
+  );
+  acts.appendChild(
+    docAction("lock", Boolean(shot.locks.field[fieldKey]), t("tree.lockTip"), () => {
+      shot.locks.field[fieldKey] = !shot.locks.field[fieldKey];
+      renderDoc();
+      renderTags();
+      renderJson();
+      persist(shot.locks.field[fieldKey] ? t("msg.locked") : t("msg.unlocked"));
+    })
+  );
+  row.insertBefore(acts, row.firstChild);
+
+  row.addEventListener("click", () => {
+    state.field = datumKey;
+    state.subjectIndex = Number((datumKey.split("#")[1] ?? 0)) || 0;
+    onSelect?.();
+    persistQuiet();
+    renderDoc();
+    renderTags();
+  });
+
+  return row;
 }
 
 /* one tab: hide toggle, lock toggle, name, admin edit/remove */
@@ -2155,7 +2485,7 @@ function buildFieldRow(section, field, shot) {
       })
     );
   }
-  row.appendChild(acts);
+  row.insertBefore(acts, row.firstChild);
 
   row.addEventListener("click", () => {
     state.field = fieldKey;
@@ -2181,13 +2511,16 @@ function buildValueChips(shot, section, field, rawValue, locked, opts = {}) {
       ? []
       : [String(rawValue)];
 
+  const write = (value) =>
+    opts.setValue ? opts.setValue(value) : setFieldValue(shot, section, field, value);
+
   const removeItem = (index) => {
     if (isMulti) {
       const next = [...items];
       next.splice(index, 1);
-      setFieldValue(shot, section, field, next);
+      write(next);
     } else {
-      setFieldValue(shot, section, field, "");
+      write("");
     }
     renderDoc();
     renderTags();
@@ -2357,7 +2690,7 @@ function buildSubjectsBlock(section, shot) {
           persist(shot.locks.field[fieldKey] ? t("msg.locked") : t("msg.unlocked"));
         })
       );
-      row.appendChild(acts);
+      row.insertBefore(acts, row.firstChild);
 
       row.addEventListener("click", () => {
         state.field = datumKey;
@@ -2556,12 +2889,33 @@ function setFieldEnabled(shot, sectionId, key, on) {
 
 function getFieldValue(shot, section, field) {
   if (section.type === "list") return shot.data[section.id] ?? [];
+  if (section.type === "ops") {
+    const block = shot.data[section.id] || {};
+    if (field.group === "integration") return block.integration?.[field.key] ?? "";
+    if (field.group === "preservation") return block.preservation?.[field.key] ?? [];
+    const index = state.subjectIndex ?? 0;
+    return block.operations?.[index]?.[field.key] ?? "";
+  }
   return shot.data[section.id]?.[field.key] ?? "";
 }
 
 function setFieldValue(shot, section, field, value) {
   if (section.type === "list") {
     shot.data[section.id] = value;
+    return;
+  }
+  if (section.type === "ops") {
+    const block = shot.data[section.id];
+    if (field.group === "integration") {
+      block.integration[field.key] = value;
+      return;
+    }
+    if (field.group === "preservation") {
+      block.preservation[field.key] = value;
+      return;
+    }
+    const index = state.subjectIndex ?? 0;
+    if (block.operations[index]) block.operations[index][field.key] = value;
     return;
   }
   shot.data[section.id][field.key] = value;
@@ -2678,6 +3032,44 @@ function buildJson(shot) {
       return;
     }
 
+    if (section.type === "ops") {
+      const block = d[id] || {};
+      const fields = section.fields.filter((f) => !f.group && isOn(id, f.key));
+      /* only the keys an operation actually uses (the yaml stays short) */
+      const ops = (block.operations || []).map((op) => {
+        const entry = {};
+        fields.forEach((f) => {
+          const raw = op[f.key];
+          if (raw === "" || raw === undefined || raw === null) return;
+          entry[f.key] = raw === "true" ? true : raw === "false" ? false : raw;
+        });
+        return entry;
+      }).filter((op) => Object.keys(op).some((k) => k !== "enabled"));
+      if (!ops.length) return;
+
+      const integration = {};
+      section.fields.filter((f) => f.group === "integration" && isOn(id, f.key)).forEach((f) => {
+        const v = block.integration?.[f.key];
+        if (v !== "" && v !== undefined && v !== null) integration[f.key] = v;
+      });
+
+      const preservation = {};
+      section.fields.filter((f) => f.group === "preservation" && isOn(id, f.key)).forEach((f) => {
+        const v = toStringArray(block.preservation?.[f.key]);
+        if (v.length) preservation[f.key] = v;
+      });
+
+      if (sectionGuard(id)) {
+        out.operations = ["[Preserve Original]"];
+        return;
+      }
+
+      out.operations = ops;
+      if (Object.keys(integration).length) out.global_integration = integration;
+      if (Object.keys(preservation).length) out.preservation = preservation;
+      return;
+    }
+
     const built = buildSection(section);
     if (!Object.keys(built).length) return;
     out[id] = sectionGuard(id) ? "[Preserve Original]" : built;
@@ -2691,13 +3083,36 @@ function buildJson(shot) {
   return out;
 }
 
+const INPAINT_ACTION_PRESETS = ["replace", "add", "remove", "modify"];
+
 /* ── language warning ─────────────────────────────────── */
 
 /* ── factories ────────────────────────────────────────── */
 
+function opsFields(section, group) {
+  return section.fields.filter((f) => (group ? f.group === group : !f.group));
+}
+
+function blankOperation() {
+  const out = {};
+  const section = SCHEMA.find((s) => s.id === "inpaint");
+  (section?.fields || []).filter((f) => !f.group).forEach((f) => {
+    out[f.key] = f.type === "list" || f.type === "colors" ? [] : "";
+  });
+  out.enabled = "true";
+  return out;
+}
+
 function blankSectionData(id) {
   if (id === "subjects") return [blankSubject()];
   if (id === "exclude") return [];
+  if (id === "inpaint") {
+    return {
+      operations: [blankOperation()],
+      integration: { lighting: "", perspective_and_depth: "", realism: "" },
+      preservation: { keep_unchanged: [] }
+    };
+  }
 
   const section = SCHEMA.find((s) => s.id === id);
   const obj = {};
@@ -2869,6 +3284,44 @@ function normalizeShot(raw, fallbackName) {
     shot.data[section.id] = { ...(shot.data[section.id] || {}), ...clean };
   });
 
+  /* the inpaint block (operations + integration + preservation) */
+  {
+    const inpaintSection = SCHEMA.find((s) => s.id === "inpaint" && s.type === "ops");
+    if (inpaintSection) {
+      const src_ops = src.operations ?? src.inpaint?.operations;
+      const block = shot.data.inpaint || (shot.data.inpaint = { operations: [], integration: {}, preservation: {} });
+
+      if (Array.isArray(src_ops)) {
+        block.operations = src_ops.map((raw) => {
+          const op = blankOperation();
+          if (raw && typeof raw === "object") {
+            inpaintSection.fields.filter((f) => !f.group).forEach((f) => {
+              if (raw[f.key] === undefined) return;
+              const v = raw[f.key];
+              op[f.key] = f.type === "list" ? toStringArray(v) : v === null || v === undefined ? "" : String(v);
+            });
+          }
+          return op;
+        });
+        if (!block.operations.length) block.operations = [blankOperation()];
+      }
+
+      const gi = src.global_integration || src.inpaint?.integration || src.inpaint?.global_integration;
+      if (gi && typeof gi === "object") {
+        inpaintSection.fields.filter((f) => f.group === "integration").forEach((f) => {
+          if (gi[f.key] !== undefined) block.integration[f.key] = String(gi[f.key] ?? "");
+        });
+      }
+
+      const pres = src.preservation || src.inpaint?.preservation;
+      if (pres && typeof pres === "object") {
+        inpaintSection.fields.filter((f) => f.group === "preservation").forEach((f) => {
+          block.preservation[f.key] = toStringArray(pres[f.key]);
+        });
+      }
+    }
+  }
+
   const general = readSection("general", ["category", "building_type", "design_style"]);
   if (general) shot.data.general = { ...shot.data.general, ...general };
 
@@ -2972,7 +3425,9 @@ function normalizeShot(raw, fallbackName) {
       const present =
         s.id === "style"
           ? [src.style, src.style, src.rendering].some((b) => b !== undefined && b !== null)
-          : block !== undefined && block !== null;
+          : s.type === "ops"
+            ? Array.isArray(src.operations) || (block !== undefined && block !== null)
+            : block !== undefined && block !== null;
       shot.enabled[s.id] = present;
     });
   }
@@ -3112,7 +3567,10 @@ function parseYaml(text) {
   const indentOf = (line) => line.match(/^ */)[0].length;
 
   const parseScalar = (raw) => {
-    const v = raw.trim();
+    /* drop a trailing " # comment" on unquoted scalars */
+    const v = raw
+      .replace(/\s+#.*$/, "")
+      .trim();
     if (v === "" || v === '""') return "";
     if (v === "[]") return [];
     if (v === "{}") return {};
