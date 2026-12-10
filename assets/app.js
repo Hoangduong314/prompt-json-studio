@@ -237,6 +237,18 @@ const I18N = {
     "btn.import": "Import",
     "btn.prompt": "RePrompt",
     "btn.prompt.title": "Copy the opening instruction followed by the blank field skeleton",
+    "tabs.addTitle": "New tab",
+    "tabs.addNote": "The tab is a top-level section of the YAML.",
+    "tabs.key": "Key",
+    "tabs.name": "Tab name",
+    "tabs.addTip": "Add a tab",
+    "tabs.removeTip": "Remove this tab",
+    "tabs.confirmRemove": "Remove the tab",
+    "tabs.removed": "Tab removed.",
+    "tabs.added": "Tab added.",
+    "tabs.needKey": "The key is required.",
+    "tabs.keyLetter": "The key must start with a letter.",
+    "tabs.keyTaken": "The key is already used:",
     "fields.title": "Section fields",
     "fields.note": "Add, rename or remove the keys of this section. Applies to every shot.",
     "fields.addRow": "Add field",
@@ -433,6 +445,18 @@ const I18N = {
     "btn.import": "Nhập tệp",
     "btn.prompt": "RePrompt",
     "btn.prompt.title": "Chép câu lệnh mở đầu kèm bộ khung tên các trường",
+    "tabs.addTitle": "Tab mới",
+    "tabs.addNote": "Tab là một mục cấp cao trong YAML.",
+    "tabs.key": "Khoá",
+    "tabs.name": "Tên tab",
+    "tabs.addTip": "Thêm tab",
+    "tabs.removeTip": "Xoá tab này",
+    "tabs.confirmRemove": "Xoá tab",
+    "tabs.removed": "Đã xoá tab.",
+    "tabs.added": "Đã thêm tab.",
+    "tabs.needKey": "Cần nhập khoá.",
+    "tabs.keyLetter": "Khoá phải bắt đầu bằng chữ cái.",
+    "tabs.keyTaken": "Khoá đã tồn tại:",
     "fields.title": "Các trường của mục",
     "fields.note": "Thêm, đổi tên hoặc bỏ các khoá của mục này. Áp dụng cho mọi shot.",
     "fields.addRow": "Thêm trường",
@@ -579,7 +603,7 @@ const I18N = {
   }
 };
 
-const state = { shots: [], activeId: null, tab: "subjects", field: null, subjectIndex: 0, collapsed: {}, lang: "en" };
+const state = { shots: [], activeId: null, tab: "subjects", secTab: null, field: null, subjectIndex: 0, collapsed: {}, lang: "en" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
@@ -594,14 +618,15 @@ function t(key) {
 
 document.addEventListener("DOMContentLoaded", () => {
   cacheElements();
+  applySchemaOverrides(); // the saved layout defines the sections shots are built from
   bindToolbar();
   bindLangSwitch();
   bindTagPanel();
   loadState();
   loadRole();
-  applySchemaOverrides();
   bindRole();
   bindFieldEditor();
+  bindSectionGate();
   applyI18n();
   applyRole();
 });
@@ -614,7 +639,8 @@ function cacheElements() {
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
-    "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle"
+    "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
+    "docTabs", "secGate", "secForm", "secKey", "secName", "secError", "secCancel"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
 
@@ -780,7 +806,7 @@ let fieldEditing = null; // section id currently open in the dialog
 
 function openFieldEditor(section) {
   fieldEditing = section.id;
-  el.fieldGateTitle.textContent = `${t("fields.title")} · ${t(`sec.${section.id}`)}`;
+  el.fieldGateTitle.textContent = `${t("fields.title")} · ${secLabel(section)}`;
   el.fieldRows.innerHTML = "";
   fieldsOf(section).forEach((entry) => el.fieldRows.appendChild(fieldEditorRow(entry)));
   el.fieldGate.classList.remove("is-hidden");
@@ -875,6 +901,54 @@ function reconcileFieldData(sectionId, fields) {
   });
 }
 
+/* ── add a new top-level section (admin) ─────────────── */
+
+function openSectionGate() {
+  el.secKey.value = "";
+  el.secName.value = "";
+  el.secError.classList.add("is-hidden");
+  el.secGate.classList.remove("is-hidden");
+  el.secKey.focus();
+}
+
+function bindSectionGate() {
+  if (!el.secGate) return;
+
+  el.secCancel.addEventListener("click", () => el.secGate.classList.add("is-hidden"));
+  el.secGate.addEventListener("click", (event) => {
+    if (event.target === el.secGate) el.secGate.classList.add("is-hidden");
+  });
+
+  el.secForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!guardEdit()) return;
+
+    const key = el.secKey.value.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+    const name = el.secName.value.trim() || key;
+    const fail = (msg) => {
+      el.secError.textContent = msg;
+      el.secError.classList.remove("is-hidden");
+    };
+
+    if (!key) return fail(t("tabs.needKey"));
+    if (!/^[a-z]/.test(key)) return fail(t("tabs.keyLetter"));
+    if (SCHEMA.some((sec) => sec.id === key)) return fail(`${t("tabs.keyTaken")} ${key}`);
+
+    SCHEMA.push({ id: key, name, fields: [{ key: "value", type: "text", label: name, ph: name }] });
+
+    state.shots.forEach((shot) => {
+      shot.data[key] = { value: "" };
+      shot.enabled[key] = true;
+    });
+
+    state.secTab = key;
+    persistSchema();
+    el.secGate.classList.add("is-hidden");
+    renderAll();
+    persist(t("tabs.added"));
+  });
+}
+
 function bindFieldEditor() {
   if (!el.fieldAddRow) return;
 
@@ -917,10 +991,8 @@ function bindFieldEditor() {
     if (!section) return;
     section.fields = rows.map(toSchemaField);
 
-    const map = loadSchemaOverrides();
-    map[fieldEditing] = rows;
-    saveSchemaOverrides(map);
     reconcileFieldData(fieldEditing, rows);
+    persistSchema();
 
     el.fieldGate.classList.add("is-hidden");
     setStatus(t("fields.saved"));
@@ -992,8 +1064,9 @@ const ROLE_KEY = "prompt-json-studio-role";
 const INSTRUCTION_KEY = "prompt-json-studio-instruction";
 const SCHEMA_KEY = "prompt-json-studio-schema-v1";
 
-/* Admin-owned field layout. Stored per section as a list of
-   { key, name, type, rows?, span? } and applied over SCHEMA at boot. */
+/* Admin-owned layout: the whole list of sections and their fields. Stored as
+   { sections: [ { id, name?, type?, fields:[ {key,name,type,rows?,span?} ] } ] }
+   A legacy map { sectionId: [fields] } is still accepted. */
 function loadSchemaOverrides() {
   try {
     const raw = JSON.parse(localStorage.getItem(SCHEMA_KEY) || "null");
@@ -1028,9 +1101,42 @@ function toSchemaField(entry) {
   return field;
 }
 
-/* apply saved layouts, dropping sections whose keys no longer exist */
+/* the label of a section: a stored custom name, else the built-in i18n key */
+function secLabel(section) {
+  return section.name || t(`sec.${section.id}`);
+}
+
+function buildSections(saved) {
+  const out = [];
+  saved.forEach((entry) => {
+    if (!entry || typeof entry.id !== "string" || !entry.id.trim()) return;
+    const base = SCHEMA.find((s) => s.id === entry.id);
+    const fields = (entry.fields || [])
+      .filter((f) => f && typeof f.key === "string" && f.key.trim())
+      .map(toSchemaField);
+    if (!fields.length) return;
+    const section = { id: entry.id, fields };
+    if (base?.type) section.type = base.type;
+    if (entry.type) section.type = entry.type;
+    if (base?.alwaysEmitted) section.alwaysEmitted = true;
+    if (entry.name) section.name = entry.name;
+    out.push(section);
+  });
+  return out;
+}
+
+/* apply the saved layout: sections may be added, renamed, reordered or removed */
 function applySchemaOverrides() {
   const map = loadSchemaOverrides();
+  if (Array.isArray(map.sections) && map.sections.length) {
+    const next = buildSections(map.sections);
+    if (next.length) {
+      SCHEMA.length = 0;
+      next.forEach((s) => SCHEMA.push(s));
+      return;
+    }
+  }
+  /* legacy: { sectionId: [fields] } */
   SCHEMA.forEach((section) => {
     const saved = map[section.id];
     if (!Array.isArray(saved) || !saved.length) return;
@@ -1039,6 +1145,16 @@ function applySchemaOverrides() {
       .map(toSchemaField);
     if (fields.length) section.fields = fields;
   });
+}
+
+function persistSchema() {
+  const sections = SCHEMA.map((s) => {
+    const entry = { id: s.id, fields: fieldsOf(s) };
+    if (s.name) entry.name = s.name;
+    if (s.type) entry.type = s.type;
+    return entry;
+  });
+  saveSchemaOverrides({ sections });
 }
 const DEFAULT_INSTRUCTION =
   "Tạo prompt chi tiết theo cấu trúc yaml sau để render bức ảnh sau:";
@@ -1653,6 +1769,7 @@ function bindToolbar() {
     state.shots = defaultShots();
     state.activeId = state.shots[0].id;
     state.tab = "subjects";
+    state.secTab = SCHEMA[0]?.id ?? null;
     state.field = null;
     renderAll();
     persist(t("msg.reset"));
@@ -1703,18 +1820,19 @@ function structureText(shot) {
   if (title) lines.push(`name:`);
 
   SCHEMA.forEach((section) => {
-    if (section.id !== "subjects" && section.id !== "exclude" && !shot.enabled[section.id]) return;
+    if (!secEnabled(shot, section.id)) return;
 
-    if (section.id === "subjects") {
-      const keys = section.fields.filter((f) => fieldEnabled(shot, "subjects", f.key)).map((f) => f.key);
+    if (section.type === "subjects") {
+      const keys = section.fields.filter((f) => fieldEnabled(shot, section.id, f.key)).map((f) => f.key);
       if (!keys.length) return;
-      lines.push("subjects:");
+      lines.push(`${section.id}:`);
       keys.forEach((k, i) => lines.push(`${i === 0 ? "  - " : "    "}${k}:`));
       return;
     }
 
-    if (section.id === "exclude") {
-      if (fieldEnabled(shot, "exclude", "exclude")) lines.push("exclude:");
+    if (section.type === "list") {
+      const field = section.fields[0];
+      if (field && fieldEnabled(shot, section.id, field.key)) lines.push(`${section.id}:`);
       return;
     }
 
@@ -1770,6 +1888,7 @@ function loadState() {
     state.shots = saved.shots.map((s) => normalizeShot(s, ""));
     state.activeId = saved.activeId ?? state.shots[0].id;
     state.tab = saved.tab || "subjects";
+    state.secTab = saved.secTab || null;
     state.field = saved.field || null;
     state.collapsed = saved.collapsed && typeof saved.collapsed === "object" ? saved.collapsed : {};
     state.lang = saved.lang === "vi" ? "vi" : "en";
@@ -1794,6 +1913,7 @@ function persistQuiet() {
         shots: state.shots,
         activeId: state.activeId,
         tab: state.tab,
+        secTab: state.secTab,
         field: state.field,
         collapsed: state.collapsed,
         lang: state.lang
@@ -1839,98 +1959,55 @@ function renderAll() {
 function renderDoc() {
   const shot = activeShot();
   el.doc.innerHTML = "";
+  el.docTabs.innerHTML = "";
 
   if (!shot) return;
 
-  SCHEMA.forEach((section) => {
-    el.doc.appendChild(buildSectionBlock(section, shot));
-  });
+  /* the tab bar replaces the old stacked section headers */
+  if (!SCHEMA.some((s) => s.id === state.secTab)) state.secTab = SCHEMA[0]?.id ?? null;
+
+  SCHEMA.forEach((section) => el.docTabs.appendChild(buildTab(section, shot)));
+  if (isAdmin()) el.docTabs.appendChild(buildTabAdd());
+
+  const section = SCHEMA.find((s) => s.id === state.secTab);
+  if (!section) return;
+
+  const panel = document.createElement("div");
+  panel.className = "doc-sec";
+  if (!secEnabled(shot, section.id)) panel.classList.add("is-off");
+  if (section.lockable !== false && shot.locks.section[section.id]) panel.classList.add("is-locked");
+
+  const body = document.createElement("div");
+  body.className = "doc-body";
+  if (section.type === "subjects") body.appendChild(buildSubjectsBlock(section, shot));
+  else section.fields.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+  panel.appendChild(body);
+  el.doc.appendChild(panel);
 }
 
-function buildSectionBlock(section, shot) {
-  const block = document.createElement("div");
-  block.className = section.flat ? "doc-sec doc-sec--flat" : "doc-sec";
+/* one tab: hide toggle, lock toggle, name, admin edit/remove */
+function buildTab(section, shot) {
+  const tab = document.createElement("div");
+  tab.className = "doc-tab";
+  tab.dataset.tab = section.id;
+  if (section.id === state.secTab) tab.classList.add("is-active");
+  if (!secEnabled(shot, section.id)) tab.classList.add("is-off");
+  if (section.lockable !== false && shot.locks.section[section.id]) tab.classList.add("is-locked");
 
-  /* flat sections (the shot's own identity/settings) have no "meta:" header —
-     their keys are top-level in the exported document, so show them that way */
-  if (section.flat) {
-    const body = document.createElement("div");
-    body.className = "doc-body";
-    section.fields.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
-    block.appendChild(body);
-    return block;
-  }
-
-  const secOn = section.alwaysEmitted ? true : Boolean(shot.enabled[section.id]);
-  const secLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
-  const collapsed = Boolean(state.collapsed[section.id]);
-
-  if (!secOn) block.classList.add("is-off");
-  if (secLocked) block.classList.add("is-locked");
-
-  const head = document.createElement("div");
-  head.className = "doc-row doc-row--sec";
-  head.dataset.section = section.id;
-
-  const chev = document.createElement("button");
-  chev.type = "button";
-  chev.className = "doc-chev";
-  chev.setAttribute("aria-label", t("tree.expand"));
-  chev.textContent = collapsed ? "▸" : "▾";
-  chev.addEventListener("click", (event) => {
-    event.stopPropagation();
-    state.collapsed[section.id] = !collapsed;
-    persistQuiet();
-    renderDoc();
-  });
-  head.appendChild(chev);
-
-  const key = document.createElement("span");
-  key.className = "doc-key doc-key--sec";
-  key.textContent = `${t(`sec.${section.id}`)}:`;
-  key.title = `${section.id} — ${t(`sec.${section.id}`)}`;
-  key.dataset.rawKey = section.id;
-  head.appendChild(key);
-
-  if (section.alwaysEmitted) {
-    const badge = document.createElement("span");
-    badge.className = "doc-badge";
-    badge.textContent = t("tree.always");
-    head.appendChild(badge);
-  }
-
-  /* admin adds / renames / removes the keys of this section */
-  if (section.type !== "list") {
-    const fieldsBtn = document.createElement("button");
-    fieldsBtn.type = "button";
-    fieldsBtn.className = "doc-act doc-act--fields";
-    fieldsBtn.innerHTML = "&#8943;";
-    fieldsBtn.title = t("fields.openTip");
-    fieldsBtn.setAttribute("aria-label", t("fields.openTip"));
-    fieldsBtn.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (!guardEdit()) return;
-      openFieldEditor(section);
-    });
-    head.appendChild(fieldsBtn);
-  }
-
-  const secActs = document.createElement("div");
-  secActs.className = "doc-acts";
   if (!section.alwaysEmitted) {
-    secActs.appendChild(
-      docAction("eye", secOn, t("tree.toggleTip"), () => {
-        shot.enabled[section.id] = !shot.enabled[section.id];
+    tab.appendChild(
+      docAction("eye", secEnabled(shot, section.id), t("tree.toggleTip"), () => {
+        shot.enabled[section.id] = !secEnabled(shot, section.id);
         renderDoc();
         renderJson();
-        persist(shot.enabled[section.id] ? t("msg.included") : t("msg.excluded"));
+        persist(secEnabled(shot, section.id) ? t("msg.included") : t("msg.excluded"));
       })
     );
   }
 
   if (section.lockable !== false) {
-    secActs.appendChild(
-      docAction("lock", secLocked, t("tree.lockTip"), () => {
+    tab.appendChild(
+      docAction("lock", Boolean(shot.locks.section[section.id]), t("tree.lockTip"), () => {
         shot.locks.section[section.id] = !shot.locks.section[section.id];
         renderDoc();
         renderJson();
@@ -1938,22 +2015,75 @@ function buildSectionBlock(section, shot) {
       })
     );
   }
-  head.appendChild(secActs);
 
-  block.appendChild(head);
+  const label = document.createElement("button");
+  label.type = "button";
+  label.className = "doc-tab__label";
+  label.textContent = secLabel(section);
+  label.title = `${section.id} — ${secLabel(section)}`;
+  label.addEventListener("click", () => {
+    state.secTab = section.id;
+    if (section.type === "subjects") state.tab = section.id;
+    persistQuiet();
+    renderDoc();
+    renderTags();
+  });
+  tab.appendChild(label);
 
-  if (!collapsed) {
-    const body = document.createElement("div");
-    body.className = "doc-body";
-    if (section.type === "subjects") {
-      body.appendChild(buildSubjectsBlock(section, shot));
-    } else {
-      section.fields.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+  if (isAdmin()) {
+    const menu = document.createElement("button");
+    menu.type = "button";
+    menu.className = "doc-tab__more";
+    menu.innerHTML = "&#8943;";
+    menu.title = t("fields.openTip");
+    menu.setAttribute("aria-label", t("fields.openTip"));
+    menu.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (!guardEdit()) return;
+      openFieldEditor(section);
+    });
+    tab.appendChild(menu);
+
+    if (SCHEMA.length > 1) {
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "doc-tab__del";
+      del.innerHTML = "&times;";
+      del.title = t("tabs.removeTip");
+      del.setAttribute("aria-label", t("tabs.removeTip"));
+      del.addEventListener("click", (event) => {
+        event.stopPropagation();
+        if (!guardEdit()) return;
+        if (!confirm(`${t("tabs.confirmRemove")} "${secLabel(section)}"?`)) return;
+        const at = SCHEMA.findIndex((x) => x.id === section.id);
+        if (at < 0) return;
+        SCHEMA.splice(at, 1);
+        state.shots.forEach((sh) => {
+          delete sh.data[section.id];
+          delete sh.enabled[section.id];
+          delete sh.locks.section[section.id];
+        });
+        if (state.secTab === section.id) state.secTab = SCHEMA[0]?.id ?? null;
+        persistSchema();
+        renderAll();
+        persist(t("tabs.removed"));
+      });
+      tab.appendChild(del);
     }
-    block.appendChild(body);
   }
 
-  return block;
+  return tab;
+}
+
+function buildTabAdd() {
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = "doc-tab doc-tab--add";
+  add.textContent = "+";
+  add.title = t("tabs.addTip");
+  add.setAttribute("aria-label", t("tabs.addTip"));
+  add.addEventListener("click", () => openSectionGate());
+  return add;
 }
 
 function docAction(kind, active, title, onClick) {
@@ -2409,6 +2539,10 @@ function renderShotList() {
 const EYE_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3 3.6"/><path d="M6.2 7.4A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.2-.9"/></svg>';
 
+function secEnabled(shot, sectionId) {
+  return shot.enabled[sectionId] !== false;
+}
+
 function fieldEnabled(shot, sectionId, key) {
   return shot.fields[`${sectionId}.${key}`] !== false;
 }
@@ -2492,20 +2626,19 @@ function buildJson(shot) {
   const isOn = (sectionId, fieldKey) => fieldEnabled(shot, sectionId, fieldKey);
 
   /* Build one section object, dropping keys the user switched off. */
-  const buildSection = (sectionId) => {
-    const section = SCHEMA.find((s) => s.id === sectionId);
+  const buildSection = (section) => {
     const out = {};
     section.fields.forEach((field) => {
-      if (!isOn(sectionId, field.key)) return;
-      let value = d[sectionId][field.key];
+      if (!isOn(section.id, field.key)) return;
+      let value = d[section.id]?.[field.key];
       if (field.type === "number") {
         value = num(value);
       } else if (field.type === "colors") {
-        value = shot.locks.section[sectionId]
+        value = shot.locks.section[section.id]
           ? value
           : (value || []).map((hex) => ({ hex: normalizeHex(hex) || hex, name: nearestColorName(hex) || "" }));
       }
-      out[field.key] = guard(value, sectionId, field.key);
+      out[field.key] = guard(value, section.id, field.key);
     });
     return out;
   };
@@ -2521,43 +2654,34 @@ function buildJson(shot) {
   const title = (d.meta?.name || "").trim();
   if (title) out.name = title;
 
+  SCHEMA.forEach((section) => {
+    if (!secEnabled(shot, section.id)) return;
+    const id = section.id;
 
-  if (shot.enabled.general) {
-    out.general = sectionGuard("general") ? "[Preserve Original]" : buildSection("general");
-  }
-
-  if (shot.enabled.subjects) {
-    const fieldsOn = SCHEMA.find((s) => s.id === "subjects").fields.filter((f) =>
-      isOn("subjects", f.key)
-    );
-    out.subjects = sectionGuard("subjects")
-      ? ["[Preserve Original]"]
-      : d.subjects.map((s) => {
-          const entry = {};
-          fieldsOn.forEach((f) => (entry[f.key] = s[f.key]));
-          return entry;
-        });
-  }
-
-  ["environment", "camera", "lighting", "style"].forEach((id) => {
-    if (!shot.enabled[id]) return;
-    out[id] = sectionGuard(id) ? "[Preserve Original]" : buildSection(id);
-  });
-
-  if (shot.enabled.exclude) {
-    if (isOn("exclude", "exclude")) {
-      out.exclude = sectionGuard("exclude") ? ["[Preserve Original]"] : [...d.exclude].map(withNoTag);
+    if (section.type === "subjects") {
+      const fieldsOn = section.fields.filter((f) => isOn(id, f.key));
+      if (!fieldsOn.length) return;
+      out[id] = sectionGuard(id)
+        ? ["[Preserve Original]"]
+        : (d[id] || []).map((s) => {
+            const entry = {};
+            fieldsOn.forEach((f) => (entry[f.key] = s[f.key] ?? ""));
+            return entry;
+          });
+      return;
     }
-  }
 
-  if (shot.enabled.other) {
-    const otherOn = (k) => isOn("other", k);
-    const other = {};
-    if (otherOn("text_in_image")) other.text_in_image = guard(d.other.text_in_image, "other", "text_in_image");
-    if (otherOn("references")) other.references = guard(d.other.references, "other", "references");
-    if (otherOn("notes")) other.notes = guard(d.other.notes, "other", "notes");
-    if (Object.keys(other).length) out.other = sectionGuard("other") ? "[Preserve Original]" : other;
-  }
+    if (section.type === "list") {
+      const field = section.fields[0];
+      if (!field || !isOn(id, field.key)) return;
+      out[id] = sectionGuard(id) ? ["[Preserve Original]"] : [...(d[id] || [])].map(withNoTag);
+      return;
+    }
+
+    const built = buildSection(section);
+    if (!Object.keys(built).length) return;
+    out[id] = sectionGuard(id) ? "[Preserve Original]" : built;
+  });
 
   if (preserve.length) {
     out.preserve = uniqueStrings(preserve);
@@ -2566,7 +2690,6 @@ function buildJson(shot) {
 
   return out;
 }
-
 
 /* ── language warning ─────────────────────────────────── */
 
@@ -2732,6 +2855,19 @@ function normalizeShot(raw, fallbackName) {
   const scene = readSection("scene", ["mood", "action"]);
   if (scene?.mood) shot.data.style.mood = scene.mood;
   var legacyAction = scene?.action || "";
+
+  /* sections the admin added are read by their own field list */
+  SCHEMA.forEach((section) => {
+    if (["general", "environment", "camera", "lighting", "style", "exclude", "other", "subjects"].includes(section.id)) return;
+    const block = src[section.id];
+    if (!block || typeof block !== "object" || Array.isArray(block)) return;
+    const clean = {};
+    section.fields.forEach((f) => {
+      if (block[f.key] === undefined) return;
+      clean[f.key] = f.type === "list" || f.type === "colors" ? toStringArray(block[f.key]) : String(block[f.key] ?? "");
+    });
+    shot.data[section.id] = { ...(shot.data[section.id] || {}), ...clean };
+  });
 
   const general = readSection("general", ["category", "building_type", "design_style"]);
   if (general) shot.data.general = { ...shot.data.general, ...general };

@@ -782,3 +782,93 @@ body[data-role="user"] .doc-act--fields { display: none; }
 @media (max-width: 560px) {
   .gate { padding: 12px; }
 }
+
+/* ── section tabs ─────────────────────────────────────── */
+.doc-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.08));
+}
+.doc-tabs::-webkit-scrollbar { display: none; }
+
+.doc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 2px;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-dim);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.doc-tab .doc-act { width: 24px; height: 24px; }
+.doc-tab .doc-act svg { width: 14px; height: 14px; }
+.doc-tab.is-active { background: var(--amber-dim, rgba(232, 176, 92, 0.12)); border-color: var(--amber-line, rgba(232, 176, 92, 0.45)); }
+.doc-tab.is-active .doc-tab__label { color: var(--text-hi); }
+.doc-tab.is-off .doc-tab__label { opacity: 0.45; text-decoration: line-through; }
+.doc-tab.is-locked { border-color: rgba(232, 176, 92, 0.22); }
+.doc-tab.is-locked .doc-tab__label { font-style: italic; }
+
+.doc-tab__label {
+  font-family: var(--ui);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  padding: 3px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.doc-tab__label:hover { color: var(--text-hi); }
+
+.doc-tab__more,
+.doc-tab__del {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1;
+}
+.doc-tab__more:hover { color: var(--amber); }
+.doc-tab__del:hover { color: #e07a6a; }
+
+.doc-tab--add {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--line, rgba(255,255,255,0.16));
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  border-radius: 7px;
+  font-size: 15px;
+  line-height: 1;
+}
+.doc-tab--add:hover { color: var(--amber); border-color: var(--amber-line, rgba(232,176,92,0.45)); }
+
+/* the single visible section keeps the old look */
+.doc-sec { padding: 10px 12px 18px; }
+
+/* on phones only the active tab shows its admin icons */
+@media (max-width: 640px) {
+  .doc-tab:not(.is-active) .doc-tab__more,
+  .doc-tab:not(.is-active) .doc-tab__del { display: none; }
+  .doc-tabs { padding: 6px 8px 0; gap: 2px; }
+  .doc-tab .doc-act { width: 22px; height: 22px; }
+}
