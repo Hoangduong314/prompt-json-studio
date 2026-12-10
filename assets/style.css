@@ -689,5 +689,96 @@ h1, h2, h3, p { margin: 0; }
 .btn--icon { padding: 0 8px; min-width: 30px; min-height: 34px; color: var(--text-dim); }
 .btn--icon:hover:not(:disabled) { color: var(--amber); border-color: var(--amber-dim); }
 body[data-role="user"] #promptEditBtn { display: none; }
-.gate-box--wide { width: min(620px, 94vw); }
+.gate-box--wide { width: min(700px, 100%); }
 .gate-box textarea.textarea { width: 100%; min-height: 92px; resize: vertical; line-height: 1.5; }
+
+/* ── split dropdown buttons (YAML / JSON) ────────────── */
+.toolbar { align-items: center; }
+.drop { position: relative; display: inline-flex; }
+.drop .drop-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  border-right: none;
+  padding-right: 10px;
+}
+.drop .drop-caret {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  padding: 0 7px;
+  min-width: 24px;
+  color: var(--text-dim);
+}
+.drop .drop-caret[aria-expanded="true"] { color: var(--amber); border-color: var(--amber-dim); }
+.drop-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 40;
+  min-width: 148px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.42);
+}
+.drop-menu.is-hidden { display: none; }
+.drop-item {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.drop-item:hover { background: var(--surface-2); color: var(--text); }
+.drop-item:first-child { color: var(--text); }
+
+/* import is a normal button that drives a hidden input */
+.visually-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* reset sits with Add shot, in the shots panel header */
+.col-head-actions { display: flex; align-items: center; gap: 5px; }
+
+/* ── section field editor ────────────────────────────── */
+.doc-act--fields { color: var(--text-faint); font-size: 14px; line-height: 1; }
+.doc-act--fields:hover { color: var(--amber); }
+body[data-role="user"] .doc-act--fields { display: none; }
+
+.field-rows { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; padding-right: 2px; }
+.field-row { display: flex; align-items: center; gap: 5px; }
+.field-row .field-key { flex: 0 0 176px; min-width: 0; font-size: 13px; font-family: var(--mono); }
+.field-row .field-name { flex: 1 1 auto; min-width: 104px; font-size: 13px; }
+.field-row .field-type { flex: 0 0 104px; font-size: 13px; }
+.field-remove { flex: 0 0 auto; }
+
+/* the field editor stacks into two lines per row on narrow screens */
+@media (max-width: 560px) {
+  .gate-box--wide { width: 100%; padding: 14px; }
+  .field-rows { max-height: 52vh; }
+  .field-row { flex-wrap: wrap; gap: 4px; }
+  .field-row .field-key { flex: 1 1 46%; font-size: 12.5px; }
+  .field-row .field-name { flex: 1 1 46%; min-width: 0; }
+  .field-row .field-type { flex: 1 1 46%; }
+  .field-row .field-remove { flex: 0 0 34px; min-height: 34px; }
+}
+
+/* the gate itself provides the page gutter; the box never exceeds it */
+.gate { box-sizing: border-box; }
+.gate-box { max-width: 100%; }
+@media (max-width: 560px) {
+  .gate { padding: 12px; }
+}

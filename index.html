@@ -43,27 +43,36 @@
             <button class="seg-btn" data-lang="en" type="button">EN</button>
             <button class="seg-btn" data-lang="vi" type="button">VI</button>
           </div>
-          <button class="btn" id="resetBtn" type="button" data-i18n="btn.reset" data-i18n-title="btn.reset.title">
-            Reset shots
-          </button>
-          <label class="btn" data-i18n-title="btn.import.title">
-            <span data-i18n="btn.import">Import</span>
-            <input id="importInput" type="file" accept=".json,.yaml,.yml,application/json" multiple />
-          </label>
-          <button class="btn" id="copyBtn" type="button" data-i18n="btn.copy" data-i18n-title="btn.copy.title">
-            Copy
-          </button>
-          <button class="btn" id="jsonBtn" type="button" data-i18n="btn.json" data-i18n-title="btn.json.title">
-            JSON
-          </button>
+          <div class="drop" id="yamlDrop">
+            <button class="btn drop-main" id="yamlBtn" type="button" data-i18n-title="btn.copy.title">
+              <span data-i18n="btn.yaml">YAML</span>
+            </button>
+            <button class="btn drop-caret" id="yamlCaret" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="YAML options">▾</button>
+            <div class="drop-menu is-hidden" id="yamlMenu" role="menu">
+              <button class="drop-item" type="button" data-act="copy" data-i18n="drop.copy">Copy</button>
+              <button class="drop-item" type="button" data-act="save" data-i18n="drop.save">Save as file</button>
+            </div>
+          </div>
+
+          <div class="drop" id="jsonDrop">
+            <button class="btn drop-main" id="jsonBtn" type="button" data-i18n-title="btn.json.title">
+              <span data-i18n="btn.json">JSON</span>
+            </button>
+            <button class="btn drop-caret" id="jsonCaret" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="JSON options">▾</button>
+            <div class="drop-menu is-hidden" id="jsonMenu" role="menu">
+              <button class="drop-item" type="button" data-act="copy" data-i18n="drop.copy">Copy</button>
+              <button class="drop-item" type="button" data-act="save" data-i18n="drop.save">Save as file</button>
+            </div>
+          </div>
+
+          <button class="btn" id="importBtn" type="button" data-i18n="btn.import" data-i18n-title="btn.import.title">Import</button>
+          <input id="importInput" type="file" class="visually-hidden" accept=".json,.yaml,.yml,application/json,text/plain" multiple />
+
           <button class="btn" id="promptBtn" type="button" data-i18n="btn.prompt" data-i18n-title="btn.prompt.title">
             Prompt
           </button>
           <button class="btn btn--icon" id="promptEditBtn" type="button" data-i18n-title="prompt.title" aria-label="Opening instruction">
             ✎
-          </button>
-          <button class="btn" id="downloadBtn" type="button" data-i18n="btn.download" data-i18n-title="btn.download.title">
-            Download
           </button>
         </div>
       </header>
@@ -74,7 +83,10 @@
         <aside class="col nav">
           <div class="col-head">
             <h2 data-i18n="col.shots">Shots</h2>
-            <button class="btn btn--sm" id="addShotBtn" type="button" data-i18n="btn.addShot">Add shot</button>
+            <div class="col-head-actions">
+              <button class="btn btn--sm" id="addShotBtn" type="button" data-i18n="btn.addShot">Add shot</button>
+              <button class="btn btn--sm" id="resetBtn" type="button" data-i18n="btn.reset" data-i18n-title="btn.reset.title">Reset</button>
+            </div>
           </div>
           <div class="col-body">
             <div class="frames" id="shotList"></div>
@@ -111,6 +123,19 @@
         <p class="status" id="statusText">—</p>
         <span class="status-tip" data-i18n="status.tip">Ctrl / ⌘ + S downloads</span>
       </footer>
+    </div>
+
+    <div class="gate is-hidden" id="fieldGate" role="dialog" aria-modal="true" aria-labelledby="fieldGateTitle">
+      <form class="gate-box gate-box--wide" id="fieldForm">
+        <h3 id="fieldGateTitle" data-i18n="fields.title">Fields</h3>
+        <p class="gate-note" data-i18n="fields.note">Add, rename or remove the keys of this section. Applies to every shot.</p>
+        <div class="field-rows" id="fieldRows"></div>
+        <button class="btn btn--sm" id="fieldAddRow" type="button" data-i18n="fields.addRow">Add field</button>
+        <div class="gate-actions">
+          <button class="btn btn--primary" id="fieldSave" type="submit" data-i18n="prompt.save">Save</button>
+          <button class="btn" id="fieldCancel" type="button" data-i18n="role.cancel">Cancel</button>
+        </div>
+      </form>
     </div>
 
     <div class="gate is-hidden" id="promptGate" role="dialog" aria-modal="true" aria-labelledby="promptGateTitle">

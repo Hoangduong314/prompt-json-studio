@@ -230,10 +230,24 @@ const I18N = {
     "btn.cancel": "Cancel",
     "col.output": "Output",
     "btn.reset": "Reset",
+    "btn.yaml": "YAML",
+    "drop.copy": "Copy",
+    "drop.save": "Save as file",
     "btn.reset.title": "Discard your edits and restore the built-in shots",
     "btn.import": "Import",
     "btn.prompt": "Prompt",
     "btn.prompt.title": "Copy the opening instruction followed by the whole YAML",
+    "fields.title": "Section fields",
+    "fields.note": "Add, rename or remove the keys of this section. Applies to every shot.",
+    "fields.addRow": "Add field",
+    "fields.openTip": "Edit the fields of this section",
+    "fields.namePh": "Display name",
+    "fields.typeText": "Text",
+    "fields.typeTextarea": "Long text",
+    "fields.typeList": "List",
+    "fields.saved": "Fields saved.",
+    "fields.needOne": "A section needs at least one field.",
+    "fields.duplicate": "Duplicate key:",
     "prompt.title": "Opening instruction",
     "prompt.note": "This line is written above the YAML whenever you copy or export the prompt. Admin only.",
     "prompt.save": "Save",
@@ -412,10 +426,24 @@ const I18N = {
     "btn.cancel": "Huỷ",
     "col.output": "Kết quả",
     "btn.reset": "Khôi phục",
+    "btn.yaml": "YAML",
+    "drop.copy": "Sao chép",
+    "drop.save": "Lưu thành tệp",
     "btn.reset.title": "Bỏ các thay đổi và khôi phục các shot có sẵn",
     "btn.import": "Nhập tệp",
     "btn.prompt": "Prompt",
     "btn.prompt.title": "Chép câu lệnh mở đầu kèm toàn bộ YAML",
+    "fields.title": "Các trường của mục",
+    "fields.note": "Thêm, đổi tên hoặc bỏ các khoá của mục này. Áp dụng cho mọi shot.",
+    "fields.addRow": "Thêm trường",
+    "fields.openTip": "Sửa các trường của mục này",
+    "fields.namePh": "Tên hiển thị",
+    "fields.typeText": "Chữ",
+    "fields.typeTextarea": "Đoạn văn",
+    "fields.typeList": "Danh sách",
+    "fields.saved": "Đã lưu các trường.",
+    "fields.needOne": "Một mục cần ít nhất một trường.",
+    "fields.duplicate": "Khoá bị trùng:",
     "prompt.title": "Câu lệnh mở đầu",
     "prompt.note": "Câu này được chèn lên trên YAML mỗi khi chép hoặc xuất prompt. Chỉ quản trị sửa được.",
     "prompt.save": "Lưu",
@@ -571,7 +599,9 @@ document.addEventListener("DOMContentLoaded", () => {
   bindTagPanel();
   loadState();
   loadRole();
+  applySchemaOverrides();
   bindRole();
+  bindFieldEditor();
   applyI18n();
   applyRole();
 });
@@ -579,10 +609,12 @@ document.addEventListener("DOMContentLoaded", () => {
 function cacheElements() {
   [
     "shotList", "statusText", "doc", "toast",
-    "addShotBtn", "resetBtn", "importInput", "copyBtn", "downloadBtn", "jsonBtn",
+    "addShotBtn", "resetBtn", "importInput", "importBtn", "yamlBtn", "yamlCaret", "yamlMenu",
+    "jsonBtn", "jsonCaret", "jsonMenu",
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn",
-    "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel"
+    "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
+    "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
 
@@ -742,6 +774,163 @@ function bindRole() {
   });
 }
 
+/* ── section field editor (admin) ─────────────────────── */
+
+let fieldEditing = null; // section id currently open in the dialog
+
+function openFieldEditor(section) {
+  fieldEditing = section.id;
+  el.fieldGateTitle.textContent = `${t("fields.title")} · ${t(`sec.${section.id}`)}`;
+  el.fieldRows.innerHTML = "";
+  fieldsOf(section).forEach((entry) => el.fieldRows.appendChild(fieldEditorRow(entry)));
+  el.fieldGate.classList.remove("is-hidden");
+  const first = el.fieldRows.querySelector("input");
+  if (first) {
+    first.focus();
+    first.select();
+  }
+}
+
+function fieldEditorRow(entry = { key: "", name: "", type: "text" }) {
+  const row = document.createElement("div");
+  row.className = "field-row";
+
+  const keyInput = document.createElement("input");
+  keyInput.className = "input field-key";
+  keyInput.value = entry.key;
+  keyInput.placeholder = "snake_case_key";
+  keyInput.spellcheck = false;
+
+  const nameInput = document.createElement("input");
+  nameInput.className = "input field-name";
+  nameInput.value = entry.name;
+  nameInput.placeholder = t("fields.namePh");
+
+  const typeSelect = document.createElement("select");
+  typeSelect.className = "input field-type";
+  [
+    ["text", t("fields.typeText")],
+    ["textarea", t("fields.typeTextarea")],
+    ["list", t("fields.typeList")]
+  ].forEach(([value, label]) => {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    typeSelect.appendChild(opt);
+  });
+  typeSelect.value = entry.type || "text";
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "btn btn--sm btn--danger field-remove";
+  remove.textContent = "✕";
+  remove.title = t("btn.remove");
+  remove.addEventListener("click", () => {
+    if (el.fieldRows.querySelectorAll(".field-row").length === 1) return;
+    row.remove();
+  });
+
+  row.append(keyInput, nameInput, typeSelect, remove);
+  return row;
+}
+
+function readFieldRows() {
+  return [...el.fieldRows.querySelectorAll(".field-row")].map((row) => {
+    const type = row.querySelector(".field-type").value;
+    const entry = {
+      key: row.querySelector(".field-key").value.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_"),
+      name: row.querySelector(".field-name").value.trim(),
+      type
+    };
+    if (type === "textarea") entry.rows = 2;
+    if (type === "list") entry.span = true;
+    return entry;
+  }).filter((e) => e.key);
+}
+
+/* drop or create the matching data slot on every shot */
+function reconcileFieldData(sectionId, fields) {
+  const keys = new Set(fields.map((f) => f.key));
+  state.shots.forEach((shot) => {
+    if (sectionId === "subjects") {
+      shot.data.subjects.forEach((subject) => {
+        Object.keys(subject).forEach((k) => {
+          if (!keys.has(k)) delete subject[k];
+        });
+        fields.forEach((f) => {
+          if (subject[f.key] === undefined) subject[f.key] = f.type === "list" ? [] : "";
+        });
+      });
+      return;
+    }
+    const block = shot.data[sectionId];
+    if (!block || typeof block !== "object") return;
+    Object.keys(block).forEach((k) => {
+      if (!keys.has(k)) delete block[k];
+    });
+    fields.forEach((f) => {
+      if (block[f.key] !== undefined) return;
+      block[f.key] = f.type === "list" || f.type === "colors" ? [] : "";
+    });
+  });
+}
+
+function bindFieldEditor() {
+  if (!el.fieldAddRow) return;
+
+  el.fieldAddRow.addEventListener("click", () => {
+    el.fieldRows.appendChild(fieldEditorRow());
+    const last = el.fieldRows.lastElementChild.querySelector("input");
+    if (last) last.focus();
+  });
+
+  el.fieldCancel.addEventListener("click", () => {
+    el.fieldGate.classList.add("is-hidden");
+    fieldEditing = null;
+  });
+
+  el.fieldGate.addEventListener("click", (event) => {
+    if (event.target === el.fieldGate) {
+      el.fieldGate.classList.add("is-hidden");
+      fieldEditing = null;
+    }
+  });
+
+  el.fieldForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!guardEdit() || !fieldEditing) return;
+    const rows = readFieldRows();
+    if (!rows.length) {
+      setStatus(t("fields.needOne"));
+      return;
+    }
+    const seen = new Set();
+    for (const r of rows) {
+      if (seen.has(r.key)) {
+        setStatus(`${t("fields.duplicate")} ${r.key}`);
+        return;
+      }
+      seen.add(r.key);
+    }
+
+    const section = SCHEMA.find((s) => s.id === fieldEditing);
+    if (!section) return;
+    section.fields = rows.map(toSchemaField);
+
+    const map = loadSchemaOverrides();
+    map[fieldEditing] = rows;
+    saveSchemaOverrides(map);
+    reconcileFieldData(fieldEditing, rows);
+
+    el.fieldGate.classList.add("is-hidden");
+    setStatus(t("fields.saved"));
+    fieldEditing = null;
+    renderAll();
+    persistQuiet();
+    saveCustomTags(loadCustomTags());
+  });
+}
+
 function bindTagPanel() {
   const commit = () => {
     if (!guardEdit()) return;
@@ -801,6 +990,56 @@ function bindTagPanel() {
 const CUSTOM_TAG_KEY = "prompt-json-studio-tags-v1";
 const ROLE_KEY = "prompt-json-studio-role";
 const INSTRUCTION_KEY = "prompt-json-studio-instruction";
+const SCHEMA_KEY = "prompt-json-studio-schema-v1";
+
+/* Admin-owned field layout. Stored per section as a list of
+   { key, name, type, rows?, span? } and applied over SCHEMA at boot. */
+function loadSchemaOverrides() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SCHEMA_KEY) || "null");
+    return raw && typeof raw === "object" ? raw : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveSchemaOverrides(map) {
+  try {
+    localStorage.setItem(SCHEMA_KEY, JSON.stringify(map));
+  } catch {
+    /* ignore */
+  }
+}
+
+function fieldsOf(section) {
+  return section.fields.map((f) => ({
+    key: f.key,
+    name: t(f.label),
+    type: f.type || "text",
+    rows: f.rows,
+    span: f.span
+  }));
+}
+
+function toSchemaField(entry) {
+  const field = { key: entry.key, type: entry.type || "text", label: entry.name, ph: entry.name };
+  if (entry.rows) field.rows = entry.rows;
+  if (entry.span) field.span = true;
+  return field;
+}
+
+/* apply saved layouts, dropping sections whose keys no longer exist */
+function applySchemaOverrides() {
+  const map = loadSchemaOverrides();
+  SCHEMA.forEach((section) => {
+    const saved = map[section.id];
+    if (!Array.isArray(saved) || !saved.length) return;
+    const fields = saved
+      .filter((f) => f && typeof f.key === "string" && f.key.trim())
+      .map(toSchemaField);
+    if (fields.length) section.fields = fields;
+  });
+}
 const DEFAULT_INSTRUCTION =
   "Tạo prompt chi tiết theo cấu trúc yaml sau để render bức ảnh sau:";
 
@@ -1300,33 +1539,8 @@ function bindToolbar() {
     persist(t("msg.addedShot"));
   });
 
-  el.copyBtn.addEventListener("click", async () => {
-    const shot = activeShot();
-    if (!shot) return;
-    const text = outputText(shot, "yaml");
-    try {
-      await navigator.clipboard.writeText(text);
-      toast(`${t("msg.copiedToast")} · YAML`);
-      setStatus(t("msg.copied"));
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      toast(ok ? `${t("msg.copiedToast")} · YAML` : t("msg.copyBlocked"));
-      setStatus(ok ? t("msg.copied") : t("msg.copyBlocked"));
-    }
-  });
-
-  /* copy the ready-to-paste prompt: opening instruction + full YAML structure */
-  el.promptBtn.addEventListener("click", async () => {
-    const shot = activeShot();
-    if (!shot) return;
-    const text = promptText(shot);
+  /* one clipboard helper for every copy path */
+  const copyText = async (text, label) => {
     let ok = true;
     try {
       await navigator.clipboard.writeText(text);
@@ -1340,56 +1554,64 @@ function bindToolbar() {
       ok = document.execCommand("copy");
       document.body.removeChild(ta);
     }
-    if (ok) {
-      toast(`${t("msg.copiedToast")} · ${t("btn.prompt")}`);
-      setStatus(t("msg.promptCopied"), { session: true });
-    } else {
-      toast(t("msg.copyBlocked"));
-      setStatus(t("msg.copyBlocked"));
-    }
-  });
-
-  /* admin edits the opening line */
-  const openPromptGate = () => {
-    el.promptText.value = loadInstruction();
-    el.promptGate.classList.remove("is-hidden");
-    el.promptText.focus();
-    el.promptText.select();
+    toast(ok ? `${t("msg.copiedToast")} · ${label}` : t("msg.copyBlocked"));
+    setStatus(ok ? `${t("msg.copied")} · ${label}` : t("msg.copyBlocked"));
+    return ok;
   };
 
-  el.promptEditBtn.addEventListener("click", () => {
-    if (!guardEdit()) return;
-    openPromptGate();
+  /* YAML / JSON: the main button copies (the default), the caret opens Save. */
+  const closeMenus = () => {
+    ["yaml", "json"].forEach((k) => {
+      const menu = k === "yaml" ? el.yamlMenu : el.jsonMenu;
+      const caret = k === "yaml" ? el.yamlCaret : el.jsonCaret;
+      menu.classList.add("is-hidden");
+      caret.setAttribute("aria-expanded", "false");
+    });
+  };
+
+  const wireDrop = (kind) => {
+    const menu = kind === "yaml" ? el.yamlMenu : el.jsonMenu;
+    const caret = kind === "yaml" ? el.yamlCaret : el.jsonCaret;
+    const main = kind === "yaml" ? el.yamlBtn : el.jsonBtn;
+
+    const run = async (act) => {
+      closeMenus();
+      if (act === "save") {
+        saveFile(kind);
+        return;
+      }
+      const shot = activeShot();
+      if (!shot) return;
+      await copyText(outputText(shot, kind), kind.toUpperCase());
+    };
+
+    main.addEventListener("click", () => run("copy"));
+    caret.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const open = menu.classList.contains("is-hidden");
+      closeMenus();
+      if (open) {
+        menu.classList.remove("is-hidden");
+        caret.setAttribute("aria-expanded", "true");
+      }
+    });
+    menu.querySelectorAll(".drop-item").forEach((item) => {
+      item.addEventListener("click", () => run(item.dataset.act));
+    });
+  };
+
+  wireDrop("yaml");
+  wireDrop("json");
+
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".drop")) closeMenus();
   });
 
-  el.promptCancel.addEventListener("click", () => el.promptGate.classList.add("is-hidden"));
-
-  el.promptForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (!guardEdit()) return;
-    saveInstruction(el.promptText.value.trim() || DEFAULT_INSTRUCTION);
-    el.promptGate.classList.add("is-hidden");
-    setStatus(t("msg.instructionSaved"));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMenus();
   });
 
-  el.promptGate.addEventListener("click", (event) => {
-    if (event.target === el.promptGate) el.promptGate.classList.add("is-hidden");
-  });
-
-  el.jsonBtn.addEventListener("click", () => {
-    const shot = activeShot();
-    if (!shot) return;
-    download(`${slugify(shot.data.meta.name || "prompt")}.json`, outputText(shot, "json"), "application/json");
-    setStatus(t("msg.jsonExported"));
-  });
-
-  el.downloadBtn.addEventListener("click", () => {
-    const shot = activeShot();
-    if (!shot) return;
-    const name = `${slugify(shot.data.meta.name || "prompt")}.yaml`;
-    download(name, outputText(shot, "yaml"), "text/yaml;charset=utf-8");
-    setStatus(`${t("msg.downloaded")} ${name}.`);
-  });
+  el.importBtn.addEventListener("click", () => el.importInput.click());
 
   el.resetBtn.addEventListener("click", () => {
     if (!guardEdit()) return;
@@ -1413,7 +1635,7 @@ function bindToolbar() {
     for (const file of files) {
       try {
         const text = await file.text();
-        const raw = /\.ya?ml$/i.test(file.name) ? parseYaml(text) : JSON.parse(text);
+        const raw = looksLikeJson(text) ? JSON.parse(text) : parseYaml(text);
         const rows = Array.isArray(raw) ? raw : [raw];
         rows.forEach((row) => imported.push(normalizeShot(row, stripExt(file.name))));
       } catch (error) {
@@ -1433,7 +1655,7 @@ function bindToolbar() {
   document.addEventListener("keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
       event.preventDefault();
-      el.downloadBtn.click();
+      saveFile("yaml");
     }
   });
 }
@@ -1443,6 +1665,25 @@ function promptText(shot) {
   const instruction = loadInstruction().trim();
   const body = toYaml(buildJson(shot));
   return instruction ? `${instruction}\n\n${body}` : body;
+}
+
+/* a .json saved as .txt or pasted YAML must still import correctly */
+function looksLikeJson(text) {
+  const head = String(text).trimStart()[0];
+  return head === "{" || head === "[";
+}
+
+function saveFile(format) {
+  const shot = activeShot();
+  if (!shot) return;
+  const base = slugify(shot.data.meta.name || "prompt");
+  if (format === "json") {
+    download(`${base}.json`, outputText(shot, "json"), "application/json");
+    setStatus(t("msg.jsonExported"));
+  } else {
+    download(`${base}.yaml`, outputText(shot, "yaml"), "text/yaml;charset=utf-8");
+    setStatus(`${t("msg.downloaded")} ${base}.yaml`);
+  }
 }
 
 function outputText(shot, format) {
@@ -1590,6 +1831,22 @@ function buildSectionBlock(section, shot) {
     badge.className = "doc-badge";
     badge.textContent = t("tree.always");
     head.appendChild(badge);
+  }
+
+  /* admin adds / renames / removes the keys of this section */
+  if (section.type !== "list") {
+    const fieldsBtn = document.createElement("button");
+    fieldsBtn.type = "button";
+    fieldsBtn.className = "doc-act doc-act--fields";
+    fieldsBtn.innerHTML = "&#8943;";
+    fieldsBtn.title = t("fields.openTip");
+    fieldsBtn.setAttribute("aria-label", t("fields.openTip"));
+    fieldsBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (!guardEdit()) return;
+      openFieldEditor(section);
+    });
+    head.appendChild(fieldsBtn);
   }
 
   const secActs = document.createElement("div");
