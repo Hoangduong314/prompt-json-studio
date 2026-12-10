@@ -11,7 +11,7 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 - A shot owns exactly one editable property, its **name**: click **✎** (or double-click the name) to rename in place, **✕** deletes, **Add shot** appends. Everything else about a shot is edited in the middle column.
 
 **Middle — the document**
-- The active shot as a YAML-like outline: `section:` headers with their `key: value` children, starting at **subjects**. The shot's name is the only root-level key, and it is set in the shots column.
+- The active shot as a YAML-like outline: `section:` headers with their `key: value` children, starting at **general** then **subjects**. Field names are shown in the UI language (Vietnamese labels in VI), with the raw `snake_case` key kept in each row's tooltip. The shot's name is the only root-level key, and it is set in the shots column.
 - Every value is a **chip**, including single-value keys. Each chip has an **×** to remove it — there are no input boxes inside the document.
 - Every row carries two small buttons on the right:
   - **eye** — include this key in the emitted prompt, or drop it.
