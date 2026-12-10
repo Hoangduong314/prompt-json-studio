@@ -95,7 +95,10 @@
 
         <!-- ── document tree ──────────────────────────── -->
         <section class="col editor">
-          <div class="sec-palette" id="secPalette"></div>
+          <div class="sec-tools">
+            <input class="input sec-tools__search" id="docSearch" type="search" placeholder="Search fields or tags" data-i18n-ph="search.ph" />
+            <button class="sec-tools__btn" id="collapseAllBtn" type="button">Collapse all</button>
+          </div>
           <div class="col-body">
             <div class="doc" id="doc"></div>
           </div>

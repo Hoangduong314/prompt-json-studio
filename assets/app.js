@@ -261,6 +261,7 @@ const I18N = {
     "tabs.layout": "Layout",
     "tabs.addTip": "Add section",
     "palette.title": "Default sections",
+    "search.ph": "Search fields or tags",
     "tree.collapseAll": "Collapse all",
     "tree.expandAll": "Expand all",
     "palette.fields": "fields",
@@ -517,6 +518,7 @@ const I18N = {
     "tabs.layout": "Bố cục",
     "tabs.addTip": "Thêm mục",
     "palette.title": "Mục mặc định",
+    "search.ph": "Tìm field hoặc tag",
     "tree.collapseAll": "Thu gọn tất cả",
     "tree.expandAll": "Mở tất cả",
     "palette.fields": "trường",
@@ -716,7 +718,7 @@ const I18N = {
   }
 };
 
-const state = { shots: [], activeId: null, tab: "subjects", secTab: null, field: null, subjectIndex: 0, collapsed: {}, lang: "en" };
+const state = { shots: [], activeId: null, tab: "subjects", secTab: null, field: null, subjectIndex: 0, collapsed: {}, lang: "en", search: "" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
@@ -753,7 +755,7 @@ function cacheElements() {
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
-    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "secPalette"
+    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
 
@@ -1910,6 +1912,23 @@ function bindToolbar() {
     if (event.target === el.promptGate) el.promptGate.classList.add("is-hidden");
   });
 
+  if (el.collapseAllBtn) {
+    el.collapseAllBtn.addEventListener("click", () => {
+      const next = !(SCHEMA.length > 0 && SCHEMA.every((sec) => state.collapsed[sec.id]));
+      SCHEMA.forEach((sec) => (state.collapsed[sec.id] = next));
+      persistQuiet();
+      renderPalette();
+      renderDoc();
+    });
+  }
+
+  if (el.docSearch) {
+    el.docSearch.addEventListener("input", () => {
+      state.search = el.docSearch.value.trim().toLowerCase();
+      renderDoc();
+    });
+  }
+
   el.importBtn.addEventListener("click", () => el.importInput.click());
 
   el.resetBtn.addEventListener("click", () => {
@@ -2082,41 +2101,20 @@ function toast(message) {
 
 /* ── render ───────────────────────────────────────────── */
 
+/* a row matches the search box when its key, its label or one of its chips does */
+function matchesSearch(shot, section, field, q) {
+  if (field.key.toLowerCase().includes(q)) return true;
+  if (String(t(field.label) || "").toLowerCase().includes(q)) return true;
+  const value = getFieldValue(shot, section, field);
+  const values = Array.isArray(value) ? value : [value];
+  return values.some((v) => String(v ?? "").toLowerCase().includes(q));
+}
+
 /* ── palette: the stock sections, so a deleted one can come back ── */
 
 function renderPalette() {
-  if (!el.secPalette) return;
-  el.secPalette.innerHTML = "";
-
-  const cap = document.createElement("span");
-  cap.className = "sec-palette__cap";
-  cap.textContent = t("palette.title");
-  el.secPalette.appendChild(cap);
-
-  const allCollapsed = SCHEMA.every((sec) => state.collapsed[sec.id]);
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.className = "sec-palette__toggle";
-  toggle.textContent = allCollapsed ? t("tree.expandAll") : t("tree.collapseAll");
-  toggle.title = toggle.textContent;
-  toggle.addEventListener("click", () => {
-    const next = !SCHEMA.every((sec) => state.collapsed[sec.id]);
-    SCHEMA.forEach((sec) => (state.collapsed[sec.id] = next));
-    persistQuiet();
-    renderPalette();
-    renderDoc();
-  });
-  DEFAULT_SECTIONS.forEach((def) => {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "sec-palette__chip";
-    chip.dataset.default = def.id;
-    chip.textContent = t(`sec.${def.id}`);
-    chip.title = `${def.id} · ${def.fields.length} ${t("palette.fields")}`;
-    chip.addEventListener("click", () => addDefaultSection(def.id));
-    el.secPalette.appendChild(chip);
-  });
-  el.secPalette.appendChild(toggle);
+  const allCollapsed = SCHEMA.length > 0 && SCHEMA.every((sec) => state.collapsed[sec.id]);
+  if (el.collapseAllBtn) el.collapseAllBtn.textContent = allCollapsed ? t("tree.expandAll") : t("tree.collapseAll");
 }
 
 function addDefaultSection(defId) {
@@ -2179,7 +2177,10 @@ function renderDoc() {
   el.doc.innerHTML = "";
   if (!shot) return;
 
-  SCHEMA.forEach((section) => el.doc.appendChild(buildSectionBlock(section, shot)));
+  SCHEMA.forEach((section) => {
+    const block = buildSectionBlock(section, shot);
+    if (block) el.doc.appendChild(block);
+  });
 
   const add = document.createElement("button");
   add.type = "button";
@@ -2187,6 +2188,32 @@ function renderDoc() {
   add.textContent = `+ ${t("tabs.addTip")}`;
   add.addEventListener("click", () => openSectionGate());
   el.doc.appendChild(add);
+
+  /* the stock sections live at the end of the tree: they are the thing you reach for after a delete */
+  el.doc.appendChild(buildPalette());
+}
+
+function buildPalette() {
+  const wrap = document.createElement("div");
+  wrap.className = "sec-palette";
+
+  const cap = document.createElement("span");
+  cap.className = "sec-palette__cap";
+  cap.textContent = t("palette.title");
+  wrap.appendChild(cap);
+
+  DEFAULT_SECTIONS.forEach((def) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "sec-palette__chip";
+    chip.dataset.default = def.id;
+    chip.textContent = t(`sec.${def.id}`);
+    chip.title = `${def.id} · ${def.fields.length} ${t("palette.fields")}`;
+    chip.addEventListener("click", () => addDefaultSection(def.id));
+    wrap.appendChild(chip);
+  });
+
+  return wrap;
 }
 
 /* one section in the tree: header (collapse, hide, lock, name, ⋯, ×) then body */
@@ -2197,7 +2224,7 @@ function buildSectionBlock(section, shot) {
 
   const secOn = section.alwaysEmitted ? true : secEnabled(shot, section.id);
   const secLocked = section.lockable !== false && Boolean(shot.locks.section[section.id]);
-  const collapsed = Boolean(state.collapsed[section.id]);
+  const collapsed = Boolean(state.collapsed[section.id]) && !state.search;
 
   if (!secOn) block.classList.add("is-off");
   if (secLocked) block.classList.add("is-locked");
@@ -2318,7 +2345,14 @@ function buildSectionBlock(section, shot) {
   if (!collapsed) {
     const body = document.createElement("div");
     body.className = "doc-body";
-    section.fields.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+    const q = state.search;
+    const visible = q
+      ? section.fields.filter((field) => matchesSearch(shot, section, field, q))
+      : section.fields;
+
+    if (q && !visible.length) return null;
+
+    visible.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
     block.appendChild(body);
   }
 

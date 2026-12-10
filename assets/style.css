@@ -885,13 +885,35 @@ body[data-role="user"] .doc-act--fields { display: none; }
 }
 
 /* ── stock-section palette above the tree ─────────────── */
+.sec-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.sec-tools__search { flex: 1 1 auto; min-width: 0; height: 30px; font-size: 13px; }
+.sec-tools__btn {
+  flex: 0 0 auto;
+  font-size: 12px;
+  line-height: 1;
+  padding: 8px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.sec-tools__btn:hover { color: var(--amber); border-color: var(--amber-dim); }
+
 .sec-palette {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--line-soft);
+  margin-top: 4px;
+  padding: 12px 2px 4px;
+  border-top: 1px dashed var(--line);
 }
 .sec-palette__cap {
   font-size: 10.5px;
@@ -920,15 +942,3 @@ body[data-role="user"] .doc-act--fields { display: none; }
 /* the border is part of the card, hover must not redraw it */
 .doc-sec:hover, .doc-sec:focus, .doc-sec:focus-within { border-color: var(--line); }
 .doc-sec--flat:hover { border: 0; }
-.sec-palette__toggle {
-  margin-left: auto;
-  font-size: 12px;
-  line-height: 1;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--text-faint);
-  cursor: pointer;
-}
-.sec-palette__toggle:hover { color: var(--amber); border-color: var(--amber-dim); }
