@@ -272,6 +272,9 @@ const I18N = {
     "fields.layout": "Layout",
     "fields.layoutSingle": "One group of fields",
     "fields.layoutCards": "Many groups (01, 02, …)",
+    "fields.layoutOps": "Many operations (inpaint)",
+    "fields.group": "Belongs to",
+    "fields.groupNone": "the operation",
     "fields.title": "Section fields",
     "fields.note": "Add, rename or remove the keys of this section. Applies to every shot.",
     "fields.addRow": "Add field",
@@ -515,6 +518,9 @@ const I18N = {
     "fields.layout": "Bố cục",
     "fields.layoutSingle": "Một nhóm trường",
     "fields.layoutCards": "Nhiều nhóm (01, 02, …)",
+    "fields.layoutOps": "Nhiều thao tác (inpaint)",
+    "fields.group": "Thuộc về",
+    "fields.groupNone": "thao tác",
     "fields.title": "Các trường của mục",
     "fields.note": "Thêm, đổi tên hoặc bỏ các khoá của mục này. Áp dụng cho mọi shot.",
     "fields.addRow": "Thêm trường",
@@ -902,9 +908,10 @@ function openFieldEditor(section) {
   el.fieldRows.innerHTML = "";
   if (el.fieldLayout) {
     el.fieldLayout.value = section.type === "cards" ? "cards" : section.type === "ops" ? "ops" : "single";
-    el.fieldLayout.disabled = section.type === "ops" || section.type === "subjects";
+    el.fieldLayout.disabled = section.type === "subjects" || section.id === "exclude";
   }
   fieldsOf(section).forEach((entry) => el.fieldRows.appendChild(fieldEditorRow(entry)));
+  syncGroupColumn();
   el.fieldGate.classList.remove("is-hidden");
   const first = el.fieldRows.querySelector("input");
   if (first) {
@@ -942,6 +949,23 @@ function fieldEditorRow(entry = { key: "", name: "", type: "text" }) {
   });
   typeSelect.value = entry.type || "text";
 
+  const groupSelect = document.createElement("select");
+  groupSelect.className = "input field-group";
+  [
+    ["", t("fields.groupNone")],
+    ["integration", t("inpaint.globalIntegration")],
+    ["preservation", t("inpaint.preservation")]
+  ].forEach(([value, label]) => {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    groupSelect.appendChild(opt);
+  });
+  groupSelect.value = entry.group || "";
+  groupSelect.title = t("fields.group");
+  groupSelect.addEventListener("change", syncGroupColumn);
+  groupSelect.addEventListener("input", syncGroupColumn);
+
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "btn btn--sm btn--danger field-remove";
@@ -952,11 +976,12 @@ function fieldEditorRow(entry = { key: "", name: "", type: "text" }) {
     row.remove();
   });
 
-  row.append(keyInput, nameInput, typeSelect, remove);
+  row.append(keyInput, nameInput, typeSelect, groupSelect, remove);
   return row;
 }
 
 function readFieldRows() {
+  const showGroup = el.fieldLayout && !el.fieldLayout.disabled && el.fieldLayout.value === "ops";
   return [...el.fieldRows.querySelectorAll(".field-row")].map((row) => {
     const type = row.querySelector(".field-type").value;
     const entry = {
@@ -966,33 +991,78 @@ function readFieldRows() {
     };
     if (type === "textarea") entry.rows = 2;
     if (type === "list") entry.span = true;
+    const group = row.querySelector(".field-group")?.value;
+    if (showGroup && group) entry.group = group;
     return entry;
   }).filter((e) => e.key);
 }
 
-/* switching a tab between one group and many (Subject 01, 02 …) */
+/* the "belongs to" column only matters when the tab is an operations tab */
+function syncGroupColumn() {
+  const show = el.fieldLayout && !el.fieldLayout.disabled && el.fieldLayout.value === "ops";
+  el.fieldRows.querySelectorAll(".field-group").forEach((sel) => {
+    sel.disabled = !show;
+    sel.style.display = show ? "" : "none";
+  });
+}
+
+/* switching a tab between one object, many cards (Subject 01, 02 …) and
+   many operations (the inpaint shape: operations + integration + preservation) */
 function convertSectionShape(section, fromType, toType) {
-  const fromCards = fromType === "cards";
-  const toCards = toType === "cards";
-  if (fromCards === toCards) return;
+  if (fromType === toType) return;
+
+  const plainFields = section.fields.filter((f) => !f.group);
+  const groupFields = (group) => section.fields.filter((f) => f.group === group);
 
   state.shots.forEach((shot) => {
     const block = shot.data[section.id];
-    if (toCards) {
-      shot.data[section.id] = [block && typeof block === "object" && !Array.isArray(block) ? block : {}];
+    const list = Array.isArray(block) ? block : [];
+    const object = block && typeof block === "object" && !Array.isArray(block) ? block : {};
+
+    if (toType === "cards") {
+      const first = fromType === "ops" ? list[0] || object.operations?.[0] || {} : object;
+      shot.data[section.id] = [first];
       return;
     }
-    const list = Array.isArray(block) ? block : [];
+
+    if (toType === "ops") {
+      const ops = fromType === "cards" ? list : [object];
+      const integration = {};
+      const preservation = {};
+      groupFields("integration").forEach((f) => (integration[f.key] = ""));
+      groupFields("preservation").forEach((f) => (preservation[f.key] = []));
+      shot.data[section.id] = {
+        operations: ops.map((op) => {
+          const entry = { ...op };
+          plainFields.forEach((f) => {
+            if (entry[f.key] === undefined) entry[f.key] = f.type === "list" || f.type === "colors" ? [] : "";
+          });
+          return entry;
+        }),
+        integration,
+        preservation
+      };
+      return;
+    }
+
+    /* back to a single group: first operation plus its integration/preservation */
     const merged = {};
-    section.fields.forEach((f) => {
-      if (f.type === "list" || f.type === "colors") {
-        const seen = [];
-        list.forEach((card) => toStringArray(card[f.key]).forEach((v) => !seen.includes(v) && seen.push(v)));
-        merged[f.key] = seen;
-      } else {
-        merged[f.key] = list.map((card) => card[f.key]).filter((v) => v !== "" && v !== undefined).join("; ");
-      }
-    });
+    if (fromType === "ops") {
+      const first = object.operations?.[0] || {};
+      plainFields.forEach((f) => (merged[f.key] = first[f.key] ?? (f.type === "list" ? [] : "")));
+      groupFields("integration").forEach((f) => (merged[f.key] = object.integration?.[f.key] ?? ""));
+      groupFields("preservation").forEach((f) => (merged[f.key] = object.preservation?.[f.key] ?? []));
+    } else {
+      plainFields.forEach((f) => {
+        if (f.type === "list" || f.type === "colors") {
+          const seen = [];
+          list.forEach((card) => toStringArray(card[f.key]).forEach((v) => !seen.includes(v) && seen.push(v)));
+          merged[f.key] = seen;
+        } else {
+          merged[f.key] = list.map((card) => card[f.key]).filter((v) => v !== "" && v !== undefined).join("; ");
+        }
+      });
+    }
     shot.data[section.id] = merged;
   });
 }
@@ -1012,8 +1082,8 @@ function reconcileFieldData(sectionId, fields) {
       });
       return;
     }
-    if (sectionId === "inpaint") return;
     const section = SCHEMA.find((s) => s.id === sectionId);
+    if (section && section.type === "ops") return; // operations tabs shape their own data
     const block = shot.data[sectionId];
 
     if (section && section.type === "cards") {
@@ -1075,13 +1145,25 @@ function bindSectionGate() {
     if (!/^[a-z]/.test(key)) return fail(t("tabs.keyLetter"));
     if (SCHEMA.some((sec) => sec.id === key)) return fail(`${t("tabs.keyTaken")} ${key}`);
 
-    const cards = el.secLayout && el.secLayout.value === "cards";
-    const section = { id: key, name, fields: [{ key: "value", type: "text", label: name, ph: name }] };
-    if (cards) section.type = "cards";
+    const layout = el.secLayout ? el.secLayout.value : "single";
+
+    /* an operations tab starts with a useful skeleton: action / target / details */
+    const fields = layout === "ops"
+      ? [
+          { key: "action", type: "text", label: "Action", ph: "replace / add / remove / modify" },
+          { key: "target", type: "text", span: true, label: "Target", ph: "what to change" },
+          { key: "details", type: "textarea", rows: 2, span: true, label: "Details", ph: "texture, scale, blending" },
+          { key: "lighting", type: "textarea", rows: 2, span: true, group: "integration", label: "Lighting", ph: "match the original light" },
+          { key: "keep_unchanged", type: "list", span: true, group: "preservation", label: "Keep unchanged", ph: "faces, composition" }
+        ]
+      : [{ key: "value", type: "text", label: name, ph: name }];
+
+    const section = { id: key, name, fields };
+    if (layout === "cards" || layout === "ops") section.type = layout;
     SCHEMA.push(section);
 
     state.shots.forEach((shot) => {
-      shot.data[key] = cards ? [{ value: "" }] : { value: "" };
+      shot.data[key] = blankSectionData(key);
       shot.enabled[key] = true;
     });
 
@@ -1101,6 +1183,8 @@ function bindFieldEditor() {
     const last = el.fieldRows.lastElementChild.querySelector("input");
     if (last) last.focus();
   });
+
+  if (el.fieldLayout) el.fieldLayout.addEventListener("change", syncGroupColumn);
 
   el.fieldCancel.addEventListener("click", () => {
     el.fieldGate.classList.add("is-hidden");
@@ -1137,7 +1221,8 @@ function bindFieldEditor() {
     const layout = el.fieldLayout && !el.fieldLayout.disabled ? el.fieldLayout.value : null;
     const previousType = section.type || "single";
     if (layout) {
-      if (layout === "cards") section.type = "cards";
+      if (layout === "ops") section.type = "ops";
+      else if (layout === "cards") section.type = "cards";
       else delete section.type; // "single"
       convertSectionShape(section, previousType, layout);
     }
@@ -2048,20 +2133,23 @@ function structureText(shot) {
     }
 
     if (section.type === "ops") {
+      const flat = section.id === "inpaint";
+      const pad = flat ? "" : "  ";
       const opKeys = section.fields.filter((f) => !f.group && fieldEnabled(shot, section.id, f.key)).map((f) => f.key);
-      if (opKeys.length) {
-        lines.push("operations:");
-        opKeys.forEach((k, i) => lines.push(`${i === 0 ? "  - " : "    "}${k}:`));
-      }
       const integration = section.fields.filter((f) => f.group === "integration" && fieldEnabled(shot, section.id, f.key));
-      if (integration.length) {
-        lines.push("global_integration:");
-        integration.forEach((f) => lines.push(`  ${f.key}:`));
-      }
       const preservation = section.fields.filter((f) => f.group === "preservation" && fieldEnabled(shot, section.id, f.key));
+      if (!flat) lines.push(`${section.id}:`);
+      if (opKeys.length) {
+        lines.push(`${pad}operations:`);
+        opKeys.forEach((k, i) => lines.push(`${pad}${i === 0 ? "  - " : "    "}${k}:`));
+      }
+      if (integration.length) {
+        lines.push(`${pad}global_integration:`);
+        integration.forEach((f) => lines.push(`${pad}  ${f.key}:`));
+      }
       if (preservation.length) {
-        lines.push("preservation:");
-        preservation.forEach((f) => lines.push(`  ${f.key}:`));
+        lines.push(`${pad}preservation:`);
+        preservation.forEach((f) => lines.push(`${pad}  ${f.key}:`));
       }
       return;
     }
@@ -2312,7 +2400,7 @@ function buildOpsBlock(section, shot) {
     head.className = "doc-subject-head";
     const label = document.createElement("strong");
     const action = (operation.action || "").trim();
-    label.textContent = `${t("sec.inpaint")} ${String(index + 1).padStart(2, "0")}${action ? ` · ${action}` : ""}`;
+    label.textContent = `${secLabel(section)} ${String(index + 1).padStart(2, "0")}${action ? ` · ${action}` : ""}`;
     head.appendChild(label);
 
     if (!sectionLocked) {
@@ -2364,10 +2452,10 @@ function buildOpsBlock(section, shot) {
     const add = document.createElement("button");
     add.type = "button";
     add.className = "btn btn--sm";
-    add.textContent = t("inpaint.addOperation");
+    add.textContent = `${t("btn.addGroup")} · ${secLabel(section)}`;
     add.addEventListener("click", () => {
       if (!guardEdit()) return;
-      block.operations.push(blankOperation());
+      block.operations.push(blankOperation(section.id));
       renderDoc();
       renderJson();
       persist(t("msg.addedSubject"));
@@ -3268,14 +3356,23 @@ function buildJson(shot) {
         if (v.length) preservation[f.key] = v;
       });
 
+      const flat = id === "inpaint";
       if (sectionGuard(id)) {
-        out.operations = ["[Preserve Original]"];
+        if (flat) out.operations = ["[Preserve Original]"];
+        else out[id] = ["[Preserve Original]"];
         return;
       }
 
-      out.operations = ops;
-      if (Object.keys(integration).length) out.global_integration = integration;
-      if (Object.keys(preservation).length) out.preservation = preservation;
+      if (flat) {
+        out.operations = ops;
+        if (Object.keys(integration).length) out.global_integration = integration;
+        if (Object.keys(preservation).length) out.preservation = preservation;
+      } else {
+        const blockOut = { operations: ops };
+        if (Object.keys(integration).length) blockOut.global_integration = integration;
+        if (Object.keys(preservation).length) blockOut.preservation = preservation;
+        out[id] = blockOut;
+      }
       return;
     }
 
@@ -3302,9 +3399,9 @@ function opsFields(section, group) {
   return section.fields.filter((f) => (group ? f.group === group : !f.group));
 }
 
-function blankOperation() {
+function blankOperation(sectionId = "inpaint") {
   const out = {};
-  const section = SCHEMA.find((s) => s.id === "inpaint");
+  const section = SCHEMA.find((s) => s.id === sectionId);
   (section?.fields || []).filter((f) => !f.group).forEach((f) => {
     out[f.key] = f.type === "list" || f.type === "colors" ? [] : "";
   });
@@ -3315,15 +3412,18 @@ function blankOperation() {
 function blankSectionData(id) {
   if (id === "subjects") return [blankSubject()];
   if (id === "exclude") return [];
-  if (id === "inpaint") {
-    return {
-      operations: [blankOperation()],
-      integration: { lighting: "", perspective_and_depth: "", realism: "" },
-      preservation: { keep_unchanged: [] }
-    };
-  }
 
   const section = SCHEMA.find((s) => s.id === id);
+  if (section?.type === "ops") {
+    const integration = {};
+    const preservation = {};
+    section.fields.forEach((f) => {
+      if (f.group === "integration") integration[f.key] = "";
+      if (f.group === "preservation") preservation[f.key] = [];
+    });
+    return { operations: [blankOperation(id)], integration, preservation };
+  }
+
   const obj = {};
   section.fields.forEach((field) => {
     obj[field.key] = field.type === "list" || field.type === "colors" ? [] : "";
@@ -3508,43 +3608,42 @@ function normalizeShot(raw, fallbackName) {
     shot.data[section.id] = { ...(shot.data[section.id] || {}), ...clean };
   });
 
-  /* the inpaint block (operations + integration + preservation) */
-  {
-    const inpaintSection = SCHEMA.find((s) => s.id === "inpaint" && s.type === "ops");
-    if (inpaintSection) {
-      const src_ops = src.operations ?? src.inpaint?.operations;
-      const block = shot.data.inpaint || (shot.data.inpaint = { operations: [], integration: {}, preservation: {} });
+  /* every operations tab (inpaint's shape: operations + integration + preservation) */
+  SCHEMA.filter((sec) => sec.type === "ops").forEach((section) => {
+    const flat = section.id === "inpaint";
+    const srcBlock = flat ? src : src[section.id] || {};
+    const rawOps = flat ? src.operations : srcBlock.operations;
+    const block = shot.data[section.id] || (shot.data[section.id] = { operations: [], integration: {}, preservation: {} });
 
-      if (Array.isArray(src_ops)) {
-        block.operations = src_ops.map((raw) => {
-          const op = blankOperation();
-          if (raw && typeof raw === "object") {
-            inpaintSection.fields.filter((f) => !f.group).forEach((f) => {
-              if (raw[f.key] === undefined) return;
-              const v = raw[f.key];
-              op[f.key] = f.type === "list" ? toStringArray(v) : v === null || v === undefined ? "" : String(v);
-            });
-          }
-          return op;
-        });
-        if (!block.operations.length) block.operations = [blankOperation()];
-      }
-
-      const gi = src.global_integration || src.inpaint?.integration || src.inpaint?.global_integration;
-      if (gi && typeof gi === "object") {
-        inpaintSection.fields.filter((f) => f.group === "integration").forEach((f) => {
-          if (gi[f.key] !== undefined) block.integration[f.key] = String(gi[f.key] ?? "");
-        });
-      }
-
-      const pres = src.preservation || src.inpaint?.preservation;
-      if (pres && typeof pres === "object") {
-        inpaintSection.fields.filter((f) => f.group === "preservation").forEach((f) => {
-          block.preservation[f.key] = toStringArray(pres[f.key]);
-        });
-      }
+    if (Array.isArray(rawOps)) {
+      block.operations = rawOps.map((raw) => {
+        const op = blankOperation(section.id);
+        if (raw && typeof raw === "object") {
+          section.fields.filter((f) => !f.group).forEach((f) => {
+            if (raw[f.key] === undefined) return;
+            const v = raw[f.key];
+            op[f.key] = f.type === "list" ? toStringArray(v) : v === null || v === undefined ? "" : String(v);
+          });
+        }
+        return op;
+      });
+      if (!block.operations.length) block.operations = [blankOperation(section.id)];
     }
-  }
+
+    const gi = flat ? src.global_integration : srcBlock.global_integration;
+    if (gi && typeof gi === "object") {
+      section.fields.filter((f) => f.group === "integration").forEach((f) => {
+        if (gi[f.key] !== undefined) block.integration[f.key] = String(gi[f.key] ?? "");
+      });
+    }
+
+    const pres = flat ? src.preservation : srcBlock.preservation;
+    if (pres && typeof pres === "object") {
+      section.fields.filter((f) => f.group === "preservation").forEach((f) => {
+        block.preservation[f.key] = toStringArray(pres[f.key]);
+      });
+    }
+  });
 
   const general = readSection("general", ["category", "building_type", "design_style"]);
   if (general) shot.data.general = { ...shot.data.general, ...general };
@@ -3650,7 +3749,7 @@ function normalizeShot(raw, fallbackName) {
         s.id === "style"
           ? [src.style, src.style, src.rendering].some((b) => b !== undefined && b !== null)
           : s.type === "ops"
-            ? Array.isArray(src.operations) || (block !== undefined && block !== null)
+            ? (s.id === "inpaint" ? Array.isArray(src.operations) : true) || (block !== undefined && block !== null)
             : block !== undefined && block !== null;
       shot.enabled[s.id] = present;
     });

@@ -687,7 +687,7 @@ h1, h2, h3, p { margin: 0; }
 .btn--icon { padding: 0 8px; min-width: 30px; min-height: 34px; color: var(--text-dim); }
 .btn--icon:hover:not(:disabled) { color: var(--amber); border-color: var(--amber-dim); }
 body[data-role="user"] #promptEditBtn { display: none; }
-.gate-box--wide { width: min(700px, 100%); }
+.gate-box--wide { width: min(820px, 100%); }
 .gate-box textarea.textarea { width: 100%; min-height: 92px; resize: vertical; line-height: 1.5; }
 
 /* ── split dropdown buttons (YAML / JSON) ────────────── */
@@ -761,6 +761,8 @@ body[data-role="user"] .doc-act--fields { display: none; }
 .field-row .field-key { flex: 0 0 176px; min-width: 0; font-size: 13px; font-family: var(--mono); }
 .field-row .field-name { flex: 1 1 auto; min-width: 104px; font-size: 13px; }
 .field-row .field-type { flex: 0 0 104px; font-size: 13px; }
+.field-row .field-group { flex: 0 0 168px; font-size: 12.5px; }
+.field-row .field-key { flex: 0 0 160px; }
 .field-remove { flex: 0 0 auto; }
 
 /* the field editor stacks into two lines per row on narrow screens */
@@ -771,6 +773,7 @@ body[data-role="user"] .doc-act--fields { display: none; }
   .field-row .field-key { flex: 1 1 46%; font-size: 12.5px; }
   .field-row .field-name { flex: 1 1 46%; min-width: 0; }
   .field-row .field-type { flex: 1 1 46%; }
+  .field-row .field-group { flex: 1 1 46%; }
   .field-row .field-remove { flex: 0 0 34px; min-height: 34px; }
 }
 
