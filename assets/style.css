@@ -221,14 +221,14 @@ h1, h2, h3, p { margin: 0; }
 .doc { display: flex; flex-direction: column; gap: 2px; }
 
 .doc-sec {
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
-  padding: 1px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 2px 6px 6px;
+  margin-bottom: 8px;
+  background: var(--surface);
 }
-.doc-sec:hover { border-color: var(--line-soft); }
 /* flat block: the shot's own top-level keys, no section header */
-.doc-sec--flat { border-color: transparent; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
-.doc-sec--flat:hover { border-color: transparent; }
+.doc-sec--flat { border: 0; background: transparent; padding: 1px 0 10px; margin-bottom: 8px; border-bottom: 1px solid var(--line-soft); border-radius: 0; }
 .doc-sec.is-off { opacity: 0.42; }
 .doc-sec.is-locked > .doc-row--sec .doc-key--sec { color: var(--copper); }
 
@@ -247,7 +247,6 @@ h1, h2, h3, p { margin: 0; }
   background: var(--surface);
   border-radius: var(--r-sm);
 }
-.doc-row--sec:hover { background: var(--surface-2); }
 
 .doc-chev {
   flex: 0 0 auto;
@@ -786,12 +785,9 @@ body[data-role="user"] .doc-act--fields { display: none; }
 }
 
 /* ── sections in the tree ────────────────────────────── */
-.doc-sec { border-top: 1px solid var(--line-soft); }
-.doc-sec:first-child { border-top: 0; }
-
 .doc-row--sec {
   gap: 6px;
-  padding: 6px 8px;
+  padding: 6px 4px;
   border-radius: var(--r-sm);
   background: transparent;
 }
