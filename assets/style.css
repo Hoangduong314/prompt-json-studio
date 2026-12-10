@@ -769,12 +769,15 @@ body[data-role="user"] .doc-act--fields { display: none; }
 @media (max-width: 560px) {
   .gate-box--wide { width: 100%; padding: 14px; }
   .field-rows { max-height: 52vh; }
-  .field-row { flex-wrap: wrap; gap: 4px; }
-  .field-row .field-key { flex: 1 1 46%; font-size: 12.5px; }
-  .field-row .field-name { flex: 1 1 46%; min-width: 0; }
-  .field-row .field-type { flex: 1 1 46%; }
-  .field-row .field-group { flex: 1 1 46%; }
-  .field-row .field-remove { flex: 0 0 34px; min-height: 34px; }
+  .field-row {
+    flex-wrap: wrap; gap: 4px;
+    padding: 8px; border: 1px solid var(--line-soft); border-radius: 6px;
+  }
+  .field-row .field-key { flex: 1 1 0; min-width: 0; font-size: 12.5px; min-height: 34px; }
+  .field-row .field-remove { flex: 0 0 40px; min-height: 34px; order: 1; }
+  .field-row .field-name { flex: 1 1 100%; min-width: 0; min-height: 34px; order: 2; }
+  .field-row .field-type { flex: 1 1 48%; min-height: 34px; order: 3; }
+  .field-row .field-group { flex: 1 1 48%; min-height: 34px; order: 4; }
 }
 
 /* the gate itself provides the page gutter; the box never exceeds it */
@@ -900,3 +903,27 @@ body[data-role="user"] .doc-act--fields { display: none; }
   letter-spacing: 0.02em;
 }
 .doc-group-head:first-of-type { margin-top: 4px; }
+
+/* a nested object reads as a child block of the section */
+.doc-row--nested { margin-left: 14px; padding-left: 8px; border-left: 2px solid var(--line); border-radius: 0 3px 3px 0; }
+.doc-row--nested:hover { border-left-color: #38434d; }
+
+/* column headers of the field editor */
+.field-head {
+  display: flex;
+  gap: 5px;
+  padding: 0 2px 2px;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--text-faint);
+  text-transform: uppercase;
+}
+.field-head > span:nth-child(1) { flex: 0 0 160px; }
+.field-head > span:nth-child(2) { flex: 1 1 auto; min-width: 104px; }
+.field-head > span:nth-child(3) { flex: 0 0 104px; }
+.field-head > span:nth-child(4) { flex: 0 0 168px; }
+.field-head > span:nth-child(5) { flex: 0 0 34px; }
+
+@media (max-width: 560px) {
+  .field-head { display: none; }
+}

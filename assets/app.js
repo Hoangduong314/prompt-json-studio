@@ -273,8 +273,12 @@ const I18N = {
     "fields.layoutSingle": "One group of fields",
     "fields.layoutCards": "Many groups (01, 02, …)",
     "fields.layoutOps": "Many operations (inpaint)",
-    "fields.group": "Belongs to",
-    "fields.groupNone": "the operation",
+    "fields.colKey": "Key",
+    "fields.colName": "Label",
+    "fields.colType": "Type",
+    "fields.colGroup": "Nested object (blank = none)",
+    "fields.group": "Nested object (blank = directly in the section)",
+    "fields.groupNone": "in the section",
     "fields.title": "Section fields",
     "fields.note": "Add, rename or remove the keys of this section. Applies to every shot.",
     "fields.addRow": "Add field",
@@ -519,8 +523,12 @@ const I18N = {
     "fields.layoutSingle": "Một nhóm trường",
     "fields.layoutCards": "Nhiều nhóm (01, 02, …)",
     "fields.layoutOps": "Nhiều thao tác (inpaint)",
-    "fields.group": "Thuộc về",
-    "fields.groupNone": "thao tác",
+    "fields.colKey": "Khoá",
+    "fields.colName": "Tên",
+    "fields.colType": "Kiểu",
+    "fields.colGroup": "Object lồng (trống = không)",
+    "fields.group": "Object lồng (trống = nằm ngay trong mục)",
+    "fields.groupNone": "trong mục",
     "fields.title": "Các trường của mục",
     "fields.note": "Thêm, đổi tên hoặc bỏ các khoá của mục này. Áp dụng cho mọi shot.",
     "fields.addRow": "Thêm trường",
@@ -949,21 +957,12 @@ function fieldEditorRow(entry = { key: "", name: "", type: "text" }) {
   });
   typeSelect.value = entry.type || "text";
 
-  const groupSelect = document.createElement("select");
+  const groupSelect = document.createElement("input");
   groupSelect.className = "input field-group";
-  [
-    ["", t("fields.groupNone")],
-    ["integration", t("inpaint.globalIntegration")],
-    ["preservation", t("inpaint.preservation")]
-  ].forEach(([value, label]) => {
-    const opt = document.createElement("option");
-    opt.value = value;
-    opt.textContent = label;
-    groupSelect.appendChild(opt);
-  });
   groupSelect.value = entry.group || "";
+  groupSelect.placeholder = t("fields.groupNone");
   groupSelect.title = t("fields.group");
-  groupSelect.addEventListener("change", syncGroupColumn);
+  groupSelect.spellcheck = false;
   groupSelect.addEventListener("input", syncGroupColumn);
 
   const remove = document.createElement("button");
@@ -981,7 +980,6 @@ function fieldEditorRow(entry = { key: "", name: "", type: "text" }) {
 }
 
 function readFieldRows() {
-  const showGroup = el.fieldLayout && !el.fieldLayout.disabled && el.fieldLayout.value === "ops";
   return [...el.fieldRows.querySelectorAll(".field-row")].map((row) => {
     const type = row.querySelector(".field-type").value;
     const entry = {
@@ -992,18 +990,15 @@ function readFieldRows() {
     if (type === "textarea") entry.rows = 2;
     if (type === "list") entry.span = true;
     const group = row.querySelector(".field-group")?.value;
-    if (showGroup && group) entry.group = group;
+    if (group) entry.group = group.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_");
     return entry;
   }).filter((e) => e.key);
 }
 
 /* the "belongs to" column only matters when the tab is an operations tab */
 function syncGroupColumn() {
-  const show = el.fieldLayout && !el.fieldLayout.disabled && el.fieldLayout.value === "ops";
-  el.fieldRows.querySelectorAll(".field-group").forEach((sel) => {
-    sel.disabled = !show;
-    sel.style.display = show ? "" : "none";
-  });
+  /* the "object" column is always on: blank = the field sits in the section itself,
+     a name = the field sits inside that nested object (global_integration, …) */
 }
 
 /* switching a tab between one object, many cards (Subject 01, 02 …) and
@@ -1101,10 +1096,17 @@ function reconcileFieldData(sectionId, fields) {
     }
 
     if (!block || typeof block !== "object" || Array.isArray(block)) return;
+    const groupNames = [...new Set(fields.filter((f) => f.group).map((f) => f.group))];
     Object.keys(block).forEach((k) => {
-      if (!keys.has(k)) delete block[k];
+      if (keys.has(k) || groupNames.includes(k)) return;
+      delete block[k];
     });
     fields.forEach((f) => {
+      if (f.group) {
+        if (typeof block[f.group] !== "object" || Array.isArray(block[f.group])) block[f.group] = {};
+        if (block[f.group][f.key] === undefined) block[f.group][f.key] = f.type === "list" || f.type === "colors" ? [] : "";
+        return;
+      }
       if (block[f.key] !== undefined) return;
       block[f.key] = f.type === "list" || f.type === "colors" ? [] : "";
     });
@@ -1301,6 +1303,9 @@ const CUSTOM_TAG_KEY = "prompt-json-studio-tags-v1";
 const ROLE_KEY = "prompt-json-studio-role";
 const INSTRUCTION_KEY = "prompt-json-studio-instruction";
 const SCHEMA_KEY = "prompt-json-studio-schema-v1";
+/* bump when a built-in section is added, so existing saved layouts pick it up once */
+const SCHEMA_VERSION = 2;
+const BUILTIN_ON_UPGRADE = ["inpaint"];
 
 /* Admin-owned layout: the whole list of sections and their fields. Stored as
    { sections: [ { id, name?, type?, fields:[ {key,name,type,rows?,span?} ] } ] }
@@ -1369,6 +1374,21 @@ function applySchemaOverrides() {
   const map = loadSchemaOverrides();
   if (Array.isArray(map.sections) && map.sections.length) {
     const next = buildSections(map.sections);
+
+    /* a layout saved by an older build lacks the newer built-in tabs */
+    if ((map.version || 1) < SCHEMA_VERSION) {
+      BUILTIN_ON_UPGRADE.forEach((id) => {
+        if (next.some((s) => s.id === id)) return;
+        const base = SCHEMA.find((s) => s.id === id);
+        if (!base) return;
+        /* keep the built-in order: land before the first tab it precedes by default */
+        const defaultOrder = SCHEMA.map((s) => s.id);
+        const at = next.findIndex((s) => defaultOrder.indexOf(s.id) > defaultOrder.indexOf(id));
+        if (at < 0) next.push(base);
+        else next.splice(at, 0, base);
+      });
+    }
+
     if (next.length) {
       SCHEMA.length = 0;
       next.forEach((s) => SCHEMA.push(s));
@@ -1393,7 +1413,7 @@ function persistSchema() {
     if (s.type) entry.type = s.type;
     return entry;
   });
-  saveSchemaOverrides({ sections });
+  saveSchemaOverrides({ version: SCHEMA_VERSION, sections });
 }
 const DEFAULT_INSTRUCTION =
   "Tạo prompt chi tiết theo cấu trúc yaml sau để render bức ảnh sau:";
@@ -2154,10 +2174,17 @@ function structureText(shot) {
       return;
     }
 
-    const keys = section.fields.filter((f) => fieldEnabled(shot, section.id, f.key)).map((f) => f.key);
-    if (!keys.length) return;
+    const on = (f) => fieldEnabled(shot, section.id, f.key);
+    const loose = section.fields.filter((f) => !f.group && on(f)).map((f) => f.key);
+    const groups = [];
+    section.fields.filter((f) => f.group && on(f)).forEach((f) => !groups.includes(f.group) && groups.push(f.group));
+    if (!loose.length && !groups.length) return;
     lines.push(`${section.id}:`);
-    keys.forEach((k) => lines.push(`  ${k}:`));
+    loose.forEach((k) => lines.push(`  ${k}:`));
+    groups.forEach((group) => {
+      lines.push(`  ${group}:`);
+      section.fields.filter((f) => f.group === group && on(f)).forEach((f) => lines.push(`    ${f.key}:`));
+    });
   });
 
   return lines.join("\n");
@@ -2300,7 +2327,19 @@ function renderDoc() {
   if (section.type === "subjects") body.appendChild(buildSubjectsBlock(section, shot));
   else if (section.type === "ops") body.appendChild(buildOpsBlock(section, shot));
   else if (section.type === "cards") body.appendChild(buildCardsBlock(section, shot));
-  else section.fields.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+  else {
+    /* loose fields, then each nested object (global_integration, …) as its own block */
+    section.fields.filter((f) => !f.group).forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+    const groups = [];
+    section.fields.filter((f) => f.group).forEach((f) => !groups.includes(f.group) && groups.push(f.group));
+    groups.forEach((group) => {
+      const heading = document.createElement("div");
+      heading.className = "doc-group-head";
+      heading.textContent = `${group}:`;
+      body.appendChild(heading);
+      section.fields.filter((f) => f.group === group).forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
+    });
+  }
   panel.appendChild(body);
   el.doc.appendChild(panel);
 }
@@ -2709,6 +2748,7 @@ function buildFieldRow(section, field, shot) {
   if (!included) row.classList.add("is-off");
   if (locked) row.classList.add("is-locked");
   if (state.field === fieldKey) row.classList.add("is-current");
+  if (field.group) row.classList.add("doc-row--nested");
 
   const key = document.createElement("span");
   key.className = "doc-key";
@@ -3156,7 +3196,10 @@ function getFieldValue(shot, section, field) {
   if (section.type === "cards") {
     const list = shot.data[section.id];
     const index = state.subjectIndex ?? 0;
-    return Array.isArray(list) ? list[index]?.[field.key] ?? (field.type === "list" ? [] : "") : "";
+    const card = Array.isArray(list) ? list[index] : null;
+    if (!card) return field.type === "list" || field.type === "colors" ? [] : "";
+    const scope = field.group ? card[field.group] || {} : card;
+    return scope[field.key] ?? (field.type === "list" || field.type === "colors" ? [] : "");
   }
   if (section.type === "ops") {
     const block = shot.data[section.id] || {};
@@ -3165,7 +3208,11 @@ function getFieldValue(shot, section, field) {
     const index = state.subjectIndex ?? 0;
     return block.operations?.[index]?.[field.key] ?? "";
   }
-  return shot.data[section.id]?.[field.key] ?? "";
+  const block = shot.data[section.id] || {};
+  if (field.group) {
+    return block[field.group]?.[field.key] ?? (field.type === "list" || field.type === "colors" ? [] : "");
+  }
+  return block[field.key] ?? "";
 }
 
 function setFieldValue(shot, section, field, value) {
@@ -3176,7 +3223,10 @@ function setFieldValue(shot, section, field, value) {
   if (section.type === "cards") {
     const list = shot.data[section.id];
     const index = state.subjectIndex ?? 0;
-    if (Array.isArray(list) && list[index]) list[index][field.key] = value;
+    const card = Array.isArray(list) ? list[index] : null;
+    if (!card) return;
+    if (field.group) (card[field.group] || (card[field.group] = {}))[field.key] = value;
+    else card[field.key] = value;
     return;
   }
   if (section.type === "ops") {
@@ -3193,7 +3243,13 @@ function setFieldValue(shot, section, field, value) {
     if (block.operations[index]) block.operations[index][field.key] = value;
     return;
   }
-  shot.data[section.id][field.key] = value;
+  const block = shot.data[section.id];
+  if (field.group) {
+    if (!block[field.group]) block[field.group] = {};
+    block[field.group][field.key] = value;
+    return;
+  }
+  block[field.key] = value;
 }
 
 function activeShot() {
@@ -3259,7 +3315,7 @@ function buildJson(shot) {
     const out = {};
     section.fields.forEach((field) => {
       if (!isOn(section.id, field.key)) return;
-      let value = d[section.id]?.[field.key];
+      let value = getFieldValue(shot, section, field);
       if (field.type === "number") {
         value = num(value);
       } else if (field.type === "colors") {
@@ -3267,7 +3323,13 @@ function buildJson(shot) {
           ? value
           : (value || []).map((hex) => ({ hex: normalizeHex(hex) || hex, name: nearestColorName(hex) || "" }));
       }
-      out[field.key] = guard(value, section.id, field.key);
+      const entry = guard(value, section.id, field.key);
+      if (field.group) {
+        if (!out[field.group]) out[field.group] = {};
+        out[field.group][field.key] = entry;
+      } else {
+        out[field.key] = entry;
+      }
     });
     return out;
   };
@@ -3424,11 +3486,23 @@ function blankSectionData(id) {
     return { operations: [blankOperation(id)], integration, preservation };
   }
 
-  const obj = {};
-  section.fields.forEach((field) => {
-    obj[field.key] = field.type === "list" || field.type === "colors" ? [] : "";
-  });
+  const obj = blankFieldsOf(section);
   return section.type === "cards" ? [obj] : obj;
+}
+
+/* a fresh data object: loose fields at the top, grouped fields inside nested objects */
+function blankFieldsOf(section) {
+  const obj = {};
+  (section?.fields || []).forEach((field) => {
+    const blank = field.type === "list" || field.type === "colors" ? [] : "";
+    if (field.group) {
+      if (!obj[field.group]) obj[field.group] = {};
+      obj[field.group][field.key] = blank;
+    } else {
+      obj[field.key] = blank;
+    }
+  });
+  return obj;
 }
 
 function blankSubject() {
@@ -3580,6 +3654,20 @@ function normalizeShot(raw, fallbackName) {
   if (scene?.mood) shot.data.style.mood = scene.mood;
   var legacyAction = scene?.action || "";
 
+  /* every nested object (advanced:, global_integration:, …) of a plain section */
+  SCHEMA.filter((sec) => sec.type !== "ops" && sec.type !== "cards" && sec.type !== "subjects" && sec.type !== "list").forEach((section) => {
+    const block = src[section.id];
+    if (!block || typeof block !== "object" || Array.isArray(block)) return;
+    section.fields.filter((f) => f.group).forEach((f) => {
+      const raw = block[f.group]?.[f.key];
+      if (raw === undefined) return;
+      const value = f.type === "list" || f.type === "colors" ? toStringArray(raw) : String(raw ?? "");
+      if (!shot.data[section.id]) shot.data[section.id] = {};
+      if (typeof shot.data[section.id][f.group] !== "object") shot.data[section.id][f.group] = {};
+      shot.data[section.id][f.group][f.key] = value;
+    });
+  });
+
   /* repeatable sections read as a list of groups */
   SCHEMA.filter((sec) => sec.type === "cards").forEach((section) => {
     const block = src[section.id];
@@ -3602,8 +3690,15 @@ function normalizeShot(raw, fallbackName) {
     if (!block || typeof block !== "object" || Array.isArray(block)) return;
     const clean = {};
     section.fields.forEach((f) => {
-      if (block[f.key] === undefined) return;
-      clean[f.key] = f.type === "list" || f.type === "colors" ? toStringArray(block[f.key]) : String(block[f.key] ?? "");
+      const raw = f.group ? block[f.group]?.[f.key] : block[f.key];
+      if (raw === undefined) return;
+      const value = f.type === "list" || f.type === "colors" ? toStringArray(raw) : String(raw ?? "");
+      if (!f.group) {
+        clean[f.key] = value;
+        return;
+      }
+      if (!clean[f.group]) clean[f.group] = {};
+      clean[f.group][f.key] = value;
     });
     shot.data[section.id] = { ...(shot.data[section.id] || {}), ...clean };
   });
