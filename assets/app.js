@@ -2119,8 +2119,16 @@ function addDefaultSection(defId) {
   if (id !== base) clone.name = `${t(`sec.${def.id}`)} ${n - 1}`;
   else delete clone.name;
 
-  const at = SCHEMA.findIndex((s) => s.id === base);
-  SCHEMA.splice(at < 0 ? SCHEMA.length : at + 1, 0, clone);
+  /* put it back where it belongs in the stock order */
+  let at = SCHEMA.findIndex((s) => s.id === base);
+  if (at < 0) {
+    const order = DEFAULT_SECTIONS.findIndex((d) => d.id === base);
+    const prev = DEFAULT_SECTIONS.slice(0, order).map((d) => d.id).reverse()
+      .map((pid) => SCHEMA.findIndex((s) => s.id === pid || s.id.startsWith(`${pid}_`)))
+      .find((i) => i >= 0);
+    at = prev === undefined ? SCHEMA.length - 1 : prev;
+  }
+  SCHEMA.splice(at + 1, 0, clone);
 
   state.shots.forEach((shot) => {
     shot.data[id] = blankSectionData(id);
