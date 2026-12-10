@@ -260,6 +260,7 @@ const I18N = {
     "tabs.addNote": "The tab is a top-level section of the YAML.",
     "tabs.key": "Key",
     "tabs.name": "Tab name",
+    "tabs.layout": "Layout",
     "tabs.addTip": "Add a tab",
     "tabs.removeTip": "Remove this tab",
     "tabs.confirmRemove": "Remove the tab",
@@ -268,6 +269,9 @@ const I18N = {
     "tabs.needKey": "The key is required.",
     "tabs.keyLetter": "The key must start with a letter.",
     "tabs.keyTaken": "The key is already used:",
+    "fields.layout": "Layout",
+    "fields.layoutSingle": "One group of fields",
+    "fields.layoutCards": "Many groups (01, 02, …)",
     "fields.title": "Section fields",
     "fields.note": "Add, rename or remove the keys of this section. Applies to every shot.",
     "fields.addRow": "Add field",
@@ -291,6 +295,7 @@ const I18N = {
     "btn.download.title": "Download the active shot in the current view",
     "btn.addShot": "Add shot",
     "btn.addSubject": "Add subject",
+    "btn.addGroup": "Add group",
     "btn.add": "Add",
     "btn.remove": "Remove",
     "btn.resetPalette": "Default palette",
@@ -498,6 +503,7 @@ const I18N = {
     "tabs.addNote": "Tab là một mục cấp cao trong YAML.",
     "tabs.key": "Khoá",
     "tabs.name": "Tên tab",
+    "tabs.layout": "Bố cục",
     "tabs.addTip": "Thêm tab",
     "tabs.removeTip": "Xoá tab này",
     "tabs.confirmRemove": "Xoá tab",
@@ -506,6 +512,9 @@ const I18N = {
     "tabs.needKey": "Cần nhập khoá.",
     "tabs.keyLetter": "Khoá phải bắt đầu bằng chữ cái.",
     "tabs.keyTaken": "Khoá đã tồn tại:",
+    "fields.layout": "Bố cục",
+    "fields.layoutSingle": "Một nhóm trường",
+    "fields.layoutCards": "Nhiều nhóm (01, 02, …)",
     "fields.title": "Các trường của mục",
     "fields.note": "Thêm, đổi tên hoặc bỏ các khoá của mục này. Áp dụng cho mọi shot.",
     "fields.addRow": "Thêm trường",
@@ -529,6 +538,7 @@ const I18N = {
     "btn.download.title": "Tải shot đang chọn theo định dạng đang xem",
     "btn.addShot": "Thêm shot",
     "btn.addSubject": "Thêm đối tượng",
+    "btn.addGroup": "Thêm nhóm",
     "btn.add": "Thêm",
     "btn.remove": "Xoá",
     "btn.resetPalette": "Bảng màu mặc định",
@@ -718,8 +728,8 @@ function cacheElements() {
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
-    "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
-    "docTabs", "secGate", "secForm", "secKey", "secName", "secError", "secCancel"
+    "fieldGate", "fieldForm", "fieldRows", "fieldLayout", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
+    "docTabs", "secGate", "secForm", "secKey", "secName", "secLayout", "secError", "secCancel"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
 
@@ -890,6 +900,10 @@ function openFieldEditor(section) {
   fieldEditing = section.id;
   el.fieldGateTitle.textContent = `${t("fields.title")} · ${secLabel(section)}`;
   el.fieldRows.innerHTML = "";
+  if (el.fieldLayout) {
+    el.fieldLayout.value = section.type === "cards" ? "cards" : section.type === "ops" ? "ops" : "single";
+    el.fieldLayout.disabled = section.type === "ops" || section.type === "subjects";
+  }
   fieldsOf(section).forEach((entry) => el.fieldRows.appendChild(fieldEditorRow(entry)));
   el.fieldGate.classList.remove("is-hidden");
   const first = el.fieldRows.querySelector("input");
@@ -956,6 +970,33 @@ function readFieldRows() {
   }).filter((e) => e.key);
 }
 
+/* switching a tab between one group and many (Subject 01, 02 …) */
+function convertSectionShape(section, fromType, toType) {
+  const fromCards = fromType === "cards";
+  const toCards = toType === "cards";
+  if (fromCards === toCards) return;
+
+  state.shots.forEach((shot) => {
+    const block = shot.data[section.id];
+    if (toCards) {
+      shot.data[section.id] = [block && typeof block === "object" && !Array.isArray(block) ? block : {}];
+      return;
+    }
+    const list = Array.isArray(block) ? block : [];
+    const merged = {};
+    section.fields.forEach((f) => {
+      if (f.type === "list" || f.type === "colors") {
+        const seen = [];
+        list.forEach((card) => toStringArray(card[f.key]).forEach((v) => !seen.includes(v) && seen.push(v)));
+        merged[f.key] = seen;
+      } else {
+        merged[f.key] = list.map((card) => card[f.key]).filter((v) => v !== "" && v !== undefined).join("; ");
+      }
+    });
+    shot.data[section.id] = merged;
+  });
+}
+
 /* drop or create the matching data slot on every shot */
 function reconcileFieldData(sectionId, fields) {
   const keys = new Set(fields.map((f) => f.key));
@@ -971,8 +1012,25 @@ function reconcileFieldData(sectionId, fields) {
       });
       return;
     }
+    if (sectionId === "inpaint") return;
+    const section = SCHEMA.find((s) => s.id === sectionId);
     const block = shot.data[sectionId];
-    if (!block || typeof block !== "object") return;
+
+    if (section && section.type === "cards") {
+      if (!Array.isArray(block)) shot.data[sectionId] = [{}];
+      (shot.data[sectionId] || []).forEach((card) => {
+        if (!card || typeof card !== "object") return;
+        Object.keys(card).forEach((k) => {
+          if (!keys.has(k)) delete card[k];
+        });
+        fields.forEach((f) => {
+          if (card[f.key] === undefined) card[f.key] = f.type === "list" || f.type === "colors" ? [] : "";
+        });
+      });
+      return;
+    }
+
+    if (!block || typeof block !== "object" || Array.isArray(block)) return;
     Object.keys(block).forEach((k) => {
       if (!keys.has(k)) delete block[k];
     });
@@ -988,6 +1046,7 @@ function reconcileFieldData(sectionId, fields) {
 function openSectionGate() {
   el.secKey.value = "";
   el.secName.value = "";
+  if (el.secLayout) el.secLayout.value = "single";
   el.secError.classList.add("is-hidden");
   el.secGate.classList.remove("is-hidden");
   el.secKey.focus();
@@ -1016,10 +1075,13 @@ function bindSectionGate() {
     if (!/^[a-z]/.test(key)) return fail(t("tabs.keyLetter"));
     if (SCHEMA.some((sec) => sec.id === key)) return fail(`${t("tabs.keyTaken")} ${key}`);
 
-    SCHEMA.push({ id: key, name, fields: [{ key: "value", type: "text", label: name, ph: name }] });
+    const cards = el.secLayout && el.secLayout.value === "cards";
+    const section = { id: key, name, fields: [{ key: "value", type: "text", label: name, ph: name }] };
+    if (cards) section.type = "cards";
+    SCHEMA.push(section);
 
     state.shots.forEach((shot) => {
-      shot.data[key] = { value: "" };
+      shot.data[key] = cards ? [{ value: "" }] : { value: "" };
       shot.enabled[key] = true;
     });
 
@@ -1071,6 +1133,15 @@ function bindFieldEditor() {
 
     const section = SCHEMA.find((s) => s.id === fieldEditing);
     if (!section) return;
+
+    const layout = el.fieldLayout && !el.fieldLayout.disabled ? el.fieldLayout.value : null;
+    const previousType = section.type || "single";
+    if (layout) {
+      if (layout === "cards") section.type = "cards";
+      else delete section.type; // "single"
+      convertSectionShape(section, previousType, layout);
+    }
+
     section.fields = rows.map(toSchemaField);
 
     reconcileFieldData(fieldEditing, rows);
@@ -1167,19 +1238,20 @@ function saveSchemaOverrides(map) {
 }
 
 function fieldsOf(section) {
-  return section.fields.map((f) => ({
-    key: f.key,
-    name: t(f.label),
-    type: f.type || "text",
-    rows: f.rows,
-    span: f.span
-  }));
+  return section.fields.map((f) => {
+    const entry = { key: f.key, name: t(f.label), type: f.type || "text" };
+    if (f.rows) entry.rows = f.rows;
+    if (f.span) entry.span = true;
+    if (f.group) entry.group = f.group;
+    return entry;
+  });
 }
 
 function toSchemaField(entry) {
   const field = { key: entry.key, type: entry.type || "text", label: entry.name, ph: entry.name };
   if (entry.rows) field.rows = entry.rows;
   if (entry.span) field.span = true;
+  if (entry.group) field.group = entry.group; // "integration" / "preservation" of the inpaint tab
   return field;
 }
 
@@ -1371,6 +1443,22 @@ function resolveTarget(shot) {
   const section = SCHEMA.find((s) => s.id === sectionId);
   const field = section?.fields.find((f) => f.key === fieldName);
   if (!section || !field) return null;
+
+  if (section.type === "cards") {
+    const list = shot.data[sectionId];
+    const index = indexPart !== undefined ? Number(indexPart) : state.subjectIndex ?? 0;
+    const card = Array.isArray(list) ? list[index] : null;
+    if (!card) return null;
+    return {
+      section,
+      field,
+      key: `${sectionId}.${fieldName}`,
+      isList: field.type === "list" || field.type === "colors",
+      get: () => card[fieldName] ?? (field.type === "list" ? [] : ""),
+      set: (v) => (card[fieldName] = v),
+      locked: Boolean(shot.locks.section[sectionId]) || Boolean(shot.locks.field[`${sectionId}.${fieldName}`])
+    };
+  }
 
   if (section.type === "ops") {
     const block = shot.data[sectionId] || {};
@@ -1951,6 +2039,14 @@ function structureText(shot) {
       return;
     }
 
+    if (section.type === "cards") {
+      const keys = section.fields.filter((f) => fieldEnabled(shot, section.id, f.key)).map((f) => f.key);
+      if (!keys.length) return;
+      lines.push(`${section.id}:`);
+      keys.forEach((k, i) => lines.push(`${i === 0 ? "  - " : "    "}${k}:`));
+      return;
+    }
+
     if (section.type === "ops") {
       const opKeys = section.fields.filter((f) => !f.group && fieldEnabled(shot, section.id, f.key)).map((f) => f.key);
       if (opKeys.length) {
@@ -2115,9 +2211,89 @@ function renderDoc() {
   body.className = "doc-body";
   if (section.type === "subjects") body.appendChild(buildSubjectsBlock(section, shot));
   else if (section.type === "ops") body.appendChild(buildOpsBlock(section, shot));
+  else if (section.type === "cards") body.appendChild(buildCardsBlock(section, shot));
   else section.fields.forEach((field) => body.appendChild(buildFieldRow(section, field, shot)));
   panel.appendChild(body);
   el.doc.appendChild(panel);
+}
+
+/* ── generic repeatable section: N groups, each a copy of the field set ── */
+
+function buildCardsBlock(section, shot) {
+  const wrap = document.createElement("div");
+  wrap.className = "doc-subjects";
+  const sectionLocked = Boolean(shot.locks.section[section.id]);
+  const list = Array.isArray(shot.data[section.id]) ? shot.data[section.id] : [];
+
+  list.forEach((card, index) => {
+    const box = document.createElement("div");
+    box.className = "doc-subject";
+
+    const head = document.createElement("div");
+    head.className = "doc-subject-head";
+    const label = document.createElement("strong");
+    label.textContent = `${secLabel(section)} ${String(index + 1).padStart(2, "0")}`;
+    head.appendChild(label);
+
+    if (!sectionLocked && list.length > 1) {
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "chip-x";
+      rm.innerHTML = "&times;";
+      rm.title = t("btn.remove");
+      rm.addEventListener("click", () => {
+        if (!guardEdit()) return;
+        list.splice(index, 1);
+        state.subjectIndex = Math.max(0, Math.min(state.subjectIndex || 0, list.length - 1));
+        renderDoc();
+        renderJson();
+        persist(t("msg.removedSubject"));
+      });
+      head.appendChild(rm);
+    }
+    box.appendChild(head);
+
+    section.fields.forEach((field) => {
+      const fieldKey = `${section.id}.${field.key}`;
+      box.appendChild(
+        buildOpsRow({
+          section,
+          field,
+          shot,
+          datumKey: `${fieldKey}#${index}`,
+          fieldKey,
+          locked: sectionLocked || Boolean(shot.locks.field[fieldKey]),
+          value: card[field.key] ?? (field.type === "list" ? [] : ""),
+          setValue: (v) => (card[field.key] = v),
+          onSelect: () => {
+            state.subjectIndex = index;
+            state.tab = section.id;
+          }
+        })
+      );
+    });
+
+    wrap.appendChild(box);
+  });
+
+  if (!sectionLocked) {
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "btn btn--sm";
+    add.textContent = `${t("btn.addGroup")} · ${secLabel(section)}`;
+    add.addEventListener("click", () => {
+      if (!guardEdit()) return;
+      const blank = {};
+      section.fields.forEach((f) => (blank[f.key] = f.type === "list" || f.type === "colors" ? [] : ""));
+      (shot.data[section.id] || (shot.data[section.id] = [])).push(blank);
+      renderDoc();
+      renderJson();
+      persist(t("msg.addedSubject"));
+    });
+    wrap.appendChild(add);
+  }
+
+  return wrap;
 }
 
 /* ── inpaint operations: repeatable cards grouped by field.group ── */
@@ -2889,6 +3065,11 @@ function setFieldEnabled(shot, sectionId, key, on) {
 
 function getFieldValue(shot, section, field) {
   if (section.type === "list") return shot.data[section.id] ?? [];
+  if (section.type === "cards") {
+    const list = shot.data[section.id];
+    const index = state.subjectIndex ?? 0;
+    return Array.isArray(list) ? list[index]?.[field.key] ?? (field.type === "list" ? [] : "") : "";
+  }
   if (section.type === "ops") {
     const block = shot.data[section.id] || {};
     if (field.group === "integration") return block.integration?.[field.key] ?? "";
@@ -2902,6 +3083,12 @@ function getFieldValue(shot, section, field) {
 function setFieldValue(shot, section, field, value) {
   if (section.type === "list") {
     shot.data[section.id] = value;
+    return;
+  }
+  if (section.type === "cards") {
+    const list = shot.data[section.id];
+    const index = state.subjectIndex ?? 0;
+    if (Array.isArray(list) && list[index]) list[index][field.key] = value;
     return;
   }
   if (section.type === "ops") {
@@ -3032,6 +3219,28 @@ function buildJson(shot) {
       return;
     }
 
+    if (section.type === "cards") {
+      const list = Array.isArray(d[id]) ? d[id] : [];
+      const fields = section.fields.filter((f) => isOn(id, f.key));
+      if (!fields.length) return;
+      if (sectionGuard(id)) {
+        out[id] = ["[Preserve Original]"];
+        return;
+      }
+      out[id] = list.map((card) => {
+        const entry = {};
+        fields.forEach((f) => {
+          let value = card[f.key];
+          if (f.type === "colors") {
+            value = (value || []).map((hex) => ({ hex: normalizeHex(hex) || hex, name: nearestColorName(hex) || "" }));
+          }
+          entry[f.key] = guard(value, id, f.key);
+        });
+        return entry;
+      });
+      return;
+    }
+
     if (section.type === "ops") {
       const block = d[id] || {};
       const fields = section.fields.filter((f) => !f.group && isOn(id, f.key));
@@ -3119,7 +3328,7 @@ function blankSectionData(id) {
   section.fields.forEach((field) => {
     obj[field.key] = field.type === "list" || field.type === "colors" ? [] : "";
   });
-  return obj;
+  return section.type === "cards" ? [obj] : obj;
 }
 
 function blankSubject() {
@@ -3270,6 +3479,21 @@ function normalizeShot(raw, fallbackName) {
   const scene = readSection("scene", ["mood", "action"]);
   if (scene?.mood) shot.data.style.mood = scene.mood;
   var legacyAction = scene?.action || "";
+
+  /* repeatable sections read as a list of groups */
+  SCHEMA.filter((sec) => sec.type === "cards").forEach((section) => {
+    const block = src[section.id];
+    if (!Array.isArray(block)) return;
+    shot.data[section.id] = block.map((raw) => {
+      const card = {};
+      section.fields.forEach((f) => {
+        const v = raw && typeof raw === "object" ? raw[f.key] : undefined;
+        card[f.key] = f.type === "list" || f.type === "colors" ? toStringArray(v) : v === null || v === undefined ? "" : String(v);
+      });
+      return card;
+    });
+    if (!shot.data[section.id].length) shot.data[section.id] = blankSectionData(section.id);
+  });
 
   /* sections the admin added are read by their own field list */
   SCHEMA.forEach((section) => {
