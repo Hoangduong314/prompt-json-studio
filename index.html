@@ -95,6 +95,7 @@
 
         <!-- ── document tree ──────────────────────────── -->
         <section class="col editor">
+          <div class="sec-palette" id="secPalette"></div>
           <div class="col-body">
             <div class="doc" id="doc"></div>
           </div>
@@ -137,14 +138,6 @@
           <span data-i18n="tabs.name">Tab name</span>
           <input class="input" id="secName" placeholder="Mood board" autocomplete="off" />
         </label>
-        <label class="gate-field">
-          <span data-i18n="tabs.layout">Layout</span>
-          <select class="input" id="secLayout">
-            <option value="single" data-i18n="fields.layoutSingle">One group of fields</option>
-            <option value="cards" data-i18n="fields.layoutCards">Many groups (01, 02, …)</option>
-            <option value="ops" data-i18n="fields.layoutOps">Many operations (inpaint)</option>
-          </select>
-        </label>
         <p class="gate-error is-hidden" id="secError"></p>
         <div class="gate-actions">
           <button class="btn btn--primary" id="secSave" type="submit" data-i18n="prompt.save">Save</button>
@@ -157,19 +150,10 @@
       <form class="gate-box gate-box--wide" id="fieldForm">
         <h3 id="fieldGateTitle" data-i18n="fields.title">Fields</h3>
         <p class="gate-note" data-i18n="fields.note">Add, rename or remove the keys of this section. Applies to every shot.</p>
-        <label class="gate-field">
-          <span data-i18n="fields.layout">Layout</span>
-          <select class="input" id="fieldLayout">
-            <option value="single" data-i18n="fields.layoutSingle">One group</option>
-            <option value="cards" data-i18n="fields.layoutCards">Many groups (01, 02, …)</option>
-            <option value="ops" data-i18n="fields.layoutOps">Many operations (inpaint)</option>
-          </select>
-        </label>
         <div class="field-head" aria-hidden="true">
           <span data-i18n="fields.colKey">Key</span>
           <span data-i18n="fields.colName">Label</span>
           <span data-i18n="fields.colType">Type</span>
-          <span data-i18n="fields.colGroup">Nested object</span>
           <span></span>
         </div>
         <div class="field-rows" id="fieldRows"></div>

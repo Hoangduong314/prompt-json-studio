@@ -264,11 +264,11 @@ h1, h2, h3, p { margin: 0; }
 
 .doc-key {
   flex: 0 0 auto;
-  min-width: 120px;
-  max-width: 230px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-dim);
+  min-width: 112px;
+  max-width: 220px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #9db0be;
   letter-spacing: 0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -761,7 +761,6 @@ body[data-role="user"] .doc-act--fields { display: none; }
 .field-row .field-key { flex: 0 0 176px; min-width: 0; font-size: 13px; font-family: var(--mono); }
 .field-row .field-name { flex: 1 1 auto; min-width: 104px; font-size: 13px; }
 .field-row .field-type { flex: 0 0 104px; font-size: 13px; }
-.field-row .field-group { flex: 0 0 168px; font-size: 12.5px; }
 .field-row .field-key { flex: 0 0 160px; }
 .field-remove { flex: 0 0 auto; }
 
@@ -777,7 +776,6 @@ body[data-role="user"] .doc-act--fields { display: none; }
   .field-row .field-remove { flex: 0 0 40px; min-height: 34px; order: 1; }
   .field-row .field-name { flex: 1 1 100%; min-width: 0; min-height: 34px; order: 2; }
   .field-row .field-type { flex: 1 1 48%; min-height: 34px; order: 3; }
-  .field-row .field-group { flex: 1 1 48%; min-height: 34px; order: 4; }
 }
 
 /* the gate itself provides the page gutter; the box never exceeds it */
@@ -859,8 +857,7 @@ body[data-role="user"] .doc-act--fields { display: none; }
 .field-head > span:nth-child(1) { flex: 0 0 160px; }
 .field-head > span:nth-child(2) { flex: 1 1 auto; min-width: 104px; }
 .field-head > span:nth-child(3) { flex: 0 0 104px; }
-.field-head > span:nth-child(4) { flex: 0 0 168px; }
-.field-head > span:nth-child(5) { flex: 0 0 34px; }
+.field-head > span:nth-child(4) { flex: 0 0 34px; }
 
 @media (max-width: 560px) {
   .field-head { display: none; }
@@ -884,12 +881,42 @@ body[data-role="user"] .doc-act--fields { display: none; }
 }
 
 /* the object-type column is only shown for the Inpaint blocks */
-#fieldGate.no-groupcol .field-group,
-#fieldGate.no-groupcol .field-head > span:nth-child(4) { display: none; }
-#fieldGate.no-groupcol .field-head > span:nth-child(3) { flex: 0 0 104px; }
 
 /* explicit column rules (the grid gap alone is too subtle) */
 .col.editor, .col.tags { border-left: 1px solid var(--line); }
 @media (max-width: 900px) {
   .col.editor, .col.tags { border-left: 0; border-top: 1px solid var(--line); }
 }
+
+/* ── stock-section palette above the tree ─────────────── */
+.sec-palette {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.sec-palette__cap {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin-right: 2px;
+}
+.sec-palette__chip {
+  font-size: 12px;
+  line-height: 1;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--line);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.sec-palette__chip:hover {
+  border-style: solid;
+  border-color: var(--amber-dim);
+  color: var(--amber);
+}
+@media (max-width: 900px) { .sec-palette { padding: 8px; } }

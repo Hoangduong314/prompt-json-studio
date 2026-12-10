@@ -33,18 +33,14 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 
 ## Sections
 
-| Section | Keys |
-|---|---|
-| **general** | category, building_type, location, design_style — frames the whole image |
-| **subjects** | per subject: subject, outfit, expression, pose, action |
-| **environment** | location, weather, time_of_day, entourage |
-| **camera** | camera_type, angle, lens, focal_length, aperture, shutter_speed, height, shot_type, aspect_ratio, framing, focal_point, depth_of_field |
-| **lighting** | light_source, direction, color_palette |
-| **style** | art_movement, reference_style, artist_reference, mood *(aesthetics)* + engine, resolution, detail_level, global_illumination, dynamic_range *(rendering craft)* |
-| **negative** | negative_prompt — every entry is emitted as `no <thing>` for Gemini / ChatGPT |
-| **other** | text_in_image, references, notes |
+There is one shape: **a section is a list of fields**. No tabs, no layouts, no object types.
 
-Each idea lives in exactly one section, so the exported prompt doesn't repeat itself. All output keys are `snake_case`.
+- The middle column is a stacked tree: each section has collapse, hide, lock, ⧉ duplicate and × remove, then its field rows.
+- Duplicate the whole section (⧉) when you need a second subject, a second inpaint, etc. The copy carries the data of every shot.
+- A palette of **default sections** sits above the tree; clicking a chip puts that stock section (with its stock fields) back, so an accidental delete is one click away from fixed.
+- Section fields are edited in the ⋯ dialog: add, rename, retype or remove keys.
+- Everyone can edit the structure; only the admin's edits are stored. Guests work in a session sandbox.
+
 
 ## Output
 
