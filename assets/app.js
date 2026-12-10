@@ -235,8 +235,8 @@ const I18N = {
     "drop.save": "Save as file",
     "btn.reset.title": "Discard your edits and restore the built-in shots",
     "btn.import": "Import",
-    "btn.prompt": "Prompt",
-    "btn.prompt.title": "Copy the opening instruction followed by the whole YAML",
+    "btn.prompt": "RePrompt",
+    "btn.prompt.title": "Copy the opening instruction followed by the blank field skeleton",
     "fields.title": "Section fields",
     "fields.note": "Add, rename or remove the keys of this section. Applies to every shot.",
     "fields.addRow": "Add field",
@@ -431,8 +431,8 @@ const I18N = {
     "drop.save": "Lưu thành tệp",
     "btn.reset.title": "Bỏ các thay đổi và khôi phục các shot có sẵn",
     "btn.import": "Nhập tệp",
-    "btn.prompt": "Prompt",
-    "btn.prompt.title": "Chép câu lệnh mở đầu kèm toàn bộ YAML",
+    "btn.prompt": "RePrompt",
+    "btn.prompt.title": "Chép câu lệnh mở đầu kèm bộ khung tên các trường",
     "fields.title": "Các trường của mục",
     "fields.note": "Thêm, đổi tên hoặc bỏ các khoá của mục này. Áp dụng cho mọi shot.",
     "fields.addRow": "Thêm trường",
@@ -1611,6 +1611,40 @@ function bindToolbar() {
     if (event.key === "Escape") closeMenus();
   });
 
+  /* RePrompt: the opening line plus the bare field skeleton */
+  el.promptBtn.addEventListener("click", async () => {
+    const shot = activeShot();
+    if (!shot) return;
+    await copyText(promptText(shot), t("btn.prompt"));
+  });
+
+  /* admin edits the opening line */
+  const openPromptGate = () => {
+    el.promptText.value = loadInstruction();
+    el.promptGate.classList.remove("is-hidden");
+    el.promptText.focus();
+    el.promptText.select();
+  };
+
+  el.promptEditBtn.addEventListener("click", () => {
+    if (!guardEdit()) return;
+    openPromptGate();
+  });
+
+  el.promptCancel.addEventListener("click", () => el.promptGate.classList.add("is-hidden"));
+
+  el.promptForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!guardEdit()) return;
+    saveInstruction(el.promptText.value.trim() || DEFAULT_INSTRUCTION);
+    el.promptGate.classList.add("is-hidden");
+    setStatus(t("msg.instructionSaved"));
+  });
+
+  el.promptGate.addEventListener("click", (event) => {
+    if (event.target === el.promptGate) el.promptGate.classList.add("is-hidden");
+  });
+
   el.importBtn.addEventListener("click", () => el.importInput.click());
 
   el.resetBtn.addEventListener("click", () => {
@@ -1661,9 +1695,41 @@ function bindToolbar() {
 }
 
 /* the whole prompt: the opening instruction, then the YAML body */
+/* The skeleton of the document: section and field names only, no values,
+   so the instruction can be handed to a model as a fill-in-the-blanks form. */
+function structureText(shot) {
+  const lines = [];
+  const title = (shot.data.meta?.name || "").trim();
+  if (title) lines.push(`name:`);
+
+  SCHEMA.forEach((section) => {
+    if (section.id !== "subjects" && section.id !== "exclude" && !shot.enabled[section.id]) return;
+
+    if (section.id === "subjects") {
+      const keys = section.fields.filter((f) => fieldEnabled(shot, "subjects", f.key)).map((f) => f.key);
+      if (!keys.length) return;
+      lines.push("subjects:");
+      keys.forEach((k, i) => lines.push(`${i === 0 ? "  - " : "    "}${k}:`));
+      return;
+    }
+
+    if (section.id === "exclude") {
+      if (fieldEnabled(shot, "exclude", "exclude")) lines.push("exclude:");
+      return;
+    }
+
+    const keys = section.fields.filter((f) => fieldEnabled(shot, section.id, f.key)).map((f) => f.key);
+    if (!keys.length) return;
+    lines.push(`${section.id}:`);
+    keys.forEach((k) => lines.push(`  ${k}:`));
+  });
+
+  return lines.join("\n");
+}
+
 function promptText(shot) {
   const instruction = loadInstruction().trim();
-  const body = toYaml(buildJson(shot));
+  const body = structureText(shot);
   return instruction ? `${instruction}\n\n${body}` : body;
 }
 
@@ -2541,7 +2607,11 @@ function blankShot(index) {
 }
 
 function defaultShots() {
-  const s1 = blankShot(1);
+  /* an empty template, so a session can start from nothing */
+  const s0 = blankShot(1);
+  s0.data.meta.name = "Shot trống";
+
+  const s1 = blankShot(2);
   s1.data.meta.name = "Chân dung giờ vàng";
   s1.data.general.category = "architecture";
   s1.data.general.building_type = "residential";
@@ -2630,7 +2700,7 @@ function defaultShots() {
   s2.data.other.notes = "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính";
   s2.enabled.exclude = true;
 
-  return [s1, s2];
+  return [s0, s1, s2];
 }
 
 /* ── normalisation ────────────────────────────────────── */
