@@ -33,6 +33,8 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 
 ## Sections
 
+- The document ships with General (including a **Special notes** field), Subjects, Environment, Camera, Lighting, Style, Inpaint and Other / Reference. There is no exclusion list any more.
+
 There is one shape: **a section is a list of fields**. No tabs, no layouts, no object types.
 
 - The middle column is a stacked tree: each section has collapse, hide, lock, ⧉ duplicate and × remove, then its field rows.

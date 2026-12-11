@@ -67,7 +67,8 @@ const SCHEMA = [
     fields: [
       { key: "category", type: "text", label: "general.category", ph: "general.category.ph" },
       { key: "building_type", type: "text", label: "general.buildingType", ph: "general.buildingType.ph" },
-      { key: "design_style", type: "text", label: "general.designStyle", ph: "general.designStyle.ph" }
+      { key: "design_style", type: "text", label: "general.designStyle", ph: "general.designStyle.ph" },
+      { key: "special_notes", type: "textarea", rows: 2, span: true, label: "general.specialNotes", ph: "general.specialNotes.ph" }
     ]
   },
   {
@@ -140,13 +141,7 @@ const SCHEMA = [
       { key: "keep_unchanged", type: "list", span: true, label: "inpaint.keepUnchanged", ph: "inpaint.keepUnchanged.ph" }
     ]
   },
-  {
-    id: "exclude",
-    type: "list",
-    fields: [
-      { key: "exclude", type: "list", span: true, label: "exclude.items", ph: "exclude.items.ph" }
-    ]
-  },
+
   {
     id: "other",
     fields: [
@@ -327,7 +322,9 @@ const I18N = {
     "general.buildingType": "Building type",
     "general.buildingType.ph": "residential, school, factory, office, hotel…",
     "general.designStyle": "Design style",
+    "general.specialNotes": "Special notes",
     "general.designStyle.ph": "classical, modern, minimalist, brutalist…",
+    "general.specialNotes.ph": "rules the prompt must respect: branding, do-nots, fixed props…",
     "sec.subjects": "Subjects",
     "sec.environment": "Environment",
     "sec.camera": "Camera",
@@ -584,7 +581,9 @@ const I18N = {
     "general.buildingType": "Loại công trình",
     "general.buildingType.ph": "nhà ở, trường học, nhà máy, văn phòng, khách sạn…",
     "general.designStyle": "Phong cách",
+    "general.specialNotes": "Lưu ý đặc biệt",
     "general.designStyle.ph": "cổ điển, hiện đại, tối giản, brutalist…",
+    "general.specialNotes.ph": "điều bắt buộc phải theo: nhận diện thương hiệu, điều cấm, đạo cụ cố định…",
     "sec.subjects": "Đối tượng",
     "sec.environment": "Môi trường",
     "sec.camera": "Máy ảnh",
@@ -733,12 +732,12 @@ function t(key) {
 
 document.addEventListener("DOMContentLoaded", () => {
   cacheElements();
+  loadRole(); // the role decides whether an upgraded layout may be written back
   applySchemaOverrides(); // the saved layout defines the sections shots are built from
   bindToolbar();
   bindLangSwitch();
   bindTagPanel();
   loadState();
-  loadRole();
   bindRole();
   bindFieldEditor();
   bindSectionGate();
@@ -1210,8 +1209,10 @@ const DEFAULT_SECTIONS = JSON.parse(JSON.stringify(SCHEMA));
 
 const SCHEMA_KEY = "prompt-json-studio-schema-v1";
 /* bump when a built-in section is added, so existing saved layouts pick it up once */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 const BUILTIN_ON_UPGRADE = ["inpaint"];
+/* fields added to a built-in section after a layout was saved */
+const FIELD_ON_UPGRADE = { general: ["special_notes"] };
 
 /* Admin-owned layout: the whole list of sections and their fields. Stored as
    { sections: [ { id, name?, type?, fields:[ {key,name,type,rows?,span?} ] } ] }
@@ -1278,6 +1279,7 @@ function buildSections(saved) {
   const out = [];
   saved.forEach((entry) => {
     if (!entry || typeof entry.id !== "string" || !entry.id.trim()) return;
+    if (entry.id === "exclude") return; // the exclusion list was retired
     const base = SCHEMA.find((s) => s.id === entry.id);
     const fields = (entry.fields || [])
       .filter((f) => f && typeof f.key === "string" && f.key.trim())
@@ -1318,9 +1320,29 @@ function applySchemaOverrides() {
       });
     }
 
+    if ((map.version || 1) < SCHEMA_VERSION) {
+      Object.entries(FIELD_ON_UPGRADE).forEach(([secId, keys]) => {
+        const sec = next.find((s) => s.id === secId);
+        const stock = SCHEMA.find((s) => s.id === secId);
+        if (!sec || !stock) return;
+        keys.forEach((key) => {
+          if (sec.fields.some((f) => f.key === key)) return;
+          const stockField = stock.fields.find((f) => f.key === key);
+          if (!stockField) return;
+          const order = stock.fields.map((f) => f.key);
+          let at = -1;
+          for (let i = order.indexOf(key) - 1; i >= 0 && at < 0; i -= 1) {
+            at = sec.fields.findIndex((f) => f.key === order[i]);
+          }
+          sec.fields.splice(at + 1, 0, { ...stockField });
+        });
+      });
+    }
+
     if (next.length) {
       SCHEMA.length = 0;
       next.forEach((s) => SCHEMA.push(s));
+      persistSchema(); // stores the upgraded layout (admin only); the retired exclude section falls away here
       return;
     }
   }
@@ -2923,7 +2945,6 @@ function blankShot(index) {
 
   const enabled = {};
   SCHEMA.filter((s) => !s.alwaysEmitted).forEach((s) => (enabled[s.id] = true));
-  enabled.exclude = false;
 
   return {
     id: `s${Date.now()}${Math.floor(Math.random() * 100000)}`,
@@ -2983,8 +3004,6 @@ function defaultShots() {
   d1.style.reference_style = "biên tập tạp chí Kinfolk";
   d1.style.artist_reference = "";
   d1.style.detail_level = "chi tiết cao, da và vải rõ thớ";
-  d1.exclude = ["blurry", "extra fingers", "watermark", "oversaturated"];
-  s1.enabled.exclude = true;
 
   const s2 = blankShot(2);
   const d2 = soft(s2);
@@ -3019,17 +3038,7 @@ function defaultShots() {
   d2.style.reference_style = "nhiếp ảnh kiến trúc biên tập";
   d2.style.artist_reference = "";
   d2.style.detail_level = "vi bề mặt đá và vữa";
-  d2.exclude = [
-    "distorted perspective",
-    "crooked vertical lines",
-    "blurry textures",
-    "cartoonish",
-    "oversaturated",
-    "watermark",
-    "floating objects"
-  ];
   d2.other.notes = "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính";
-  s2.enabled.exclude = true;
 
   return [s0, s1, s2];
 }
@@ -3190,8 +3199,6 @@ function normalizeShot(raw, fallbackName) {
     shot.data.subjects = { ...blankSectionData("subjects"), ...pick };
   }
 
-  /* exclude replaces the old negative prompt; old files keep their wording */
-  shot.data.exclude = toStringArray(src.exclude ?? src.negative_prompt ?? src.negative);
 
   if (raw.enabled && typeof raw.enabled === "object") {
     Object.keys(shot.enabled).forEach((k) => {
