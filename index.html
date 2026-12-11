@@ -44,22 +44,24 @@
             <button class="seg-btn" data-lang="vi" type="button">VI</button>
           </div>
           <div class="drop" id="yamlDrop">
-            <button class="btn drop-main" id="yamlBtn" type="button" data-i18n-title="btn.copy.title">
+            <button class="btn drop-main" id="yamlBtn" type="button" data-i18n-title="btn.preview.title">
               <span data-i18n="btn.yaml">YAML</span>
             </button>
             <button class="btn drop-caret" id="yamlCaret" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="YAML options">▾</button>
             <div class="drop-menu is-hidden" id="yamlMenu" role="menu">
+              <button class="drop-item" type="button" data-act="preview" data-i18n="drop.preview">Preview</button>
               <button class="drop-item" type="button" data-act="copy" data-i18n="drop.copy">Copy</button>
               <button class="drop-item" type="button" data-act="save" data-i18n="drop.save">Save as file</button>
             </div>
           </div>
 
           <div class="drop" id="jsonDrop">
-            <button class="btn drop-main" id="jsonBtn" type="button" data-i18n-title="btn.json.title">
+            <button class="btn drop-main" id="jsonBtn" type="button" data-i18n-title="btn.preview.title">
               <span data-i18n="btn.json">JSON</span>
             </button>
             <button class="btn drop-caret" id="jsonCaret" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="JSON options">▾</button>
             <div class="drop-menu is-hidden" id="jsonMenu" role="menu">
+              <button class="drop-item" type="button" data-act="preview" data-i18n="drop.preview">Preview</button>
               <button class="drop-item" type="button" data-act="copy" data-i18n="drop.copy">Copy</button>
               <button class="drop-item" type="button" data-act="save" data-i18n="drop.save">Save as file</button>
             </div>
@@ -127,6 +129,24 @@
         <p class="status" id="statusText">—</p>
         <span class="status-tip" data-i18n="status.tip">Ctrl / ⌘ + S downloads</span>
       </footer>
+    </div>
+
+    <div class="gate is-hidden" id="previewGate" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+      <div class="gate-box gate-box--wide preview-box">
+        <div class="preview-head">
+          <h3 id="previewTitle">YAML</h3>
+          <div class="seg" id="previewSwitch" role="group" aria-label="Format">
+            <button class="seg-btn" data-kind="yaml" type="button">YAML</button>
+            <button class="seg-btn" data-kind="json" type="button">JSON</button>
+          </div>
+        </div>
+        <pre class="preview-body" id="previewBody"></pre>
+        <div class="gate-actions">
+          <button class="btn btn--primary" id="previewCopy" type="button" data-i18n="drop.copy">Copy</button>
+          <button class="btn" id="previewSave" type="button" data-i18n="drop.save">Save as file</button>
+          <button class="btn" id="previewClose" type="button" data-i18n="preview.close">Close</button>
+        </div>
+      </div>
     </div>
 
     <div class="gate is-hidden" id="secGate" role="dialog" aria-modal="true" aria-labelledby="secGateTitle">

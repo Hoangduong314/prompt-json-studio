@@ -946,3 +946,30 @@ body[data-role="user"] .doc-act--fields { display: none; }
 /* a chip label can be rewritten in place */
 .chip-name--editable { cursor: text; }
 .chip-name--editable:hover { text-decoration: underline dotted; text-underline-offset: 2px; color: var(--text); }
+
+/* ── YAML / JSON preview ──────────────────────────────── */
+.preview-box { max-height: 86vh; display: flex; flex-direction: column; }
+.preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.preview-body {
+  flex: 1 1 auto;
+  min-height: 180px;
+  max-height: 60vh;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--ground-deep);
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 2;
+}

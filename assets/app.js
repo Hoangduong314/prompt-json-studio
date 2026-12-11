@@ -243,6 +243,8 @@ const I18N = {
     "col.output": "Output",
     "btn.reset": "Reset",
     "btn.yaml": "YAML",
+    "drop.preview": "Preview",
+    "preview.close": "Close",
     "drop.copy": "Copy",
     "drop.save": "Save as file",
     "btn.reset.title": "Discard your edits and restore the built-in shots",
@@ -299,6 +301,7 @@ const I18N = {
     "btn.import.title": "Load prompt .json or .yaml files",
     "btn.copy": "Copy",
     "btn.copy.title": "Copy the active shot in the current view",
+    "btn.preview.title": "Preview the shot as YAML or JSON",
     "btn.download": "Download",
     "btn.download.title": "Download the active shot in the current view",
     "btn.addShot": "Add shot",
@@ -503,6 +506,8 @@ const I18N = {
     "col.output": "Kết quả",
     "btn.reset": "Khôi phục",
     "btn.yaml": "YAML",
+    "drop.preview": "Xem trước",
+    "preview.close": "Đóng",
     "drop.copy": "Sao chép",
     "drop.save": "Lưu thành tệp",
     "btn.reset.title": "Bỏ các thay đổi và khôi phục các shot có sẵn",
@@ -559,6 +564,7 @@ const I18N = {
     "btn.import.title": "Nạp tệp prompt .json hoặc .yaml",
     "btn.copy": "Sao chép",
     "btn.copy.title": "Sao chép shot đang chọn theo định dạng đang xem",
+    "btn.preview.title": "Xem trước shot ở dạng YAML hoặc JSON",
     "btn.download": "Tải xuống",
     "btn.download.title": "Tải shot đang chọn theo định dạng đang xem",
     "btn.addShot": "Thêm shot",
@@ -756,7 +762,8 @@ function cacheElements() {
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
-    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn"
+    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn",
+    "previewGate", "previewTitle", "previewBody", "previewCopy", "previewSave", "previewClose", "previewSwitch"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
 
@@ -1888,7 +1895,42 @@ function bindToolbar() {
     return ok;
   };
 
-  /* YAML / JSON: the main button copies (the default), the caret opens Save. */
+  /* YAML / JSON: the main button previews, the caret opens copy / save. */
+  let previewKind = "yaml";
+
+  const renderPreview = () => {
+    const shot = activeShot();
+    if (!shot) return;
+    el.previewTitle.textContent = previewKind.toUpperCase();
+    el.previewBody.textContent = outputText(shot, previewKind);
+    [...el.previewSwitch.querySelectorAll(".seg-btn")].forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.kind === previewKind);
+    });
+  };
+
+  const openPreview = (kind) => {
+    previewKind = kind;
+    renderPreview();
+    el.previewGate.classList.remove("is-hidden");
+    el.previewBody.scrollTop = 0;
+  };
+
+  if (el.previewGate) {
+    [...el.previewSwitch.querySelectorAll(".seg-btn")].forEach((b) => {
+      b.addEventListener("click", () => {
+        previewKind = b.dataset.kind === "json" ? "json" : "yaml";
+        renderPreview();
+      });
+    });
+
+    el.previewCopy.addEventListener("click", () => copyText(el.previewBody.textContent, previewKind.toUpperCase()));
+    el.previewSave.addEventListener("click", () => saveFile(previewKind));
+    el.previewClose.addEventListener("click", () => el.previewGate.classList.add("is-hidden"));
+    el.previewGate.addEventListener("click", (event) => {
+      if (event.target === el.previewGate) el.previewGate.classList.add("is-hidden");
+    });
+  }
+
   const closeMenus = () => {
     ["yaml", "json"].forEach((k) => {
       const menu = k === "yaml" ? el.yamlMenu : el.jsonMenu;
@@ -1909,12 +1951,16 @@ function bindToolbar() {
         saveFile(kind);
         return;
       }
+      if (act === "preview") {
+        openPreview(kind);
+        return;
+      }
       const shot = activeShot();
       if (!shot) return;
       await copyText(outputText(shot, kind), kind.toUpperCase());
     };
 
-    main.addEventListener("click", () => run("copy"));
+    main.addEventListener("click", () => run("preview"));
     caret.addEventListener("click", (event) => {
       event.stopPropagation();
       const open = menu.classList.contains("is-hidden");
@@ -1937,7 +1983,9 @@ function bindToolbar() {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenus();
+    if (event.key !== "Escape") return;
+    closeMenus();
+    if (el.previewGate) el.previewGate.classList.add("is-hidden");
   });
 
   /* RePrompt: the opening line plus the bare field skeleton */

@@ -50,7 +50,7 @@ There is one shape: **a section is a list of fields**. No tabs, no layouts, no o
 There is no preview panel: the tree *is* the document, and the toolbar exports it.
 
 - **RePrompt** — the opening instruction line, a blank line, then the *skeleton* of the document: section and field names with empty values only, no tags — a fill-in-the-blanks form to hand to a model. The instruction defaults to *“Tạo prompt chi tiết theo cấu trúc yaml sau để render bức ảnh sau:”*; admin edits it with the **✎** next to the button (stored in `localStorage`, reset by saving an empty box).
-- **Copy** — YAML only, to the clipboard.
+- **Preview** — click YAML or JSON in the toolbar to open the rendered document, switch format inside the dialog, then copy or save it.
 - **Download** — `.yaml` file.
 - **JSON** — `.json` file, for tools that want JSON.
 - **Import** — `.json` or `.yaml`; understands the exported shape and the older flat shape (retired blocks such as `reference` / `controlnet` are ignored).
