@@ -212,6 +212,8 @@ const I18N = {
     "btn.json.title": "Export the shot as JSON",
     "tags.noPresets": "No preset tags for this key yet — type a value below.",
     "tags.newPlaceholder": "New value",
+    "tags.levelsHint": "Pick a level, then type what it applies to: the tag keeps both.",
+    "tags.levelPlaceholder": "what this level applies to…",
     "msg.tagAdded": "Value tag added.",
     "msg.tagSaved": "Tag updated.",
     "msg.tagDeleted": "Tag removed.",
@@ -475,6 +477,8 @@ const I18N = {
     "btn.json.title": "Xuất shot ra JSON",
     "tags.noPresets": "Chưa có tag sẵn cho khoá này — nhập giá trị ở dưới.",
     "tags.newPlaceholder": "Giá trị mới",
+    "tags.levelsHint": "Chọn mức, rồi nhập tính chất: thẻ tạo ra giữ cả hai.",
+    "tags.levelPlaceholder": "mức này áp cho tính chất nào…",
     "msg.tagAdded": "Đã thêm tag giá trị.",
     "msg.tagSaved": "Đã cập nhật tag.",
     "msg.tagDeleted": "Đã xoá tag.",
@@ -762,12 +766,23 @@ function cacheElements() {
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
-    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn",
+    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn", "weightLevels",
     "previewGate", "previewTitle", "previewBody", "previewCopy", "previewSave", "previewClose", "previewSwitch"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
 
 /* ── tag library ──────────────────────────────────────── */
+
+/* intensity ladder of the Special notes field: 0.1 … 1.0 with their wording */
+const SPECIAL_NOTES_KEY = "general.special_notes";
+const WEIGHT_LEVELS = [
+  { range: "0.1–0.2", vi: "rất nhẹ", en: "faint, subtle, barely, hint of, trace of" },
+  { range: "0.3–0.4", vi: "nhẹ", en: "mild, light, restrained, understated" },
+  { range: "0.5", vi: "trung tính", en: "moderate, balanced, neutral, standard" },
+  { range: "0.6–0.7", vi: "rõ rệt", en: "noticeable, pronounced, distinct, rich" },
+  { range: "0.8–0.9", vi: "mạnh", en: "intense, strong, heavy, deeply, vivid" },
+  { range: "1.0", vi: "cực đại", en: "extreme, maximum, utter, absolute" }
+];
 
 const TAG_LIBRARY = {
   "inpaint.action": ["replace", "add", "remove", "modify"],
@@ -869,14 +884,6 @@ const TAG_LIBRARY = {
     "distorted perspective", "crooked vertical lines", "blurry textures", "cartoonish",
     "oversaturated", "watermark", "floating objects", "extra fingers", "text artifacts",
     "low resolution", "jpeg artifacts", "plastic-looking surfaces", "waxy skin"
-  ],
-  "general.special_notes": [
-    "0.1–0.2 rất nhẹ · faint, subtle, barely, hint of, trace of",
-    "0.3–0.4 nhẹ · mild, light, restrained, understated",
-    "0.5 trung tính · moderate, balanced, neutral, standard",
-    "0.6–0.7 rõ rệt · noticeable, pronounced, distinct, rich",
-    "0.8–0.9 mạnh · intense, strong, heavy, deeply, vivid",
-    "1.0 cực đại · extreme, maximum, utter, absolute"
   ],
   "other.text_in_image": ["no text", "signage only"],
   "other.notes": ["keep geometry true to the 3D model", "do not add or remove openings"]
@@ -1613,6 +1620,10 @@ function renderTags() {
     el.tagTarget.textContent = "";
     el.tagHint.classList.remove("is-hidden");
     el.tagAdd.classList.add("is-hidden");
+    if (el.weightLevels) {
+      el.weightLevels.innerHTML = "";
+      el.weightLevels.classList.add("is-hidden");
+    }
     return;
   }
 
@@ -1698,12 +1709,80 @@ function renderTags() {
   });
 
   if (tags.length) el.tagList.appendChild(group);
-  else {
+  else if (target.key !== SPECIAL_NOTES_KEY) {
+    /* the level ladder below is the preset set for special notes */
     const hint = document.createElement("p");
     hint.className = "tag-hint";
     hint.textContent = t("tags.noPresets");
     el.tagList.appendChild(hint);
   }
+
+  /* the ladder sits under the shared input, one row per level */
+  el.weightLevels.innerHTML = "";
+  const isLevels = target.key === SPECIAL_NOTES_KEY;
+  el.weightLevels.classList.toggle("is-hidden", !isLevels);
+  if (isLevels) el.weightLevels.appendChild(buildWeightLevels(target));
+}
+
+/* one row per level: the level chip, then its own input; whatever you type becomes
+   a tag made of the level and the text ("0.8–0.9 mạnh · ánh sáng ấm") */
+function buildWeightLevels(target) {
+  const wrap = document.createElement("div");
+  wrap.className = "weight-list";
+
+  const cap = document.createElement("p");
+  cap.className = "weight-cap";
+  cap.textContent = t("tags.levelsHint");
+  wrap.appendChild(cap);
+
+  WEIGHT_LEVELS.forEach((level) => {
+    const row = document.createElement("div");
+    row.className = "weight-row";
+
+    const badge = document.createElement("span");
+    badge.className = "weight-badge";
+    badge.textContent = `${level.range} ${level.vi}`;
+    badge.title = level.en;
+
+    const input = document.createElement("input");
+    input.className = "input weight-input";
+    input.type = "text";
+    input.placeholder = t("tags.levelPlaceholder");
+    input.disabled = target.locked;
+
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "btn btn--sm weight-add";
+    add.textContent = t("btn.add");
+    add.disabled = target.locked;
+
+    const commit = () => {
+      if (target.locked || !guardEdit()) return;
+      const text = input.value.trim();
+      const tag = text ? `${level.range} ${level.vi} · ${text}` : `${level.range} ${level.vi}`;
+      const current = target.get();
+      const list = Array.isArray(current) ? [...current] : [];
+      list.push(tag);
+      target.set(list);
+      input.value = "";
+      renderDoc();
+      renderTags();
+      renderJson();
+      persistQuiet();
+    };
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      commit();
+    });
+    add.addEventListener("click", commit);
+
+    row.append(badge, input, add);
+    wrap.appendChild(row);
+  });
+
+  return wrap;
 }
 
 /* Inline editor: change a tag's text and/or attach an illustration. */

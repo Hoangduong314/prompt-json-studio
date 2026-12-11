@@ -973,3 +973,34 @@ body[data-role="user"] .doc-act--fields { display: none; }
   word-break: break-word;
   tab-size: 2;
 }
+
+/* ── weighted ladder under the tag input ──────────────── */
+.weight-levels { margin-top: 10px; }
+.weight-cap {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-faint);
+}
+.weight-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.weight-badge {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--amber);
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.weight-input { flex: 1 1 auto; min-width: 0; height: 30px; font-size: 13px; }
+.weight-add { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .weight-badge { font-size: 11.5px; padding: 4px 7px; }
+}
