@@ -68,7 +68,7 @@ const SCHEMA = [
       { key: "category", type: "text", label: "general.category", ph: "general.category.ph" },
       { key: "building_type", type: "text", label: "general.buildingType", ph: "general.buildingType.ph" },
       { key: "design_style", type: "text", label: "general.designStyle", ph: "general.designStyle.ph" },
-      { key: "special_notes", type: "textarea", rows: 2, span: true, label: "general.specialNotes", ph: "general.specialNotes.ph" }
+      { key: "special_notes", type: "list", span: true, label: "general.specialNotes", ph: "general.specialNotes.ph" }
     ]
   },
   {
@@ -257,6 +257,7 @@ const I18N = {
     "tabs.addTip": "Add section",
     "palette.title": "Default sections",
     "search.ph": "Search fields or tags",
+    "chip.edit": "Edit this value",
     "tree.collapseAll": "Collapse all",
     "tree.expandAll": "Expand all",
     "palette.fields": "fields",
@@ -516,6 +517,7 @@ const I18N = {
     "tabs.addTip": "Thêm mục",
     "palette.title": "Mục mặc định",
     "search.ph": "Tìm field hoặc tag",
+    "chip.edit": "Sửa giá trị này",
     "tree.collapseAll": "Thu gọn tất cả",
     "tree.expandAll": "Mở tất cả",
     "palette.fields": "trường",
@@ -860,6 +862,14 @@ const TAG_LIBRARY = {
     "distorted perspective", "crooked vertical lines", "blurry textures", "cartoonish",
     "oversaturated", "watermark", "floating objects", "extra fingers", "text artifacts",
     "low resolution", "jpeg artifacts", "plastic-looking surfaces", "waxy skin"
+  ],
+  "general.special_notes": [
+    "0.1–0.2 rất nhẹ · faint, subtle, barely, hint of, trace of",
+    "0.3–0.4 nhẹ · mild, light, restrained, understated",
+    "0.5 trung tính · moderate, balanced, neutral, standard",
+    "0.6–0.7 rõ rệt · noticeable, pronounced, distinct, rich",
+    "0.8–0.9 mạnh · intense, strong, heavy, deeply, vivid",
+    "1.0 cực đại · extreme, maximum, utter, absolute"
   ],
   "other.text_in_image": ["no text", "signage only"],
   "other.notes": ["keep geometry true to the 3D model", "do not add or remove openings"]
@@ -1209,7 +1219,7 @@ const DEFAULT_SECTIONS = JSON.parse(JSON.stringify(SCHEMA));
 
 const SCHEMA_KEY = "prompt-json-studio-schema-v1";
 /* bump when a built-in section is added, so existing saved layouts pick it up once */
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const BUILTIN_ON_UPGRADE = ["inpaint"];
 /* fields added to a built-in section after a layout was saved */
 const FIELD_ON_UPGRADE = { general: ["special_notes"] };
@@ -1326,8 +1336,16 @@ function applySchemaOverrides() {
         const stock = SCHEMA.find((s) => s.id === secId);
         if (!sec || !stock) return;
         keys.forEach((key) => {
-          if (sec.fields.some((f) => f.key === key)) return;
           const stockField = stock.fields.find((f) => f.key === key);
+          const already = sec.fields.find((f) => f.key === key);
+          if (already) {
+            /* the stock shape wins for an upgraded field (textarea -> weighted list) */
+            if (stockField && already.type !== stockField.type) {
+              already.type = stockField.type;
+              already.span = stockField.span;
+            }
+            return;
+          }
           if (!stockField) return;
           const order = stock.fields.map((f) => f.key);
           let at = -1;
@@ -2587,6 +2605,34 @@ function buildValueChips(shot, section, field, rawValue, locked, opts = {}) {
       chip.appendChild(txt);
     }
 
+    /* click the label to rewrite it: that is how a level gets pinned to a property */
+    if (!locked && field.type !== "colors") {
+      const txt = chip.querySelector(".chip-name");
+      if (txt) {
+        txt.classList.add("chip-name--editable");
+        txt.title = t("chip.edit");
+        txt.addEventListener("click", (event) => {
+          event.stopPropagation();
+          if (!guardEdit()) return;
+          const next = window.prompt(t("chip.edit"), item);
+          if (next === null) return;
+          const value = next.trim();
+          if (!value || value === item) return;
+          if (isMulti) {
+            const list = [...items];
+            list[index] = value;
+            write(list);
+          } else {
+            write(value);
+          }
+          renderDoc();
+          renderTags();
+          renderJson();
+          persistQuiet();
+        });
+      }
+    }
+
     if (!locked) {
       const x = document.createElement("button");
       x.type = "button";
@@ -3051,11 +3097,20 @@ function normalizeShot(raw, fallbackName) {
 
   const src = raw.data && typeof raw.data === "object" ? raw.data : raw;
 
+  /* a saved layout may not contain every section the legacy mapping mentions:
+     a detached block absorbs such a write instead of throwing */
+  const data = new Proxy(shot.data, {
+    get(target, key) {
+      if (typeof key === "string" && !(key in target)) target[key] = {};
+      return target[key];
+    }
+  });
+
   if (raw.ui && typeof raw.ui === "object") {
   }
 
   const meta = src.meta || {};
-  shot.data.meta = { name: meta.name || raw.name || raw.ui?.name || fallbackName || "Shot" };
+  data.meta = { name: meta.name || raw.name || raw.ui?.name || fallbackName || "Shot" };
 
   const readSection = (id, keys) => {
     const block = src[id];
@@ -3070,7 +3125,7 @@ function normalizeShot(raw, fallbackName) {
 
   /* scene is gone: its mood joins style, its action joins each subject */
   const scene = readSection("scene", ["mood", "action"]);
-  if (scene?.mood) shot.data.style.mood = scene.mood;
+  if (scene?.mood) data.style.mood = scene.mood;
   var legacyAction = scene?.action || "";
 
   /* every section is one flat block; an old repeatable block keeps its first entry */
@@ -3107,20 +3162,20 @@ function normalizeShot(raw, fallbackName) {
     });
     const pres = src.preservation || src.inpaint?.preservation;
     if (pres && pres.keep_unchanged !== undefined) clean.keep_unchanged = toStringArray(pres.keep_unchanged);
-    Object.assign(shot.data.inpaint, clean);
+    Object.assign(data.inpaint, clean);
   }
 
   const general = readSection("general", ["category", "building_type", "design_style"]);
-  if (general) shot.data.general = { ...shot.data.general, ...general };
+  if (general) data.general = { ...data.general, ...general };
 
   const environment = readSection("environment", ["location", "weather", "time_of_day"]);
   if (environment) {
-    shot.data.environment = { ...shot.data.environment, ...environment };
-    shot.data.environment.entourage = toStringArray(src.environment?.entourage);
+    data.environment = { ...data.environment, ...environment };
+    data.environment.entourage = toStringArray(src.environment?.entourage);
   }
 
   const legacyAspect = meta.aspect_ratio || raw.aspect_ratio || src.camera?.aspect_ratio || "";
-  shot.data.camera.aspect_ratio = String(legacyAspect || "");
+  data.camera.aspect_ratio = String(legacyAspect || "");
 
   const camera = readSection("camera", [
     "camera_type",
@@ -3132,30 +3187,30 @@ function normalizeShot(raw, fallbackName) {
     "focal_point",
     "depth_of_field"
   ]);
-  if (camera) shot.data.camera = { ...shot.data.camera, ...camera };
+  if (camera) data.camera = { ...data.camera, ...camera };
 
   /* older files: angle / focal_length / aperture / shutter_speed */
   const legacyAngle = src.camera?.angle ?? src.camera?.camera_angle;
-  if (legacyAngle && !shot.data.camera.camera_angle) shot.data.camera.camera_angle = legacyAngle;
-  if (!shot.data.camera.lens) {
+  if (legacyAngle && !data.camera.camera_angle) data.camera.camera_angle = legacyAngle;
+  if (!data.camera.lens) {
     const lens = [src.camera?.lens, src.camera?.focal_length].filter(Boolean).join(", ");
-    if (lens) shot.data.camera.lens = lens;
+    if (lens) data.camera.lens = lens;
   }
 
   /* older files kept framing / focal point / depth of field in their own block */
   if (src.composition && typeof src.composition === "object") {
     ["framing", "focal_point", "depth_of_field"].forEach((k) => {
-      if (!shot.data.camera[k] && src.composition[k]) shot.data.camera[k] = src.composition[k];
+      if (!data.camera[k] && src.composition[k]) data.camera[k] = src.composition[k];
     });
   }
 
   const lighting = readSection("lighting", ["light_source", "direction"]);
-  if (lighting) shot.data.lighting = { ...shot.data.lighting, ...lighting };
+  if (lighting) data.lighting = { ...data.lighting, ...lighting };
   if (src.lighting && typeof src.lighting.color_grading === "string") {
-    shot.data.lighting.color_grading = src.lighting.color_grading;
+    data.lighting.color_grading = src.lighting.color_grading;
   }
   if (src.lighting && Array.isArray(src.lighting.color_palette)) {
-    shot.data.lighting.color_palette = src.lighting.color_palette
+    data.lighting.color_palette = src.lighting.color_palette
       .map((entry) => (typeof entry === "string" ? entry : entry && entry.hex ? entry.hex : ""))
       .filter(Boolean);
   }
@@ -3171,17 +3226,17 @@ function normalizeShot(raw, fallbackName) {
   ];
   ["style", "rendering", "look"].forEach((blockId) => {
     const block = readSection(blockId, STYLE_KEYS);
-    if (block) shot.data.style = { ...shot.data.style, ...block };
+    if (block) data.style = { ...data.style, ...block };
   });
   if (src.style && Array.isArray(src.style.materials_and_textures)) {
-    shot.data.style.materials_and_textures = toStringArray(src.style.materials_and_textures);
+    data.style.materials_and_textures = toStringArray(src.style.materials_and_textures);
   }
 
   const other = readSection("other", ["text_in_image", "notes"]);
   if (other) {
-    shot.data.other = { ...shot.data.other, ...other };
+    data.other = { ...data.other, ...other };
     if (src.other && Array.isArray(src.other.references)) {
-      shot.data.other.references = toStringArray(src.other.references);
+      data.other.references = toStringArray(src.other.references);
     }
   }
 
@@ -3196,7 +3251,7 @@ function normalizeShot(raw, fallbackName) {
           pose_and_action:
             first.pose_and_action ?? [first.pose ?? first.position ?? "", first.action ?? legacyAction].filter(Boolean).join(". ")
         };
-    shot.data.subjects = { ...blankSectionData("subjects"), ...pick };
+    data.subjects = { ...blankSectionData("subjects"), ...pick };
   }
 
 
@@ -3295,6 +3350,9 @@ function renderJson() {
 /* ── utilities ────────────────────────────────────────── */
 
 function toStringArray(list) {
+  /* a single string is the shape older builds wrote into list fields */
+  if (typeof list === "string") return list.trim() ? [list.trim()] : [];
+  if (typeof list === "number") return [String(list)];
   if (!Array.isArray(list)) return [];
   return list
     .map((item) => {

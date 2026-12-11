@@ -34,6 +34,7 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 ## Sections
 
 - The document ships with General (including a **Special notes** field), Subjects, Environment, Camera, Lighting, Style, Inpaint and Other / Reference. There is no exclusion list any more.
+- **Special notes** is a weighted list: its tags are the six intensity levels of the reference scale (0.1–0.2 rất nhẹ → 1.0 cực đại, with the matching English words). Click a level to attach it, click the chip's text to pin it to a property (e.g. `ánh sáng ấm — 0.8 mạnh`), so the prompt carries how strongly each trait should read.
 
 There is one shape: **a section is a list of fields**. No tabs, no layouts, no object types.
 
