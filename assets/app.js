@@ -773,8 +773,7 @@ function cacheElements() {
 
 /* ── tag library ──────────────────────────────────────── */
 
-/* intensity ladder of the Special notes field: 0.1 … 1.0 with their wording */
-const SPECIAL_NOTES_KEY = "general.special_notes";
+/* intensity ladder offered under every tag panel: 0.1 … 1.0 with their wording */
 const WEIGHT_LEVELS = [
   { range: "0.1–0.2", vi: "rất nhẹ", en: "faint, subtle, barely, hint of, trace of" },
   { range: "0.3–0.4", vi: "nhẹ", en: "mild, light, restrained, understated" },
@@ -1709,19 +1708,11 @@ function renderTags() {
   });
 
   if (tags.length) el.tagList.appendChild(group);
-  else if (target.key !== SPECIAL_NOTES_KEY) {
-    /* the level ladder below is the preset set for special notes */
-    const hint = document.createElement("p");
-    hint.className = "tag-hint";
-    hint.textContent = t("tags.noPresets");
-    el.tagList.appendChild(hint);
-  }
 
-  /* the ladder sits under the shared input, one row per level */
+  /* the ladder sits under the shared input of every field */
   el.weightLevels.innerHTML = "";
-  const isLevels = target.key === SPECIAL_NOTES_KEY;
-  el.weightLevels.classList.toggle("is-hidden", !isLevels);
-  if (isLevels) el.weightLevels.appendChild(buildWeightLevels(target));
+  el.weightLevels.classList.remove("is-hidden");
+  el.weightLevels.appendChild(buildWeightLevels(target));
 }
 
 /* one row per level: the level chip, then its own input; whatever you type becomes
@@ -1759,11 +1750,18 @@ function buildWeightLevels(target) {
     const commit = () => {
       if (target.locked || !guardEdit()) return;
       const text = input.value.trim();
-      const tag = text ? `${level.range} ${level.vi} · ${text}` : `${level.range} ${level.vi}`;
+      const head = `${level.range} ${level.vi} · ${level.en}`;
+      const tag = text ? `${head} · ${text}` : head;
       const current = target.get();
-      const list = Array.isArray(current) ? [...current] : [];
-      list.push(tag);
-      target.set(list);
+      if (target.isList) {
+        const list = Array.isArray(current) ? [...current] : [];
+        if (!list.includes(tag)) list.push(tag);
+        target.set(list);
+      } else {
+        /* a single-text field keeps the notes joined, so several levels can coexist */
+        const existing = String(current ?? "").trim();
+        if (!existing.includes(tag)) target.set(existing ? `${existing}; ${tag}` : tag);
+      }
       input.value = "";
       renderDoc();
       renderTags();
