@@ -375,6 +375,10 @@ const I18N = {
     "shots.defaults": "Default shots",
     "shots.mine": "My shots",
     "shots.defaultsHint": "The admin's stock shots.",
+    "shots.addDefault": "Add a default shot",
+    "shots.toDefaults": "Move to default shots",
+    "shots.toMine": "Move to my shots",
+    "shots.moved": "Shot moved",
     "shots.mineHint": "Shots you add live on this machine only.",
     "msg.duplicatedShot": "Shot duplicated.",
     "meta.name": "Name",
@@ -644,6 +648,10 @@ const I18N = {
     "shots.defaults": "Shot mặc định",
     "shots.mine": "Shot của tôi",
     "shots.defaultsHint": "Bộ shot chuẩn do admin quản lý.",
+    "shots.addDefault": "Thêm shot mặc định",
+    "shots.toDefaults": "Chuyển sang shot mặc định",
+    "shots.toMine": "Chuyển sang shot của tôi",
+    "shots.moved": "Đã chuyển shot",
     "shots.mineHint": "Shot bạn thêm chỉ nằm trên máy này.",
     "msg.duplicatedShot": "Đã nhân bản shot.",
     "meta.name": "Tên",
@@ -2974,6 +2982,23 @@ function renderShotList() {
     actions.className = "frame-actions";
     actions.append(edit, duplicate, remove);
 
+    if (isAdmin()) {
+      const local = shot.origin === "local";
+      const move = document.createElement("button");
+      move.type = "button";
+      move.className = "btn btn--sm frame-move";
+      move.textContent = local ? "⇧" : "⇩";
+      move.title = local ? t("shots.toDefaults") : t("shots.toMine");
+      move.setAttribute("aria-label", move.title);
+      move.addEventListener("click", (event) => {
+        event.stopPropagation();
+        shot.origin = local ? "default" : "local";
+        renderAll();
+        persist(t("shots.moved"));
+      });
+      actions.append(move);
+    }
+
     row.append(num, main, actions);
     el.shotList.appendChild(row);
   };
@@ -2987,7 +3012,27 @@ function renderShotList() {
     const list = state.shots.filter((shot) => (deck.origin === "local" ? shot.origin === "local" : shot.origin !== "local"));
     const head = document.createElement("div");
     head.className = "shot-group";
-    head.textContent = deck.label;
+    const headLabel = document.createElement("span");
+    headLabel.textContent = deck.label;
+    head.appendChild(headLabel);
+
+    if (deck.origin === "default" && isAdmin()) {
+      const addDefault = document.createElement("button");
+      addDefault.type = "button";
+      addDefault.className = "shot-group-add";
+      addDefault.textContent = "+";
+      addDefault.title = t("shots.addDefault");
+      addDefault.setAttribute("aria-label", t("shots.addDefault"));
+      addDefault.addEventListener("click", () => {
+        const shot = withOrigin(blankShot(state.shots.length + 1), "default");
+        const at = state.shots.map((x) => x.origin !== "local").lastIndexOf(true);
+        state.shots.splice(at + 1, 0, shot);
+        state.activeId = shot.id;
+        renderAll();
+        persist(t("msg.addedShot"));
+      });
+      head.appendChild(addDefault);
+    }
     el.shotList.appendChild(head);
 
     if (!list.length) {

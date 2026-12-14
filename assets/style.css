@@ -1007,6 +1007,10 @@ body[data-role="user"] .doc-act--fields { display: none; }
 
 /* ── two shot decks ───────────────────────────────────── */
 .shot-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 12px 0 6px;
   font-size: 10.5px;
   letter-spacing: 0.07em;
@@ -1020,3 +1024,17 @@ body[data-role="user"] .doc-act--fields { display: none; }
   line-height: 1.45;
   color: var(--text-faint);
 }
+
+.shot-group-add,
+.frame-move {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-faint);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  line-height: 1;
+}
+.shot-group-add { width: 20px; height: 20px; font-size: 14px; }
+.frame-move { width: 26px; height: 24px; font-size: 13px; }
+.shot-group-add:hover,
+.frame-move:hover { color: var(--amber); border-color: var(--amber-dim); }
