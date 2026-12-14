@@ -35,7 +35,7 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 
 The left column holds two decks:
 
-- **Default shots** — the stock set; the admin edits them and they persist as the house document.
+- **Default shots** — the stock set, shipped in `assets/default-shots.json` (with a `rev` number). The site loads that file on every visit, so an edited deck reaches every user once the file is committed. Editing in the browser saves locally first; the **⤓** button in the deck header downloads the new `default-shots.json` (rev bumped) — commit it to publish.
 - **My shots** — anything you add, duplicate or import; it stays on this machine only.
 
 Both decks share the same fields, tags and schema.

@@ -1,0 +1,292 @@
+{
+  "rev": 1,
+  "shots": [
+    {
+      "id": "s179723438507453283",
+      "data": {
+        "general": {
+          "category": "",
+          "building_type": "",
+          "design_style": "",
+          "special_notes": []
+        },
+        "subjects": {
+          "subject": "",
+          "outfit": "",
+          "expression": "",
+          "pose_and_action": ""
+        },
+        "environment": {
+          "location": "",
+          "weather": "",
+          "time_of_day": "",
+          "entourage": []
+        },
+        "camera": {
+          "shot_type": "",
+          "camera_angle": "",
+          "lens": "",
+          "camera_type": "",
+          "height": "",
+          "aspect_ratio": "",
+          "framing": "",
+          "focal_point": "",
+          "depth_of_field": ""
+        },
+        "lighting": {
+          "light_source": "",
+          "direction": "",
+          "color_palette": [],
+          "color_grading": ""
+        },
+        "style": {
+          "art_movement": "",
+          "reference_style": "",
+          "artist_reference": "",
+          "materials_and_textures": [],
+          "detail_level": "",
+          "mood": ""
+        },
+        "inpaint": {
+          "action": "",
+          "enabled": "",
+          "target": "",
+          "location": "",
+          "value": "",
+          "attribute": "",
+          "details": "",
+          "infill": "",
+          "reference": "",
+          "lighting": "",
+          "perspective_and_depth": "",
+          "realism": "",
+          "keep_unchanged": []
+        },
+        "other": {
+          "text_in_image": "",
+          "references": [],
+          "notes": ""
+        },
+        "meta": {
+          "name": "Shot trống"
+        }
+      },
+      "enabled": {
+        "general": true,
+        "subjects": true,
+        "environment": true,
+        "camera": true,
+        "lighting": true,
+        "style": true,
+        "inpaint": true,
+        "other": true
+      },
+      "fields": {},
+      "locks": {
+        "section": {},
+        "field": {}
+      },
+      "origin": "default"
+    },
+    {
+      "id": "s179723438507468695",
+      "data": {
+        "general": {
+          "category": "architecture",
+          "building_type": "residential",
+          "design_style": "tropical modernism",
+          "special_notes": []
+        },
+        "subjects": {
+          "subject": "nữ, 25 tuổi, tóc dài đen",
+          "outfit": "sơ mi linen trắng, quần ống rộng màu be",
+          "expression": "mắt nhìn xa, môi hơi mỉm",
+          "pose_and_action": "đứng nghiêng ba phần tư, vai thả lỏng, một tay chạm nhẹ lên lá."
+        },
+        "environment": {
+          "location": "khu vườn nhiệt đới ven phố",
+          "weather": "trời quang, gió nhẹ",
+          "time_of_day": "giờ vàng, khoảng 17h30",
+          "entourage": [
+            "vài tia nắng xuyên lá",
+            "bóng đổ dài trên lối đá"
+          ]
+        },
+        "camera": {
+          "shot_type": "trung cảnh",
+          "camera_angle": "eye level",
+          "lens": "85mm short telephoto, compressed portrait",
+          "camera_type": "mirrorless full-frame",
+          "height": "1,5 m",
+          "aspect_ratio": "4:5",
+          "framing": "chủ thể lệch phải theo một phần ba, tiền cảnh lá mờ",
+          "focal_point": "khuôn mặt và bàn tay chạm lá",
+          "depth_of_field": "nông, hậu cảnh xoá mềm"
+        },
+        "lighting": {
+          "light_source": "nắng chiều tự nhiên",
+          "direction": "sáng xiên từ phải, ngược nhẹ",
+          "color_palette": [
+            "#F4E3C8",
+            "#C08B5C",
+            "#3D5A40",
+            "#E8DDD0",
+            "#2B2B2B"
+          ],
+          "color_grading": "warm Kodak Portra 400 film tones"
+        },
+        "style": {
+          "art_movement": "tropical modernism, quiet editorial photography",
+          "reference_style": "biên tập tạp chí Kinfolk",
+          "artist_reference": "",
+          "materials_and_textures": [
+            "linen weave",
+            "warm oak grain",
+            "rough lime plaster"
+          ],
+          "detail_level": "chi tiết cao, da và vải rõ thớ",
+          "mood": "yên tĩnh, hoài niệm, ấm áp"
+        },
+        "inpaint": {
+          "action": "",
+          "enabled": "",
+          "target": "",
+          "location": "",
+          "value": "",
+          "attribute": "",
+          "details": "",
+          "infill": "",
+          "reference": "",
+          "lighting": "",
+          "perspective_and_depth": "",
+          "realism": "",
+          "keep_unchanged": []
+        },
+        "other": {
+          "text_in_image": "",
+          "references": [],
+          "notes": ""
+        },
+        "meta": {
+          "name": "Chân dung giờ vàng"
+        }
+      },
+      "enabled": {
+        "general": true,
+        "subjects": true,
+        "environment": true,
+        "camera": true,
+        "lighting": true,
+        "style": true,
+        "inpaint": true,
+        "other": true
+      },
+      "fields": {},
+      "locks": {
+        "section": {},
+        "field": {}
+      },
+      "origin": "default"
+    },
+    {
+      "id": "s17972343850746159",
+      "data": {
+        "general": {
+          "category": "architecture",
+          "building_type": "office building",
+          "design_style": "minimalist, brutalist",
+          "special_notes": []
+        },
+        "subjects": {
+          "subject": "biệt thự 3 tầng khối hộp",
+          "outfit": "tường trắng, khung kim loại đen, vách kính lớn",
+          "expression": "",
+          "pose_and_action": "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động."
+        },
+        "environment": {
+          "location": "khu phố nhiệt đới",
+          "weather": "trời quang, sáng dịu",
+          "time_of_day": "giữa trưa",
+          "entourage": [
+            "người đi bộ mờ chuyển động ở tiền cảnh",
+            "xe hơi đỗ ven đường"
+          ]
+        },
+        "camera": {
+          "shot_type": "toàn cảnh",
+          "camera_angle": "low angle looking up",
+          "lens": "tilt-shift 24mm, keeps verticals true",
+          "camera_type": "DSLR full-frame",
+          "height": "1,2 m",
+          "aspect_ratio": "4:5",
+          "framing": "công trình neo giữa, cây viền hai bên, lớp cảnh rõ",
+          "focal_point": "mảng kính lớn của tầng hai",
+          "depth_of_field": "sâu, toàn khung nét"
+        },
+        "lighting": {
+          "light_source": "ánh sáng ban ngày tự nhiên",
+          "direction": "sáng bên, khối kiến trúc nổi rõ",
+          "color_palette": [
+            "#F8F9FA",
+            "#E9ECEF",
+            "#1F2124",
+            "#3D6B4F",
+            "#A0C4D8"
+          ],
+          "color_grading": "muted earthy tones, high-contrast desaturated"
+        },
+        "style": {
+          "art_movement": "minimalist tropical modernism",
+          "reference_style": "nhiếp ảnh kiến trúc biên tập",
+          "artist_reference": "",
+          "materials_and_textures": [
+            "exposed board-formed concrete",
+            "matte powder-coated steel",
+            "honed stone"
+          ],
+          "detail_level": "vi bề mặt đá và vữa",
+          "mood": "hiện đại, sạch, sang trọng"
+        },
+        "inpaint": {
+          "action": "",
+          "enabled": "",
+          "target": "",
+          "location": "",
+          "value": "",
+          "attribute": "",
+          "details": "",
+          "infill": "",
+          "reference": "",
+          "lighting": "",
+          "perspective_and_depth": "",
+          "realism": "",
+          "keep_unchanged": []
+        },
+        "other": {
+          "text_in_image": "",
+          "references": [],
+          "notes": "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính"
+        },
+        "meta": {
+          "name": "Kiến trúc góc thấp"
+        }
+      },
+      "enabled": {
+        "general": true,
+        "subjects": true,
+        "environment": true,
+        "camera": true,
+        "lighting": true,
+        "style": true,
+        "inpaint": true,
+        "other": true
+      },
+      "fields": {},
+      "locks": {
+        "section": {},
+        "field": {}
+      },
+      "origin": "default"
+    }
+  ]
+}

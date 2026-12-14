@@ -9,6 +9,8 @@
 const STORAGE_KEY = "prompt-json-studio-v3"; // ui state (active shot, tab, language)
 const DEFAULTS_KEY = "prompt-json-studio-default-shots"; // the stock shots, written by the admin
 const MINE_KEY = "prompt-json-studio-my-shots"; // shots created on this machine
+const BAKED_URL = "assets/default-shots.json"; // the default deck as shipped in the repo
+let bakedDefaults = null;
 
 /* ── colour names ─────────────────────────────────────── */
 
@@ -385,6 +387,8 @@ const I18N = {
     "shots.removePreview": "Remove the preview image",
     "shots.previewSaved": "Preview saved",
     "shots.previewRemoved": "Preview removed",
+    "shots.shipDefaults": "Save the default deck to a file",
+    "shots.shipped": "Default deck exported",
     "shots.mineHint": "Shots you add live on this machine only.",
     "msg.duplicatedShot": "Shot duplicated.",
     "meta.name": "Name",
@@ -664,6 +668,8 @@ const I18N = {
     "shots.removePreview": "Bỏ ảnh preview",
     "shots.previewSaved": "Đã lưu ảnh preview",
     "shots.previewRemoved": "Đã bỏ ảnh preview",
+    "shots.shipDefaults": "Xuất bộ mặc định ra tệp",
+    "shots.shipped": "Đã xuất bộ mặc định",
     "shots.mineHint": "Shot bạn thêm chỉ nằm trên máy này.",
     "msg.duplicatedShot": "Đã nhân bản shot.",
     "meta.name": "Tên",
@@ -772,8 +778,9 @@ function t(key) {
 
 /* ── boot ─────────────────────────────────────────────── */
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   cacheElements();
+  await loadBakedDefaults(); // the shipped default deck wins over an older local copy
   loadRole(); // the role decides whether an upgraded layout may be written back
   applySchemaOverrides(); // the saved layout defines the sections shots are built from
   bindToolbar();
@@ -2254,6 +2261,36 @@ function outputText(shot, format) {
 
 /* ── state ────────────────────────────────────────────── */
 
+async function loadBakedDefaults() {
+  try {
+    const res = await fetch(`${BAKED_URL}?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const raw = await res.json();
+    if (!raw || !Array.isArray(raw.shots) || !raw.shots.length) return;
+    bakedDefaults = { rev: Number(raw.rev) || 1, shots: raw.shots };
+  } catch {
+    /* opened from file:// or the file is absent: fall back to the code default */
+  }
+}
+
+function normalizeDeck(shots) {
+  return shots.map((raw) => {
+    const shot = normalizeShot(raw, "");
+    return withOrigin(shot, "default");
+  });
+}
+
+function localDefaults() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DEFAULTS_KEY) || "null");
+    if (Array.isArray(raw)) return { rev: 0, shots: raw };
+    if (raw && Array.isArray(raw.shots)) return { rev: Number(raw.rev) || 0, shots: raw.shots };
+  } catch {
+    /* ignore */
+  }
+  return { rev: -1, shots: null };
+}
+
 function readShots(key) {
   try {
     const raw = JSON.parse(localStorage.getItem(key) || "null");
@@ -2274,7 +2311,8 @@ function loadState() {
   }
 
   /* the document is two decks: the stock shots and the ones made on this machine */
-  const savedDefaults = readShots(DEFAULTS_KEY);
+  const stored = localDefaults();
+  const savedDefaults = bakedDefaults && bakedDefaults.rev > stored.rev ? bakedDefaults.shots : stored.shots;
   const savedMine = readShots(MINE_KEY);
   const legacy = !savedDefaults && !savedMine && saved && Array.isArray(saved.shots) && saved.shots.length
     ? saved.shots
@@ -2282,6 +2320,13 @@ function loadState() {
 
   if (savedDefaults || savedMine || legacy) {
     const defaults = savedDefaults || legacy || [];
+    if (bakedDefaults && bakedDefaults.rev > stored.rev) {
+      try {
+        localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ rev: bakedDefaults.rev, shots: normalizeDeck(bakedDefaults.shots) }));
+      } catch {
+        /* quota: the deck still lives in memory for this session */
+      }
+    }
     const mine = savedMine || [];
     state.shots = [
       ...defaults.map((raw) => withOrigin(normalizeShot(raw, ""), "default")),
@@ -2326,7 +2371,8 @@ function persistQuiet() {
   try {
     const defaults = state.shots.filter((s) => s.origin !== "local");
     const mine = state.shots.filter((s) => s.origin === "local");
-    localStorage.setItem(DEFAULTS_KEY, JSON.stringify(defaults));
+    const rev = bakedDefaults ? bakedDefaults.rev : (localDefaults().rev || 0);
+    localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ rev, shots: defaults }));
     localStorage.setItem(MINE_KEY, JSON.stringify(mine));
     localStorage.setItem(
       STORAGE_KEY,
@@ -2955,6 +3001,16 @@ function dropShotOn(targetId, after) {
   return true;
 }
 
+/* hand the current default deck back to the repo: the file is committed as assets/default-shots.json */
+function exportDefaults() {
+  const rev = (bakedDefaults ? bakedDefaults.rev : localDefaults().rev || 0) + 1;
+  const shots = state.shots.filter((s) => s.origin !== "local").map((shot) => JSON.parse(JSON.stringify(shot)));
+  const text = `${JSON.stringify({ rev, shots }, null, 2)}\n`;
+  download("default-shots.json", text, "application/json");
+  setStatus(`${t("shots.shipped")} · rev ${rev}`);
+  toast(`${t("shots.shipped")} · rev ${rev}`);
+}
+
 function renderShotList() {
   el.shotList.innerHTML = "";
   if (!state.shots.length) {
@@ -3170,7 +3226,14 @@ function renderShotList() {
         renderAll();
         persist(t("msg.addedShot"));
       });
-      head.appendChild(addDefault);
+      const ship = document.createElement("button");
+      ship.type = "button";
+      ship.className = "shot-group-add shot-group-ship";
+      ship.textContent = "⤓";
+      ship.title = t("shots.shipDefaults");
+      ship.setAttribute("aria-label", t("shots.shipDefaults"));
+      ship.addEventListener("click", () => exportDefaults());
+      head.append(addDefault, ship);
     }
     el.shotList.appendChild(head);
 
