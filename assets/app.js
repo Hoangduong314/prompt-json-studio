@@ -246,7 +246,7 @@ const I18N = {
     "role.signedIn": "Admin mode — editing unlocked.",
     "role.signedOut": "Back to read-only.",
     "role.sessionOnly": "session only, not saved",
-    "role.badgeSession": "Session — nothing is saved",
+    "role.badgeSession": "Guest — your shots and tags stay on this machine",
     "role.badgeSaved": "Admin — changes are saved",
     "role.lockedMsg": "Read-only mode — unlock admin to edit.",
     "btn.save": "Save",
@@ -536,7 +536,7 @@ const I18N = {
     "role.signedIn": "Đã vào quyền quản trị — được chỉnh sửa.",
     "role.signedOut": "Đã về chế độ chỉ đọc.",
     "role.sessionOnly": "chỉ trong phiên, chưa lưu",
-    "role.badgeSession": "Chỉ trong phiên — không lưu",
+    "role.badgeSession": "Khách — shot và tag của bạn lưu trên máy này",
     "role.badgeSaved": "Quản trị — thay đổi được lưu",
     "role.lockedMsg": "Chế độ chỉ đọc — mở khoá quản trị để sửa.",
     "btn.save": "Lưu",
@@ -1284,7 +1284,8 @@ function bindTagPanel() {
 
 /* ── custom value tags (per key, kept in localStorage) ── */
 
-const CUSTOM_TAG_KEY = "prompt-json-studio-tags-v1";
+const CUSTOM_TAG_KEY = "prompt-json-studio-tags-v1"; // this user's own tags
+const DEFAULT_TAG_KEY = "prompt-json-studio-default-tags"; // the admin's tag libraries, published
 const ROLE_KEY = "prompt-json-studio-role";
 const INSTRUCTION_KEY = "prompt-json-studio-instruction";
 /* the stock document: the palette above the tree restores any of these */
@@ -1565,9 +1566,26 @@ function loadCustomTags() {
   return tagCache;
 }
 
+function loadDefaultTags() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DEFAULT_TAG_KEY) || "null");
+    if (raw && typeof raw === "object") return raw;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function saveDefaultTags(store) {
+  try {
+    localStorage.setItem(DEFAULT_TAG_KEY, JSON.stringify(store));
+  } catch {
+    /* quota */
+  }
+}
+
 function saveCustomTags(store) {
   tagCache = store;
-  if (!isAdmin()) return; // session-only, never persisted
   try {
     localStorage.setItem(CUSTOM_TAG_KEY, JSON.stringify(store));
   } catch {
@@ -1616,11 +1634,16 @@ function normalizeTag(entry) {
 }
 
 function tagsFor(key) {
-  const store = loadCustomTags();
-  const saved = store[key];
-  const list = Array.isArray(saved)
-    ? saved.map(normalizeTag).filter(Boolean)
-    : (TAG_LIBRARY[key] || []).map((text) => ({ text, image: "" }));
+  const defaults = loadDefaultTags();
+  const base = defaults && Array.isArray(defaults[key]) ? defaults[key] : TAG_LIBRARY[key] || [];
+  const personal = (loadCustomTags() || {})[key];
+
+  /* defaults first, then this machine's own tags */
+  const merged = [...base.map(normalizeTag).filter(Boolean)];
+  (Array.isArray(personal) ? personal.map(normalizeTag).filter(Boolean) : []).forEach((tag) => {
+    if (!merged.some((x) => x.text === tag.text)) merged.push(tag);
+  });
+  const list = merged;
 
   /* the negative list treats "watermark" and "no watermark" as one tag */
   if (key !== "exclude.exclude") return list;
@@ -1634,9 +1657,22 @@ function tagsFor(key) {
 }
 
 function setTagsFor(key, list) {
-  const store = loadCustomTags();
-  store[key] = list;
-  saveCustomTags(store);
+  if (isAdmin()) {
+    const defaults = loadDefaultTags() || {};
+    if (Array.isArray(defaults[key])) defaults[key] = list;
+    else {
+      /* first admin edit of a stock library: publish the stock list plus the change */
+      const base = TAG_LIBRARY[key] || [];
+      defaults[key] = list;
+      void base;
+    }
+    saveDefaultTags(defaults);
+    scheduleAutoPush();
+  } else {
+    const store = loadCustomTags();
+    store[key] = list;
+    saveCustomTags(store);
+  }
   renderTags();
   renderJson();
   persistQuiet();
@@ -2290,9 +2326,41 @@ async function loadBakedDefaults() {
     if (!res.ok) return;
     const raw = await res.json();
     if (!raw || !Array.isArray(raw.shots) || !raw.shots.length) return;
-    bakedDefaults = { rev: Number(raw.rev) || 1, shots: raw.shots };
+    bakedDefaults = {
+      rev: Number(raw.rev) || 1,
+      shots: raw.shots,
+      schema: raw.schema && Array.isArray(raw.schema.sections) ? raw.schema : null,
+      tags: raw.tags && typeof raw.tags === "object" ? raw.tags : null,
+      instruction: typeof raw.instruction === "string" ? raw.instruction : ""
+    };
+    adoptBakedWorkspace();
   } catch {
     /* opened from file:// or the file is absent: fall back to the code default */
+  }
+}
+
+/* copy the shipped workspace into storage before the app reads its layout */
+function adoptBakedWorkspace() {
+  if (!bakedDefaults) return false;
+  const stored = (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(DEFAULTS_KEY) || "null");
+      if (Array.isArray(raw)) return { rev: 0 };
+      if (raw && typeof raw === "object") return { rev: Number(raw.rev) || 0 };
+    } catch {
+      /* ignore */
+    }
+    return { rev: -1 };
+  })();
+  if (bakedDefaults.rev <= stored.rev) return false;
+  try {
+    localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ rev: bakedDefaults.rev, shots: normalizeDeck(bakedDefaults.shots) }));
+    if (bakedDefaults.schema) localStorage.setItem(SCHEMA_KEY, JSON.stringify(bakedDefaults.schema));
+    if (bakedDefaults.tags) localStorage.setItem(DEFAULT_TAG_KEY, JSON.stringify(bakedDefaults.tags));
+    if (bakedDefaults.instruction) localStorage.setItem(INSTRUCTION_KEY, bakedDefaults.instruction);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -2343,13 +2411,7 @@ function loadState() {
 
   if (savedDefaults || savedMine || legacy) {
     const defaults = savedDefaults || legacy || [];
-    if (bakedDefaults && bakedDefaults.rev > stored.rev) {
-      try {
-        localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ rev: bakedDefaults.rev, shots: normalizeDeck(bakedDefaults.shots) }));
-      } catch {
-        /* quota: the deck still lives in memory for this session */
-      }
-    }
+
     const mine = savedMine || [];
     state.shots = [
       ...defaults.map((raw) => withOrigin(normalizeShot(raw, ""), "default")),
@@ -2386,17 +2448,16 @@ function loadState() {
 
 function persist(message) {
   persistQuiet();
-  scheduleAutoPush();
-  if (message) setStatus(isAdmin() ? message : `${message} · ${t("role.sessionOnly")}`);
+  if (message) setStatus(message);
 }
 
 function persistQuiet() {
-  if (!isAdmin()) return; // a session-only edit never reaches storage
+  /* every visitor keeps their own shots and tags; the admin deck is admin-only */
   try {
     const defaults = state.shots.filter((s) => s.origin !== "local");
     const mine = state.shots.filter((s) => s.origin === "local");
     const rev = bakedDefaults ? bakedDefaults.rev : (localDefaults().rev || 0);
-    localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ rev, shots: defaults }));
+    if (isAdmin()) localStorage.setItem(DEFAULTS_KEY, JSON.stringify({ rev, shots: defaults }));
     localStorage.setItem(MINE_KEY, JSON.stringify(mine));
     localStorage.setItem(
       STORAGE_KEY,
@@ -2412,6 +2473,7 @@ function persistQuiet() {
   } catch {
     setStatus(t("msg.savedFailed"));
   }
+  scheduleAutoPush(); // the pushed workspace carries the layout and tags too
 }
 
 function setStatus(message, opts = {}) {
@@ -3029,10 +3091,30 @@ function base64Utf8(text) {
   return btoa(unescape(encodeURIComponent(text)));
 }
 
-function defaultDeckText() {
+function workspacePayload() {
   const rev = (bakedDefaults ? bakedDefaults.rev : localDefaults().rev || 0) + 1;
   const shots = state.shots.filter((s) => s.origin !== "local").map((shot) => JSON.parse(JSON.stringify(shot)));
-  return { rev, text: `${JSON.stringify({ rev, shots }, null, 2)}\n` };
+
+  /* the field layout, the tag libraries and the opening line travel with the deck */
+  const sections = SCHEMA.map((sec) => {
+    const entry = { id: sec.id, fields: fieldsOf(sec) };
+    if (sec.name) entry.name = sec.name;
+    if (sec.dupOf) {
+      entry.dupOf = sec.dupOf;
+      entry.dupNo = sec.dupNo;
+    }
+    if (sec.type) entry.type = sec.type;
+    return entry;
+  });
+  const tags = loadDefaultTags() || {}; // the published libraries, not this machine's extras
+  const instruction = localStorage.getItem(INSTRUCTION_KEY) || "";
+
+  return { rev, shots, schema: { version: SCHEMA_VERSION, sections }, tags, instruction };
+}
+
+function defaultDeckText() {
+  const payload = workspacePayload();
+  return { rev: payload.rev, text: `${JSON.stringify(payload, null, 2)}\n`, payload };
 }
 
 async function ghToken(force) {
@@ -3052,7 +3134,8 @@ async function pushDefaults() {
   const token = await ghToken(false);
   if (!token) return false;
 
-  const { rev, text } = defaultDeckText();
+  const { rev, text, payload } = defaultDeckText();
+  const payloadOut = { rev, shots: payload.shots, schema: payload.schema, tags: payload.tags, instruction: payload.instruction };
   const api = `https://api.github.com/repos/${GH_REPO}/contents/${BAKED_URL}`;
   const headers = { Authorization: `token ${token}`, Accept: "application/vnd.github+json" };
   try {
@@ -3077,7 +3160,7 @@ async function pushDefaults() {
       toast(msg);
       return false;
     }
-    bakedDefaults = { rev, shots: JSON.parse(text).shots };
+    bakedDefaults = { ...payloadOut };
     pushedHash = hashText(text);
     persistQuiet();
     const grade = payload?.commit?.sha ? ` · ${String(payload.commit.sha).slice(0, 7)}` : "";
@@ -3110,9 +3193,7 @@ function scheduleAutoPush() {
 
 /* hand the current default deck back to the repo: the file is committed as assets/default-shots.json */
 function exportDefaults() {
-  const rev = (bakedDefaults ? bakedDefaults.rev : localDefaults().rev || 0) + 1;
-  const shots = state.shots.filter((s) => s.origin !== "local").map((shot) => JSON.parse(JSON.stringify(shot)));
-  const text = `${JSON.stringify({ rev, shots }, null, 2)}\n`;
+  const { rev, text } = defaultDeckText();
   download("default-shots.json", text, "application/json");
   setStatus(`${t("shots.shipped")} · rev ${rev}`);
   toast(`${t("shots.shipped")} · rev ${rev}`);
