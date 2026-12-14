@@ -176,7 +176,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ── shots ───────────────────────────────────────────── */
 
-.frames { display: flex; flex-direction: column; gap: 1px; }
+.frames { display: flex; flex-direction: column; gap: 6px; }
 
 .frame {
   position: relative;
@@ -184,18 +184,19 @@ h1, h2, h3, p { margin: 0; }
   grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
-  padding: 7px 6px 7px 9px;
-  border: 1px solid transparent;
-  border-radius: var(--r-sm);
+  padding: 8px 8px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
   cursor: pointer;
-  transition: background 110ms ease, border-color 110ms ease;
+  transition: background 110ms ease, border-color 110ms ease, opacity 110ms ease;
 }
 .frame::before {
   content: ""; position: absolute; left: 0; top: 7px; bottom: 7px;
   width: 2px; border-radius: 2px; background: transparent;
 }
-.frame:hover { background: transparent; }
-.frame.is-active { background: transparent; border-color: transparent; }
+.frame:hover { border-color: #38434d; }
+.frame.is-active { border-color: var(--amber-dim); }
 .frame.is-active::before { background: var(--amber); }
 
 .frame-num { font-size: 13px; color: var(--text-dim); letter-spacing: 0.05em; }
@@ -1038,3 +1039,10 @@ body[data-role="user"] .doc-act--fields { display: none; }
 .frame-move { width: 26px; height: 24px; font-size: 13px; }
 .shot-group-add:hover,
 .frame-move:hover { color: var(--amber); border-color: var(--amber-dim); }
+
+/* ── drag to reorder shots ────────────────────────────── */
+.frame.is-dragging { opacity: 0.4; }
+.frame.is-drop-before { box-shadow: inset 0 2px 0 var(--amber); }
+.frame.is-drop-after { box-shadow: inset 0 -2px 0 var(--amber); }
+.frame[draggable="true"] { cursor: grab; }
+.frame.is-dragging, .frame.is-dragging:active { cursor: grabbing; }

@@ -379,6 +379,7 @@ const I18N = {
     "shots.toDefaults": "Move to default shots",
     "shots.toMine": "Move to my shots",
     "shots.moved": "Shot moved",
+    "shots.reordered": "Shot order saved",
     "shots.mineHint": "Shots you add live on this machine only.",
     "msg.duplicatedShot": "Shot duplicated.",
     "meta.name": "Name",
@@ -652,6 +653,7 @@ const I18N = {
     "shots.toDefaults": "Chuyển sang shot mặc định",
     "shots.toMine": "Chuyển sang shot của tôi",
     "shots.moved": "Đã chuyển shot",
+    "shots.reordered": "Đã lưu thứ tự shot",
     "shots.mineHint": "Shot bạn thêm chỉ nằm trên máy này.",
     "msg.duplicatedShot": "Đã nhân bản shot.",
     "meta.name": "Tên",
@@ -2896,6 +2898,25 @@ function beginShotRename(shotId) {
   input.select();
 }
 
+let dragShotId = null;
+
+/* move the dragged shot to just before / after the target, stays inside its own deck */
+function dropShotOn(targetId, after) {
+  if (!dragShotId || dragShotId === targetId) return false;
+  const from = state.shots.findIndex((s) => s.id === dragShotId);
+  const moved = state.shots[from];
+  const to = state.shots.findIndex((s) => s.id === targetId);
+  if (from < 0 || to < 0) return false;
+  if (state.shots[to].origin !== moved.origin) return false;
+
+  state.shots.splice(from, 1);
+  const at = state.shots.findIndex((s) => s.id === targetId);
+  state.shots.splice(after ? at + 1 : at, 0, moved);
+  renderAll();
+  persist(t("shots.reordered"));
+  return true;
+}
+
 function renderShotList() {
   el.shotList.innerHTML = "";
   if (!state.shots.length) {
@@ -2968,6 +2989,41 @@ function renderShotList() {
     remove.addEventListener("click", (event) => {
       event.stopPropagation();
       removeShot(shot.id);
+    });
+
+    row.draggable = true;
+    row.addEventListener("dragstart", (event) => {
+      dragShotId = shot.id;
+      row.classList.add("is-dragging");
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", shot.id);
+    });
+    row.addEventListener("dragend", () => {
+      dragShotId = null;
+      row.classList.remove("is-dragging");
+      el.shotList.querySelectorAll(".is-drop-before, .is-drop-after").forEach((n) => {
+        n.classList.remove("is-drop-before", "is-drop-after");
+      });
+    });
+    row.addEventListener("dragover", (event) => {
+      const source = state.shots.find((x) => x.id === dragShotId);
+      if (!source || source.id === shot.id || source.origin !== shot.origin) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      const box = row.getBoundingClientRect();
+      const after = event.clientY > box.top + box.height / 2;
+      row.classList.toggle("is-drop-after", after);
+      row.classList.toggle("is-drop-before", !after);
+    });
+    row.addEventListener("dragleave", () => {
+      row.classList.remove("is-drop-before", "is-drop-after");
+    });
+    row.addEventListener("drop", (event) => {
+      event.preventDefault();
+      const box = row.getBoundingClientRect();
+      const after = event.clientY > box.top + box.height / 2;
+      row.classList.remove("is-drop-before", "is-drop-after");
+      dropShotOn(shot.id, after);
     });
 
     row.addEventListener("click", select);
