@@ -1,5 +1,5 @@
 {
-  "rev": 4,
+  "rev": 6,
   "shots": [
     {
       "id": "s179723438507453283",
@@ -8,14 +8,14 @@
           "category": "",
           "building_type": "",
           "design_style": "",
+          "brand_rule": "",
           "special_notes": []
         },
         "subjects": {
           "subject": "",
           "outfit": "",
           "expression": "",
-          "pose_and_action": "",
-          "material": ""
+          "pose_and_action": ""
         },
         "environment": {
           "location": "",
@@ -48,17 +48,25 @@
           "detail_level": "",
           "mood": ""
         },
+        "inpaint": {
+          "action": "",
+          "enabled": "",
+          "target": "",
+          "location": "",
+          "value": "",
+          "attribute": "",
+          "details": "",
+          "infill": "",
+          "reference": "",
+          "lighting": "",
+          "perspective_and_depth": "",
+          "realism": "",
+          "keep_unchanged": []
+        },
         "other": {
           "text_in_image": "",
           "references": [],
           "notes": ""
-        },
-        "inpaint": {
-          "action": "",
-          "target": "",
-          "details": "",
-          "lighting": "",
-          "keep_unchanged": []
         },
         "meta": {
           "name": "Shot trống"
@@ -71,8 +79,8 @@
         "camera": true,
         "lighting": true,
         "style": true,
-        "other": true,
-        "inpaint": true
+        "inpaint": true,
+        "other": true
       },
       "fields": {},
       "locks": {
@@ -88,14 +96,14 @@
           "category": "architecture",
           "building_type": "residential",
           "design_style": "tropical modernism",
+          "brand_rule": "",
           "special_notes": []
         },
         "subjects": {
           "subject": "nữ, 25 tuổi, tóc dài đen",
           "outfit": "sơ mi linen trắng, quần ống rộng màu be",
           "expression": "mắt nhìn xa, môi hơi mỉm",
-          "pose_and_action": "đứng nghiêng ba phần tư, vai thả lỏng, một tay chạm nhẹ lên lá.",
-          "material": ""
+          "pose_and_action": "đứng nghiêng ba phần tư, vai thả lỏng, một tay chạm nhẹ lên lá."
         },
         "environment": {
           "location": "khu vườn nhiệt đới ven phố",
@@ -141,17 +149,25 @@
           "detail_level": "chi tiết cao, da và vải rõ thớ",
           "mood": "yên tĩnh, hoài niệm, ấm áp"
         },
+        "inpaint": {
+          "action": "",
+          "enabled": "",
+          "target": "",
+          "location": "",
+          "value": "",
+          "attribute": "",
+          "details": "",
+          "infill": "",
+          "reference": "",
+          "lighting": "",
+          "perspective_and_depth": "",
+          "realism": "",
+          "keep_unchanged": []
+        },
         "other": {
           "text_in_image": "",
           "references": [],
           "notes": ""
-        },
-        "inpaint": {
-          "action": "",
-          "target": "",
-          "details": "",
-          "lighting": "",
-          "keep_unchanged": []
         },
         "meta": {
           "name": "Chân dung giờ vàng"
@@ -164,8 +180,8 @@
         "camera": true,
         "lighting": true,
         "style": true,
-        "other": true,
-        "inpaint": true
+        "inpaint": true,
+        "other": true
       },
       "fields": {},
       "locks": {
@@ -181,14 +197,14 @@
           "category": "architecture",
           "building_type": "office building",
           "design_style": "minimalist, brutalist",
+          "brand_rule": "",
           "special_notes": []
         },
         "subjects": {
           "subject": "biệt thự 3 tầng khối hộp",
           "outfit": "tường trắng, khung kim loại đen, vách kính lớn",
           "expression": "",
-          "pose_and_action": "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động.",
-          "material": ""
+          "pose_and_action": "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động."
         },
         "environment": {
           "location": "khu phố nhiệt đới",
@@ -234,17 +250,25 @@
           "detail_level": "vi bề mặt đá và vữa",
           "mood": "hiện đại, sạch, sang trọng"
         },
+        "inpaint": {
+          "action": "",
+          "enabled": "",
+          "target": "",
+          "location": "",
+          "value": "",
+          "attribute": "",
+          "details": "",
+          "infill": "",
+          "reference": "",
+          "lighting": "",
+          "perspective_and_depth": "",
+          "realism": "",
+          "keep_unchanged": []
+        },
         "other": {
           "text_in_image": "",
           "references": [],
           "notes": "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính"
-        },
-        "inpaint": {
-          "action": "",
-          "target": "",
-          "details": "",
-          "lighting": "",
-          "keep_unchanged": []
         },
         "meta": {
           "name": "Kiến trúc góc thấp"
@@ -257,8 +281,8 @@
         "camera": true,
         "lighting": true,
         "style": true,
-        "other": true,
-        "inpaint": true
+        "inpaint": true,
+        "other": true
       },
       "fields": {},
       "locks": {
@@ -267,5 +291,316 @@
       },
       "origin": "default"
     }
-  ]
+  ],
+  "schema": {
+    "version": 4,
+    "sections": [
+      {
+        "id": "general",
+        "fields": [
+          {
+            "key": "category",
+            "name": "Category",
+            "type": "text"
+          },
+          {
+            "key": "building_type",
+            "name": "Building type",
+            "type": "text"
+          },
+          {
+            "key": "design_style",
+            "name": "Design style",
+            "type": "text"
+          },
+          {
+            "key": "special_notes",
+            "name": "Special notes",
+            "type": "list",
+            "span": true
+          }
+        ]
+      },
+      {
+        "id": "subjects",
+        "fields": [
+          {
+            "key": "subject",
+            "name": "Subject",
+            "type": "text"
+          },
+          {
+            "key": "outfit",
+            "name": "Outfit",
+            "type": "text"
+          },
+          {
+            "key": "expression",
+            "name": "Expression",
+            "type": "text"
+          },
+          {
+            "key": "pose_and_action",
+            "name": "Pose & action",
+            "type": "textarea",
+            "rows": 2,
+            "span": true
+          }
+        ]
+      },
+      {
+        "id": "environment",
+        "fields": [
+          {
+            "key": "location",
+            "name": "Location",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "weather",
+            "name": "Weather",
+            "type": "text"
+          },
+          {
+            "key": "time_of_day",
+            "name": "Time of day",
+            "type": "text"
+          },
+          {
+            "key": "entourage",
+            "name": "Entourage",
+            "type": "list",
+            "span": true
+          }
+        ]
+      },
+      {
+        "id": "camera",
+        "fields": [
+          {
+            "key": "shot_type",
+            "name": "Shot type",
+            "type": "text"
+          },
+          {
+            "key": "camera_angle",
+            "name": "Camera angle",
+            "type": "text"
+          },
+          {
+            "key": "lens",
+            "name": "Lens",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "camera_type",
+            "name": "Camera type",
+            "type": "text"
+          },
+          {
+            "key": "height",
+            "name": "Camera height",
+            "type": "text"
+          },
+          {
+            "key": "aspect_ratio",
+            "name": "Aspect ratio",
+            "type": "text"
+          },
+          {
+            "key": "framing",
+            "name": "Framing & layout",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "focal_point",
+            "name": "Focal point",
+            "type": "text"
+          },
+          {
+            "key": "depth_of_field",
+            "name": "Depth of field",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "lighting",
+        "fields": [
+          {
+            "key": "light_source",
+            "name": "Light source",
+            "type": "text"
+          },
+          {
+            "key": "direction",
+            "name": "Light direction",
+            "type": "text"
+          },
+          {
+            "key": "color_palette",
+            "name": "Colour palette",
+            "type": "colors",
+            "span": true
+          },
+          {
+            "key": "color_grading",
+            "name": "Colour grading",
+            "type": "text",
+            "span": true
+          }
+        ]
+      },
+      {
+        "id": "style",
+        "fields": [
+          {
+            "key": "art_movement",
+            "name": "Art movement",
+            "type": "text"
+          },
+          {
+            "key": "reference_style",
+            "name": "Reference style",
+            "type": "text"
+          },
+          {
+            "key": "artist_reference",
+            "name": "Artist reference",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "materials_and_textures",
+            "name": "Materials & textures",
+            "type": "list",
+            "span": true
+          },
+          {
+            "key": "detail_level",
+            "name": "Detail treatment",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "mood",
+            "name": "Mood / atmosphere",
+            "type": "text"
+          }
+        ]
+      },
+      {
+        "id": "inpaint",
+        "fields": [
+          {
+            "key": "action",
+            "name": "Action",
+            "type": "text"
+          },
+          {
+            "key": "enabled",
+            "name": "Enabled",
+            "type": "text"
+          },
+          {
+            "key": "target",
+            "name": "Target",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "location",
+            "name": "Location",
+            "type": "text"
+          },
+          {
+            "key": "value",
+            "name": "Value",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "attribute",
+            "name": "Attribute",
+            "type": "text"
+          },
+          {
+            "key": "details",
+            "name": "Details",
+            "type": "textarea",
+            "rows": 2,
+            "span": true
+          },
+          {
+            "key": "infill",
+            "name": "Infill",
+            "type": "textarea",
+            "rows": 2,
+            "span": true
+          },
+          {
+            "key": "reference",
+            "name": "Reference",
+            "type": "text"
+          },
+          {
+            "key": "lighting",
+            "name": "Lighting",
+            "type": "textarea",
+            "rows": 2,
+            "span": true
+          },
+          {
+            "key": "perspective_and_depth",
+            "name": "Perspective & depth",
+            "type": "textarea",
+            "rows": 2,
+            "span": true
+          },
+          {
+            "key": "realism",
+            "name": "Realism",
+            "type": "textarea",
+            "rows": 2,
+            "span": true
+          },
+          {
+            "key": "keep_unchanged",
+            "name": "Keep unchanged",
+            "type": "list",
+            "span": true
+          }
+        ]
+      },
+      {
+        "id": "other",
+        "fields": [
+          {
+            "key": "text_in_image",
+            "name": "Text in image",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "references",
+            "name": "Reference links",
+            "type": "list",
+            "span": true
+          },
+          {
+            "key": "notes",
+            "name": "Notes",
+            "type": "textarea",
+            "rows": 3,
+            "span": true
+          }
+        ]
+      }
+    ]
+  },
+  "tags": {},
+  "instruction": ""
 }
