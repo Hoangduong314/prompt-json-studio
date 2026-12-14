@@ -181,7 +181,7 @@ h1, h2, h3, p { margin: 0; }
 .frame {
   position: relative;
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
   padding: 8px 8px 8px 10px;
@@ -1046,3 +1046,69 @@ body[data-role="user"] .doc-act--fields { display: none; }
 .frame.is-drop-after { box-shadow: inset 0 -2px 0 var(--amber); }
 .frame[draggable="true"] { cursor: grab; }
 .frame.is-dragging, .frame.is-dragging:active { cursor: grabbing; }
+
+/* ── shot preview thumbnail ───────────────────────────── */
+.frame-thumb {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: var(--ground-deep);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.frame-thumb.is-empty { border-style: dashed; opacity: 0.5; cursor: default; }
+.frame-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 4px; }
+.frame-thumb-add,
+.frame-thumb-x {
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  line-height: 1;
+}
+.frame-thumb-add { width: 100%; height: 100%; font-size: 16px; }
+.frame-thumb-add:hover { color: var(--amber); }
+.frame-thumb-x {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 14px;
+  height: 14px;
+  font-size: 12px;
+  border-radius: 3px;
+  background: rgba(13, 17, 21, 0.8);
+  opacity: 0;
+  transition: opacity 110ms ease;
+}
+.frame:hover .frame-thumb-x { opacity: 1; }
+.frame-thumb-x:hover { color: var(--danger); }
+
+/* the shot index sits on the corner of its thumbnail */
+.frame-thumb .frame-num {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgba(13, 17, 21, 0.72);
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--text);
+  pointer-events: none;
+}
+.frame.is-active .frame-thumb .frame-num { color: var(--amber); }
+
+/* tighter action cluster so long shot names keep room */
+.frame-actions { gap: 2px; }
+.frame-edit, .frame-duplicate, .frame-remove, .frame-move {
+  min-width: 24px;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.frame-main { min-width: 0; }
+.frame-name { white-space: normal; line-height: 1.35; }

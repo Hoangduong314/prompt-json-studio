@@ -380,6 +380,11 @@ const I18N = {
     "shots.toMine": "Move to my shots",
     "shots.moved": "Shot moved",
     "shots.reordered": "Shot order saved",
+    "shots.addPreview": "Add a preview image",
+    "shots.changePreview": "Change the preview image",
+    "shots.removePreview": "Remove the preview image",
+    "shots.previewSaved": "Preview saved",
+    "shots.previewRemoved": "Preview removed",
     "shots.mineHint": "Shots you add live on this machine only.",
     "msg.duplicatedShot": "Shot duplicated.",
     "meta.name": "Name",
@@ -654,6 +659,11 @@ const I18N = {
     "shots.toMine": "Chuyển sang shot của tôi",
     "shots.moved": "Đã chuyển shot",
     "shots.reordered": "Đã lưu thứ tự shot",
+    "shots.addPreview": "Thêm ảnh preview",
+    "shots.changePreview": "Đổi ảnh preview",
+    "shots.removePreview": "Bỏ ảnh preview",
+    "shots.previewSaved": "Đã lưu ảnh preview",
+    "shots.previewRemoved": "Đã bỏ ảnh preview",
     "shots.mineHint": "Shot bạn thêm chỉ nằm trên máy này.",
     "msg.duplicatedShot": "Đã nhân bản shot.",
     "meta.name": "Tên",
@@ -2899,6 +2909,34 @@ function beginShotRename(shotId) {
 }
 
 let dragShotId = null;
+let shotImagePicking = null;
+
+function pickShotImage(shotId) {
+  shotImagePicking = shotId;
+  let input = document.getElementById("shotImageInput");
+  if (!input) {
+    input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.id = "shotImageInput";
+    input.className = "visually-hidden";
+    input.addEventListener("change", () => {
+      const file = input.files && input.files[0];
+      const id = shotImagePicking;
+      input.value = "";
+      if (!file || !id) return;
+      readImageFile(file, (dataUrl) => {
+        const shot = state.shots.find((x) => x.id === id);
+        if (!shot || !dataUrl) return;
+        shot.data.meta.image = dataUrl;
+        renderAll();
+        persist(t("shots.previewSaved"));
+      });
+    });
+    document.body.appendChild(input);
+  }
+  input.click();
+}
 
 /* move the dragged shot to just before / after the target, stays inside its own deck */
 function dropShotOn(targetId, after) {
@@ -2932,6 +2970,50 @@ function renderShotList() {
     row.dataset.shotId = shot.id;
     row.tabIndex = 0;
     row.setAttribute("role", "button");
+
+    const thumb = document.createElement("div");
+    thumb.className = "frame-thumb";
+    const preview = shot.data.meta.image;
+    if (preview) {
+      const img = document.createElement("img");
+      img.src = preview;
+      img.alt = "";
+      img.loading = "lazy";
+      thumb.appendChild(img);
+      if (isAdmin()) {
+        const drop = document.createElement("button");
+        drop.type = "button";
+        drop.className = "frame-thumb-x";
+        drop.innerHTML = "&times;";
+        drop.title = t("shots.removePreview");
+        drop.addEventListener("click", (event) => {
+          event.stopPropagation();
+          delete shot.data.meta.image;
+          renderAll();
+          persist(t("shots.previewRemoved"));
+        });
+        thumb.appendChild(drop);
+      }
+      thumb.addEventListener("click", (event) => {
+        if (!isAdmin()) return;
+        event.stopPropagation();
+        pickShotImage(shot.id);
+      });
+      thumb.title = isAdmin() ? t("shots.changePreview") : "";
+    } else if (isAdmin()) {
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "frame-thumb-add";
+      add.textContent = "+";
+      add.title = t("shots.addPreview");
+      add.addEventListener("click", (event) => {
+        event.stopPropagation();
+        pickShotImage(shot.id);
+      });
+      thumb.appendChild(add);
+    } else {
+      thumb.classList.add("is-empty");
+    }
 
     const num = document.createElement("div");
     num.className = "frame-num";
@@ -3055,7 +3137,8 @@ function renderShotList() {
       actions.append(move);
     }
 
-    row.append(num, main, actions);
+    thumb.appendChild(num); // the index rides on the thumbnail, leaving the title room
+    row.append(thumb, main, actions);
     el.shotList.appendChild(row);
   };
 
@@ -3415,6 +3498,7 @@ function normalizeShot(raw, fallbackName) {
 
   const meta = src.meta || {};
   data.meta = { name: meta.name || raw.name || raw.ui?.name || fallbackName || "Shot" };
+  if (typeof meta.image === "string" && meta.image) data.meta.image = meta.image;
 
   const readSection = (id, keys) => {
     const block = src[id];
