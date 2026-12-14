@@ -3068,19 +3068,26 @@ async function pushDefaults() {
         branch: GH_BRANCH
       })
     });
+    const payload = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      setStatus(`${t("shots.pushFailed")} ${err.message || res.status}`);
+      const err = payload;
+      const msg = `${t("shots.pushFailed")} ${err.message || res.status}`;
+      if (res.status === 401) localStorage.removeItem(GH_TOKEN_KEY); // a dead token is useless, ask again
+      setStatus(msg);
+      toast(msg);
       return false;
     }
     bakedDefaults = { rev, shots: JSON.parse(text).shots };
     pushedHash = hashText(text);
     persistQuiet();
-    setStatus(`${t("shots.pushed")} · rev ${rev}`);
-    toast(`${t("shots.pushed")} · rev ${rev}`);
+    const grade = payload?.commit?.sha ? ` · ${String(payload.commit.sha).slice(0, 7)}` : "";
+    setStatus(`${t("shots.pushed")} · rev ${rev}${grade}`);
+    toast(`${t("shots.pushed")} · rev ${rev}${grade}`);
     return true;
   } catch (error) {
-    setStatus(`${t("shots.pushFailed")} ${error.message}`);
+    const msg = `${t("shots.pushFailed")} ${error.message}`;
+    setStatus(msg);
+    toast(msg);
     return false;
   }
 }
@@ -3340,8 +3347,17 @@ function renderShotList() {
       push.title = t("shots.pushTip");
       push.setAttribute("aria-label", t("shots.pushTip"));
       push.addEventListener("click", async () => {
-        if (!localStorage.getItem(GH_TOKEN_KEY)) await ghToken(false);
-        pushDefaults();
+        if (push.disabled) return;
+        push.disabled = true;
+        const label = push.textContent;
+        push.textContent = "…";
+        try {
+          if (!localStorage.getItem(GH_TOKEN_KEY)) await ghToken(false);
+          await pushDefaults();
+        } finally {
+          push.disabled = false;
+          push.textContent = label;
+        }
       });
 
       const auto = document.createElement("button");
