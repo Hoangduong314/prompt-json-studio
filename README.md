@@ -35,7 +35,11 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 
 The left column holds two decks:
 
-- **Default shots** — the stock set, shipped in `assets/default-shots.json` (with a `rev` number). The site loads that file on every visit, so an edited deck reaches every user once the file is committed. Editing in the browser saves locally first; the **⤓** button in the deck header downloads the new `default-shots.json` (rev bumped) — commit it to publish.
+- **Default shots** — the stock set, shipped in `assets/default-shots.json` (with a `rev` number). The site loads that file on every visit, so an edited deck reaches every user once the file is committed. Editing in the browser saves locally first. Three ways to publish it:
+
+- **⇪ Push** — commits `assets/default-shots.json` straight to the repo through the GitHub API. The first push asks for a token with `contents:write` on this repo; it is kept in this browser's localStorage only.
+- **A toggle** — auto-push: after a change to the default deck, the same commit fires 8 seconds later. Off by default.
+- **⤓ Export** — downloads the file with the revision bumped, for committing by hand.
 - **My shots** — anything you add, duplicate or import; it stays on this machine only.
 
 Both decks share the same fields, tags and schema.

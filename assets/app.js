@@ -10,6 +10,11 @@ const STORAGE_KEY = "prompt-json-studio-v3"; // ui state (active shot, tab, lang
 const DEFAULTS_KEY = "prompt-json-studio-default-shots"; // the stock shots, written by the admin
 const MINE_KEY = "prompt-json-studio-my-shots"; // shots created on this machine
 const BAKED_URL = "assets/default-shots.json"; // the default deck as shipped in the repo
+const GH_REPO = "Hoangduong314/prompt-json-studio";
+const GH_BRANCH = "master";
+const GH_TOKEN_KEY = "prompt-json-studio-gh-token";
+const AUTOPUSH_KEY = "prompt-json-studio-autopush";
+let pushedHash = "";
 let bakedDefaults = null;
 
 /* ── colour names ─────────────────────────────────────── */
@@ -389,6 +394,15 @@ const I18N = {
     "shots.previewRemoved": "Preview removed",
     "shots.shipDefaults": "Save the default deck to a file",
     "shots.shipped": "Default deck exported",
+    "shots.pushTip": "Commit the default deck to the repo",
+    "shots.pushing": "Pushing the default deck…",
+    "shots.pushed": "Default deck pushed",
+    "shots.pushFailed": "Push failed:",
+    "shots.tokenPrompt": "GitHub token with contents:write for this repo (stored on this machine only)",
+    "shots.autoOn": "Auto-push is on — click to turn off",
+    "shots.autoOff": "Auto-push is off — click to turn on",
+    "shots.autoEnabled": "Auto-push on",
+    "shots.autoDisabled": "Auto-push off",
     "shots.mineHint": "Shots you add live on this machine only.",
     "msg.duplicatedShot": "Shot duplicated.",
     "meta.name": "Name",
@@ -670,6 +684,15 @@ const I18N = {
     "shots.previewRemoved": "Đã bỏ ảnh preview",
     "shots.shipDefaults": "Xuất bộ mặc định ra tệp",
     "shots.shipped": "Đã xuất bộ mặc định",
+    "shots.pushTip": "Đẩy bộ mặc định lên kho mã nguồn",
+    "shots.pushing": "Đang đẩy bộ mặc định…",
+    "shots.pushed": "Đã đẩy bộ mặc định",
+    "shots.pushFailed": "Đẩy thất bại:",
+    "shots.tokenPrompt": "GitHub token có quyền contents:write cho repo này (chỉ lưu trên máy này)",
+    "shots.autoOn": "Tự đẩy đang bật — bấm để tắt",
+    "shots.autoOff": "Tự đẩy đang tắt — bấm để bật",
+    "shots.autoEnabled": "Đã bật tự đẩy",
+    "shots.autoDisabled": "Đã tắt tự đẩy",
     "shots.mineHint": "Shot bạn thêm chỉ nằm trên máy này.",
     "msg.duplicatedShot": "Đã nhân bản shot.",
     "meta.name": "Tên",
@@ -2363,6 +2386,7 @@ function loadState() {
 
 function persist(message) {
   persistQuiet();
+  scheduleAutoPush();
   if (message) setStatus(isAdmin() ? message : `${message} · ${t("role.sessionOnly")}`);
 }
 
@@ -3001,6 +3025,82 @@ function dropShotOn(targetId, after) {
   return true;
 }
 
+function base64Utf8(text) {
+  return btoa(unescape(encodeURIComponent(text)));
+}
+
+function defaultDeckText() {
+  const rev = (bakedDefaults ? bakedDefaults.rev : localDefaults().rev || 0) + 1;
+  const shots = state.shots.filter((s) => s.origin !== "local").map((shot) => JSON.parse(JSON.stringify(shot)));
+  return { rev, text: `${JSON.stringify({ rev, shots }, null, 2)}\n` };
+}
+
+async function ghToken(force) {
+  let token = localStorage.getItem(GH_TOKEN_KEY) || "";
+  if (token && !force) return token;
+  const answer = window.prompt(t("shots.tokenPrompt"), token ? "" : "");
+  if (answer === null) return "";
+  token = answer.trim();
+  if (token) localStorage.setItem(GH_TOKEN_KEY, token);
+  else localStorage.removeItem(GH_TOKEN_KEY);
+  return token;
+}
+
+/* commit assets/default-shots.json straight to the repo with the admin's token */
+async function pushDefaults() {
+  if (!isAdmin()) return false;
+  const token = await ghToken(false);
+  if (!token) return false;
+
+  const { rev, text } = defaultDeckText();
+  const api = `https://api.github.com/repos/${GH_REPO}/contents/${BAKED_URL}`;
+  const headers = { Authorization: `token ${token}`, Accept: "application/vnd.github+json" };
+  try {
+    setStatus(t("shots.pushing"));
+    const current = await fetch(api, { headers }).then((r) => r.json());
+    const res = await fetch(api, {
+      method: "PUT",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: `chore(defaults): rev ${rev}`,
+        content: base64Utf8(text),
+        sha: current && current.sha ? current.sha : undefined,
+        branch: GH_BRANCH
+      })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      setStatus(`${t("shots.pushFailed")} ${err.message || res.status}`);
+      return false;
+    }
+    bakedDefaults = { rev, shots: JSON.parse(text).shots };
+    pushedHash = hashText(text);
+    persistQuiet();
+    setStatus(`${t("shots.pushed")} · rev ${rev}`);
+    toast(`${t("shots.pushed")} · rev ${rev}`);
+    return true;
+  } catch (error) {
+    setStatus(`${t("shots.pushFailed")} ${error.message}`);
+    return false;
+  }
+}
+
+function hashText(text) {
+  let h = 0;
+  for (let i = 0; i < text.length; i += 1) h = (h * 31 + text.charCodeAt(i)) | 0;
+  return String(h);
+}
+
+let autoPushTimer = null;
+function scheduleAutoPush() {
+  if (!isAdmin() || localStorage.getItem(AUTOPUSH_KEY) !== "1") return;
+  if (!localStorage.getItem(GH_TOKEN_KEY)) return;
+  const { text } = defaultDeckText();
+  if (hashText(text) === pushedHash) return;
+  clearTimeout(autoPushTimer);
+  autoPushTimer = setTimeout(() => pushDefaults(), 8000);
+}
+
 /* hand the current default deck back to the repo: the file is committed as assets/default-shots.json */
 function exportDefaults() {
   const rev = (bakedDefaults ? bakedDefaults.rev : localDefaults().rev || 0) + 1;
@@ -3233,7 +3333,33 @@ function renderShotList() {
       ship.title = t("shots.shipDefaults");
       ship.setAttribute("aria-label", t("shots.shipDefaults"));
       ship.addEventListener("click", () => exportDefaults());
-      head.append(addDefault, ship);
+      const push = document.createElement("button");
+      push.type = "button";
+      push.className = "shot-group-add shot-group-push";
+      push.textContent = "⇪";
+      push.title = t("shots.pushTip");
+      push.setAttribute("aria-label", t("shots.pushTip"));
+      push.addEventListener("click", async () => {
+        if (!localStorage.getItem(GH_TOKEN_KEY)) await ghToken(false);
+        pushDefaults();
+      });
+
+      const auto = document.createElement("button");
+      auto.type = "button";
+      auto.className = "shot-group-add shot-group-auto";
+      const autoOn = localStorage.getItem(AUTOPUSH_KEY) === "1";
+      auto.textContent = autoOn ? "A" : "a";
+      auto.classList.toggle("is-on", autoOn);
+      auto.title = t(autoOn ? "shots.autoOn" : "shots.autoOff");
+      auto.setAttribute("aria-label", auto.title);
+      auto.addEventListener("click", () => {
+        const next = localStorage.getItem(AUTOPUSH_KEY) === "1" ? "0" : "1";
+        localStorage.setItem(AUTOPUSH_KEY, next);
+        renderShotList();
+        setStatus(t(next === "1" ? "shots.autoEnabled" : "shots.autoDisabled"));
+      });
+
+      head.append(addDefault, ship, push, auto);
     }
     el.shotList.appendChild(head);
 

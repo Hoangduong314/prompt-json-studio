@@ -1112,3 +1112,5 @@ body[data-role="user"] .doc-act--fields { display: none; }
 }
 .frame-main { min-width: 0; }
 .frame-name { white-space: normal; line-height: 1.35; }
+
+.shot-group-auto.is-on { color: var(--amber); border-color: var(--amber-dim); }
