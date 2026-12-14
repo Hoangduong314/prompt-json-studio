@@ -6,7 +6,9 @@
  * English + Vietnamese UI, JSON / YAML output, per-field preserve locks.
  */
 
-const STORAGE_KEY = "prompt-json-studio-v3";
+const STORAGE_KEY = "prompt-json-studio-v3"; // ui state (active shot, tab, language)
+const DEFAULTS_KEY = "prompt-json-studio-default-shots"; // the stock shots, written by the admin
+const MINE_KEY = "prompt-json-studio-my-shots"; // shots created on this machine
 
 /* ── colour names ─────────────────────────────────────── */
 
@@ -370,6 +372,10 @@ const I18N = {
     "sec.other": "Other / Ref",
     "shot.renameTip": "Click ✎ or double-click the name to rename",
     "shot.duplicateTip": "Duplicate this shot",
+    "shots.defaults": "Default shots",
+    "shots.mine": "My shots",
+    "shots.defaultsHint": "The admin's stock shots.",
+    "shots.mineHint": "Shots you add live on this machine only.",
     "msg.duplicatedShot": "Shot duplicated.",
     "meta.name": "Name",
     "meta.name.ph": "Golden hour portrait",
@@ -635,6 +641,10 @@ const I18N = {
     "sec.other": "Khác / Tham chiếu",
     "shot.renameTip": "Bấm ✎ hoặc nhấp đúp vào tên để đổi tên",
     "shot.duplicateTip": "Nhân bản shot này",
+    "shots.defaults": "Shot mặc định",
+    "shots.mine": "Shot của tôi",
+    "shots.defaultsHint": "Bộ shot chuẩn do admin quản lý.",
+    "shots.mineHint": "Shot bạn thêm chỉ nằm trên máy này.",
     "msg.duplicatedShot": "Đã nhân bản shot.",
     "meta.name": "Tên",
     "meta.name.ph": "Chân dung giờ vàng",
@@ -1944,7 +1954,7 @@ function bindLangSwitch() {
 function bindToolbar() {
   el.addShotBtn.addEventListener("click", () => {
     if (!guardEdit()) return;
-    const shot = blankShot(state.shots.length + 1);
+    const shot = withOrigin(blankShot(state.shots.length + 1), "local");
     state.shots.push(shot);
     state.activeId = shot.id;
     state.tab = "subjects";
@@ -2143,7 +2153,7 @@ function bindToolbar() {
         const text = await file.text();
         const raw = looksLikeJson(text) ? JSON.parse(text) : parseYaml(text);
         const rows = Array.isArray(raw) ? raw : [raw];
-        rows.forEach((row) => imported.push(normalizeShot(row, stripExt(file.name))));
+        rows.forEach((row) => imported.push(withOrigin(normalizeShot(row, stripExt(file.name)), "local")));
       } catch (error) {
         setStatus(`${t("msg.importFailed")} ${file.name}: ${error.message}`);
       }
@@ -2224,6 +2234,17 @@ function outputText(shot, format) {
 
 /* ── state ────────────────────────────────────────────── */
 
+function readShots(key) {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) || "null");
+    if (Array.isArray(raw)) return raw;
+    if (raw && Array.isArray(raw.shots)) return raw.shots;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 function loadState() {
   let saved = null;
   try {
@@ -2231,7 +2252,25 @@ function loadState() {
   } catch {
     saved = null;
   }
-  if (saved && Array.isArray(saved.shots) && saved.shots.length) {
+
+  /* the document is two decks: the stock shots and the ones made on this machine */
+  const savedDefaults = readShots(DEFAULTS_KEY);
+  const savedMine = readShots(MINE_KEY);
+  const legacy = !savedDefaults && !savedMine && saved && Array.isArray(saved.shots) && saved.shots.length
+    ? saved.shots
+    : null;
+
+  if (savedDefaults || savedMine || legacy) {
+    const defaults = savedDefaults || legacy || [];
+    const mine = savedMine || [];
+    state.shots = [
+      ...defaults.map((raw) => withOrigin(normalizeShot(raw, ""), "default")),
+      ...mine.map((raw) => withOrigin(normalizeShot(raw, ""), "local"))
+    ];
+    if (!state.shots.length) state.shots = defaultShots().map((x) => withOrigin(x, "default"));
+    const wanted = saved?.activeId;
+    state.activeId = state.shots.some((s) => s.id === wanted) ? wanted : state.shots[0].id;
+  } else if (saved && Array.isArray(saved.shots) && saved.shots.length) {
     state.shots = saved.shots.map((s) => normalizeShot(s, ""));
     state.activeId = saved.activeId ?? state.shots[0].id;
     state.tab = saved.tab || "subjects";
@@ -2242,12 +2281,18 @@ function loadState() {
     state.restored = true;
   } else {
     try {
-      state.shots = defaultShots();
+      state.shots = defaultShots().map((x) => withOrigin(x, "default"));
     } catch (error) {
       /* a half-deleted schema must not leave the app with no document at all */
-      state.shots = [blankShot(1)];
+      state.shots = [withOrigin(blankShot(1), "default")];
     }
     state.activeId = state.shots[0].id;
+  }
+
+  if (saved) {
+    state.shots.forEach((shot) => {
+      if (typeof saved.activeId === "string" && saved.activeId === shot.id) state.activeId = shot.id;
+    });
   }
 }
 
@@ -2259,10 +2304,13 @@ function persist(message) {
 function persistQuiet() {
   if (!isAdmin()) return; // a session-only edit never reaches storage
   try {
+    const defaults = state.shots.filter((s) => s.origin !== "local");
+    const mine = state.shots.filter((s) => s.origin === "local");
+    localStorage.setItem(DEFAULTS_KEY, JSON.stringify(defaults));
+    localStorage.setItem(MINE_KEY, JSON.stringify(mine));
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        shots: state.shots,
         activeId: state.activeId,
         tab: state.tab,
         secTab: state.secTab,
@@ -2847,7 +2895,9 @@ function renderShotList() {
     return;
   }
 
-  state.shots.forEach((shot, index) => {
+  let index = -1;
+  const draw = (shot) => {
+    index += 1;
     const row = document.createElement("div");
     row.className = `frame${shot.id === state.activeId ? " is-active" : ""}`;
     row.dataset.shotId = shot.id;
@@ -2926,6 +2976,28 @@ function renderShotList() {
 
     row.append(num, main, actions);
     el.shotList.appendChild(row);
+  };
+
+  const decks = [
+    { origin: "default", label: t("shots.defaults"), hint: t("shots.defaultsHint") },
+    { origin: "local", label: t("shots.mine"), hint: t("shots.mineHint") }
+  ];
+
+  decks.forEach((deck) => {
+    const list = state.shots.filter((shot) => (deck.origin === "local" ? shot.origin === "local" : shot.origin !== "local"));
+    const head = document.createElement("div");
+    head.className = "shot-group";
+    head.textContent = deck.label;
+    el.shotList.appendChild(head);
+
+    if (!list.length) {
+      const empty = document.createElement("div");
+      empty.className = "shot-group-empty";
+      empty.textContent = deck.hint;
+      el.shotList.appendChild(empty);
+      return;
+    }
+    list.forEach(draw);
   });
 }
 
@@ -2974,6 +3046,7 @@ function duplicateShot(id) {
   const source = state.shots[index];
   const copy = normalizeShot(JSON.parse(JSON.stringify(source)), source.data.meta.name || "Shot");
   copy.id = `s${Date.now()}${Math.floor(Math.random() * 100000)}`;
+  copy.origin = "local"; // a copy is the user's own shot, editable on this machine
   const base = (source.data.meta.name || "Shot").replace(/\s*\(\d+\)$/, "");
   let n = 2;
   while (state.shots.some((s) => s.data.meta.name === `${base} (${n})`)) n += 1;
@@ -3108,6 +3181,11 @@ function blankFieldsOf(section) {
 
 
 
+
+function withOrigin(shot, origin) {
+  shot.origin = origin === "local" ? "local" : "default";
+  return shot;
+}
 
 function blankShot(index) {
   const data = {};

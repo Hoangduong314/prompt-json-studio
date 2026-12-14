@@ -31,6 +31,15 @@ Live: <https://hoangduong314.github.io/prompt-json-studio/>
 - Every tag is editable: **✎** opens an inline editor where you can rename it and attach an **illustration** (image URL or a picked file, downscaled to 320px before it is stored). A tag that has an illustration renders as a card — picture on top, name underneath.
 - Tags live in `localStorage`, per key, seeded from the built-in presets the first time you edit one.
 
+## Shots
+
+The left column holds two decks:
+
+- **Default shots** — the stock set; the admin edits them and they persist as the house document.
+- **My shots** — anything you add, duplicate or import; it stays on this machine only.
+
+Both decks share the same fields, tags and schema.
+
 ## Sections
 
 - The document ships with General (including a **Special notes** field), Subjects, Environment, Camera, Lighting, Style, Inpaint and Other / Reference. There is no exclusion list any more.
