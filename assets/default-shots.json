@@ -1,5 +1,5 @@
 {
-  "rev": 3,
+  "rev": 4,
   "shots": [
     {
       "id": "s179723438507453283",
@@ -14,7 +14,8 @@
           "subject": "",
           "outfit": "",
           "expression": "",
-          "pose_and_action": ""
+          "pose_and_action": "",
+          "material": ""
         },
         "environment": {
           "location": "",
@@ -47,25 +48,17 @@
           "detail_level": "",
           "mood": ""
         },
-        "inpaint": {
-          "action": "",
-          "enabled": "",
-          "target": "",
-          "location": "",
-          "value": "",
-          "attribute": "",
-          "details": "",
-          "infill": "",
-          "reference": "",
-          "lighting": "",
-          "perspective_and_depth": "",
-          "realism": "",
-          "keep_unchanged": []
-        },
         "other": {
           "text_in_image": "",
           "references": [],
           "notes": ""
+        },
+        "inpaint": {
+          "action": "",
+          "target": "",
+          "details": "",
+          "lighting": "",
+          "keep_unchanged": []
         },
         "meta": {
           "name": "Shot trống"
@@ -78,8 +71,8 @@
         "camera": true,
         "lighting": true,
         "style": true,
-        "inpaint": true,
-        "other": true
+        "other": true,
+        "inpaint": true
       },
       "fields": {},
       "locks": {
@@ -101,7 +94,8 @@
           "subject": "nữ, 25 tuổi, tóc dài đen",
           "outfit": "sơ mi linen trắng, quần ống rộng màu be",
           "expression": "mắt nhìn xa, môi hơi mỉm",
-          "pose_and_action": "đứng nghiêng ba phần tư, vai thả lỏng, một tay chạm nhẹ lên lá."
+          "pose_and_action": "đứng nghiêng ba phần tư, vai thả lỏng, một tay chạm nhẹ lên lá.",
+          "material": ""
         },
         "environment": {
           "location": "khu vườn nhiệt đới ven phố",
@@ -147,25 +141,17 @@
           "detail_level": "chi tiết cao, da và vải rõ thớ",
           "mood": "yên tĩnh, hoài niệm, ấm áp"
         },
-        "inpaint": {
-          "action": "",
-          "enabled": "",
-          "target": "",
-          "location": "",
-          "value": "",
-          "attribute": "",
-          "details": "",
-          "infill": "",
-          "reference": "",
-          "lighting": "",
-          "perspective_and_depth": "",
-          "realism": "",
-          "keep_unchanged": []
-        },
         "other": {
           "text_in_image": "",
           "references": [],
           "notes": ""
+        },
+        "inpaint": {
+          "action": "",
+          "target": "",
+          "details": "",
+          "lighting": "",
+          "keep_unchanged": []
         },
         "meta": {
           "name": "Chân dung giờ vàng"
@@ -178,8 +164,8 @@
         "camera": true,
         "lighting": true,
         "style": true,
-        "inpaint": true,
-        "other": true
+        "other": true,
+        "inpaint": true
       },
       "fields": {},
       "locks": {
@@ -201,7 +187,8 @@
           "subject": "biệt thự 3 tầng khối hộp",
           "outfit": "tường trắng, khung kim loại đen, vách kính lớn",
           "expression": "",
-          "pose_and_action": "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động."
+          "pose_and_action": "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động.",
+          "material": ""
         },
         "environment": {
           "location": "khu phố nhiệt đới",
@@ -247,25 +234,17 @@
           "detail_level": "vi bề mặt đá và vữa",
           "mood": "hiện đại, sạch, sang trọng"
         },
-        "inpaint": {
-          "action": "",
-          "enabled": "",
-          "target": "",
-          "location": "",
-          "value": "",
-          "attribute": "",
-          "details": "",
-          "infill": "",
-          "reference": "",
-          "lighting": "",
-          "perspective_and_depth": "",
-          "realism": "",
-          "keep_unchanged": []
-        },
         "other": {
           "text_in_image": "",
           "references": [],
           "notes": "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính"
+        },
+        "inpaint": {
+          "action": "",
+          "target": "",
+          "details": "",
+          "lighting": "",
+          "keep_unchanged": []
         },
         "meta": {
           "name": "Kiến trúc góc thấp"
@@ -278,8 +257,8 @@
         "camera": true,
         "lighting": true,
         "style": true,
-        "inpaint": true,
-        "other": true
+        "other": true,
+        "inpaint": true
       },
       "fields": {},
       "locks": {
