@@ -909,7 +909,7 @@ function cacheElements() {
     "tagList", "tagTarget", "tagHint", "tagAdd", "tagLevelSelect", "tagNewInput", "tagSuggest", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagWheelBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempHex", "tagTempAdd",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
-    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn",
+    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "fieldError", "docSearch", "collapseAllBtn",
     "previewGate", "previewTitle", "previewBody", "previewCopy", "previewSave", "previewClose", "previewSwitch"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
@@ -1234,9 +1234,29 @@ function readFieldRows() {
    many operations (the inpaint shape: operations + integration + preservation) */
 
 /* drop or create the matching data slot on every shot */
-function reconcileFieldData(sectionId, fields) {
+function reconcileFieldData(sectionId, fields, prevKeys = []) {
   const keys = new Set(fields.map((f) => f.key));
+
+  /* a field that was renamed keeps its data: oldKey → newKey by position */
+  const renames = [];
+  const sameCount = prevKeys.length === fields.length;
+  if (sameCount) prevKeys.forEach((oldKey, i) => {
+    const newKey = fields[i]?.key;
+    if (oldKey && newKey && oldKey !== newKey && !keys.has(oldKey)) renames.push([oldKey, newKey]);
+  });
+  const moveBlock = (block) => {
+    if (!block || typeof block !== "object" || Array.isArray(block)) return;
+    renames.forEach(([from, to]) => {
+      if (block[from] === undefined) return;
+      if (block[to] === undefined) block[to] = block[from];
+      delete block[from];
+    });
+  };
+
   state.shots.forEach((shot) => {
+    const target = shot.data[sectionId];
+    if (Array.isArray(target)) target.forEach(moveBlock);
+    else moveBlock(target);
     if (sectionId === "subjects") {
       shot.data.subjects.forEach((subject) => {
         Object.keys(subject).forEach((k) => {
@@ -1338,6 +1358,7 @@ function bindFieldEditor() {
 
   el.fieldCancel.addEventListener("click", () => {
     el.fieldGate.classList.add("is-hidden");
+    if (el.fieldError) el.fieldError.classList.add("is-hidden");
     fieldEditing = null;
   });
 
@@ -1351,15 +1372,30 @@ function bindFieldEditor() {
   el.fieldForm.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!guardEdit() || !fieldEditing) return;
+    const fail = (msg) => {
+      if (el.fieldError) {
+        el.fieldError.textContent = msg;
+        el.fieldError.classList.remove("is-hidden");
+      }
+      setStatus(msg);
+    };
+    if (el.fieldError) {
+      el.fieldError.textContent = "";
+      el.fieldError.classList.add("is-hidden");
+    }
     const rows = readFieldRows();
     if (!rows.length) {
-      setStatus(t("fields.needOne"));
+      fail(t("fields.needOne"));
       return;
     }
     const seen = new Set();
     for (const r of rows) {
+      if (!r.key) {
+        fail(t("tabs.needKey"));
+        return;
+      }
       if (seen.has(r.key)) {
-        setStatus(`${t("fields.duplicate")} ${r.key}`);
+        fail(`${t("fields.duplicate")} ${r.key}`);
         return;
       }
       seen.add(r.key);
@@ -1368,9 +1404,25 @@ function bindFieldEditor() {
     const section = SCHEMA.find((s) => s.id === fieldEditing);
     if (!section) return;
 
+    const prevKeys = section.fields.map((f) => f.key);
     section.fields = rows.map(toSchemaField);
 
-    reconcileFieldData(fieldEditing, rows);
+    reconcileFieldData(fieldEditing, rows, prevKeys);
+
+    /* a renamed field keeps its selection and its own tag library */
+    if (prevKeys.length === rows.length) prevKeys.forEach((oldKey, i) => {
+      const newKey = rows[i]?.key;
+      if (!newKey || oldKey === newKey) return;
+      if (state.field === `${fieldEditing}.${oldKey}`) state.field = `${fieldEditing}.${newKey}`;
+      const tags = loadCustomTags();
+      const from = `${fieldEditing}.${oldKey}`;
+      const to = `${fieldEditing}.${newKey}`;
+      if (tags[from] && !tags[to]) {
+        tags[to] = tags[from];
+        delete tags[from];
+        saveCustomTags(tags);
+      }
+    });
     persistSchema();
 
     el.fieldGate.classList.add("is-hidden");
