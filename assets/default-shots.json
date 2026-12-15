@@ -1,5 +1,5 @@
 {
-  "rev": 6,
+  "rev": 7,
   "shots": [
     {
       "id": "s179723438507453283",
@@ -8,7 +8,12 @@
           "category": "",
           "building_type": "",
           "design_style": "",
-          "brand_rule": "",
+          "art_movement": "",
+          "reference_style": "",
+          "artist_reference": "",
+          "materials_and_textures": [],
+          "detail_level": "",
+          "mood": "",
           "special_notes": []
         },
         "subjects": {
@@ -40,13 +45,12 @@
           "color_palette": [],
           "color_grading": ""
         },
-        "style": {
-          "art_movement": "",
-          "reference_style": "",
-          "artist_reference": "",
-          "materials_and_textures": [],
-          "detail_level": "",
-          "mood": ""
+        "post_processing": {
+          "atmosphere": [],
+          "color_contrast": [],
+          "glow_flare": [],
+          "grain": [],
+          "vignetting": []
         },
         "inpaint": {
           "action": "",
@@ -78,7 +82,7 @@
         "environment": true,
         "camera": true,
         "lighting": true,
-        "style": true,
+        "post_processing": true,
         "inpaint": true,
         "other": true
       },
@@ -96,7 +100,16 @@
           "category": "architecture",
           "building_type": "residential",
           "design_style": "tropical modernism",
-          "brand_rule": "",
+          "art_movement": "tropical modernism, quiet editorial photography",
+          "reference_style": "biên tập tạp chí Kinfolk",
+          "artist_reference": "",
+          "materials_and_textures": [
+            "linen weave",
+            "warm oak grain",
+            "rough lime plaster"
+          ],
+          "detail_level": "chi tiết cao, da và vải rõ thớ",
+          "mood": "yên tĩnh, hoài niệm, ấm áp",
           "special_notes": []
         },
         "subjects": {
@@ -137,17 +150,12 @@
           ],
           "color_grading": "warm Kodak Portra 400 film tones"
         },
-        "style": {
-          "art_movement": "tropical modernism, quiet editorial photography",
-          "reference_style": "biên tập tạp chí Kinfolk",
-          "artist_reference": "",
-          "materials_and_textures": [
-            "linen weave",
-            "warm oak grain",
-            "rough lime plaster"
-          ],
-          "detail_level": "chi tiết cao, da và vải rõ thớ",
-          "mood": "yên tĩnh, hoài niệm, ấm áp"
+        "post_processing": {
+          "atmosphere": [],
+          "color_contrast": [],
+          "glow_flare": [],
+          "grain": [],
+          "vignetting": []
         },
         "inpaint": {
           "action": "",
@@ -179,7 +187,7 @@
         "environment": true,
         "camera": true,
         "lighting": true,
-        "style": true,
+        "post_processing": true,
         "inpaint": true,
         "other": true
       },
@@ -197,7 +205,16 @@
           "category": "architecture",
           "building_type": "office building",
           "design_style": "minimalist, brutalist",
-          "brand_rule": "",
+          "art_movement": "minimalist tropical modernism",
+          "reference_style": "nhiếp ảnh kiến trúc biên tập",
+          "artist_reference": "",
+          "materials_and_textures": [
+            "exposed board-formed concrete",
+            "matte powder-coated steel",
+            "honed stone"
+          ],
+          "detail_level": "vi bề mặt đá và vữa",
+          "mood": "hiện đại, sạch, sang trọng",
           "special_notes": []
         },
         "subjects": {
@@ -238,17 +255,12 @@
           ],
           "color_grading": "muted earthy tones, high-contrast desaturated"
         },
-        "style": {
-          "art_movement": "minimalist tropical modernism",
-          "reference_style": "nhiếp ảnh kiến trúc biên tập",
-          "artist_reference": "",
-          "materials_and_textures": [
-            "exposed board-formed concrete",
-            "matte powder-coated steel",
-            "honed stone"
-          ],
-          "detail_level": "vi bề mặt đá và vữa",
-          "mood": "hiện đại, sạch, sang trọng"
+        "post_processing": {
+          "atmosphere": [],
+          "color_contrast": [],
+          "glow_flare": [],
+          "grain": [],
+          "vignetting": []
         },
         "inpaint": {
           "action": "",
@@ -280,7 +292,7 @@
         "environment": true,
         "camera": true,
         "lighting": true,
-        "style": true,
+        "post_processing": true,
         "inpaint": true,
         "other": true
       },
@@ -293,29 +305,62 @@
     }
   ],
   "schema": {
-    "version": 4,
+    "version": 5,
     "sections": [
       {
         "id": "general",
         "fields": [
           {
             "key": "category",
-            "name": "Category",
+            "name": "Thể loại",
             "type": "text"
           },
           {
             "key": "building_type",
-            "name": "Building type",
+            "name": "Loại công trình",
             "type": "text"
           },
           {
             "key": "design_style",
-            "name": "Design style",
+            "name": "Phong cách",
+            "type": "text"
+          },
+          {
+            "key": "art_movement",
+            "name": "Trường phái nghệ thuật",
+            "type": "text"
+          },
+          {
+            "key": "reference_style",
+            "name": "Phong cách tham chiếu",
+            "type": "text"
+          },
+          {
+            "key": "artist_reference",
+            "name": "Hoạ sĩ tham chiếu",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "materials_and_textures",
+            "name": "Chất liệu bề mặt",
+            "type": "list",
+            "span": true
+          },
+          {
+            "key": "detail_level",
+            "name": "Xử lý chi tiết",
+            "type": "text",
+            "span": true
+          },
+          {
+            "key": "mood",
+            "name": "Mood / không khí",
             "type": "text"
           },
           {
             "key": "special_notes",
-            "name": "Special notes",
+            "name": "Lưu ý đặc biệt",
             "type": "list",
             "span": true
           }
@@ -326,22 +371,22 @@
         "fields": [
           {
             "key": "subject",
-            "name": "Subject",
+            "name": "Nhân vật / vật thể",
             "type": "text"
           },
           {
             "key": "outfit",
-            "name": "Outfit",
+            "name": "Trang phục",
             "type": "text"
           },
           {
             "key": "expression",
-            "name": "Expression",
+            "name": "Biểu cảm",
             "type": "text"
           },
           {
             "key": "pose_and_action",
-            "name": "Pose & action",
+            "name": "Tư thế & hành động",
             "type": "textarea",
             "rows": 2,
             "span": true
@@ -353,23 +398,23 @@
         "fields": [
           {
             "key": "location",
-            "name": "Location",
+            "name": "Địa điểm",
             "type": "text",
             "span": true
           },
           {
             "key": "weather",
-            "name": "Weather",
+            "name": "Thời tiết",
             "type": "text"
           },
           {
             "key": "time_of_day",
-            "name": "Time of day",
+            "name": "Thời gian trong ngày",
             "type": "text"
           },
           {
             "key": "entourage",
-            "name": "Entourage",
+            "name": "Người / xe",
             "type": "list",
             "span": true
           }
@@ -380,49 +425,49 @@
         "fields": [
           {
             "key": "shot_type",
-            "name": "Shot type",
+            "name": "Cỡ cảnh",
             "type": "text"
           },
           {
             "key": "camera_angle",
-            "name": "Camera angle",
+            "name": "Góc máy",
             "type": "text"
           },
           {
             "key": "lens",
-            "name": "Lens",
+            "name": "Ống kính",
             "type": "text",
             "span": true
           },
           {
             "key": "camera_type",
-            "name": "Camera type",
+            "name": "Loại máy ảnh",
             "type": "text"
           },
           {
             "key": "height",
-            "name": "Camera height",
+            "name": "Độ cao máy",
             "type": "text"
           },
           {
             "key": "aspect_ratio",
-            "name": "Aspect ratio",
+            "name": "Tỷ lệ khung hình",
             "type": "text"
           },
           {
             "key": "framing",
-            "name": "Framing & layout",
+            "name": "Bố cục khung hình",
             "type": "text",
             "span": true
           },
           {
             "key": "focal_point",
-            "name": "Focal point",
+            "name": "Điểm nhấn",
             "type": "text"
           },
           {
             "key": "depth_of_field",
-            "name": "Depth of field",
+            "name": "Độ sâu trường ảnh",
             "type": "text"
           }
         ]
@@ -432,63 +477,60 @@
         "fields": [
           {
             "key": "light_source",
-            "name": "Light source",
+            "name": "Nguồn sáng",
             "type": "text"
           },
           {
             "key": "direction",
-            "name": "Light direction",
+            "name": "Hướng sáng",
             "type": "text"
           },
           {
             "key": "color_palette",
-            "name": "Colour palette",
+            "name": "Tông màu chủ đạo",
             "type": "colors",
             "span": true
           },
           {
             "key": "color_grading",
-            "name": "Colour grading",
+            "name": "Xử lý màu hậu kỳ",
             "type": "text",
             "span": true
           }
         ]
       },
       {
-        "id": "style",
+        "id": "post_processing",
         "fields": [
           {
-            "key": "art_movement",
-            "name": "Art movement",
-            "type": "text"
-          },
-          {
-            "key": "reference_style",
-            "name": "Reference style",
-            "type": "text"
-          },
-          {
-            "key": "artist_reference",
-            "name": "Artist reference",
-            "type": "text",
-            "span": true
-          },
-          {
-            "key": "materials_and_textures",
-            "name": "Materials & textures",
+            "key": "atmosphere",
+            "name": "Hiệu ứng không khí",
             "type": "list",
             "span": true
           },
           {
-            "key": "detail_level",
-            "name": "Detail treatment",
-            "type": "text",
+            "key": "color_contrast",
+            "name": "Bảng màu & Tương phản",
+            "type": "list",
             "span": true
           },
           {
-            "key": "mood",
-            "name": "Mood / atmosphere",
-            "type": "text"
+            "key": "glow_flare",
+            "name": "Hiệu ứng ánh sáng quang học",
+            "type": "list",
+            "span": true
+          },
+          {
+            "key": "grain",
+            "name": "Chất hạt bề mặt",
+            "type": "list",
+            "span": true
+          },
+          {
+            "key": "vignetting",
+            "name": "Tối góc",
+            "type": "list",
+            "span": true
           }
         ]
       },
@@ -497,79 +539,79 @@
         "fields": [
           {
             "key": "action",
-            "name": "Action",
+            "name": "Thao tác",
             "type": "text"
           },
           {
             "key": "enabled",
-            "name": "Enabled",
+            "name": "Bật",
             "type": "text"
           },
           {
             "key": "target",
-            "name": "Target",
+            "name": "Đối tượng",
             "type": "text",
             "span": true
           },
           {
             "key": "location",
-            "name": "Location",
+            "name": "Vị trí",
             "type": "text"
           },
           {
             "key": "value",
-            "name": "Value",
+            "name": "Giá trị",
             "type": "text",
             "span": true
           },
           {
             "key": "attribute",
-            "name": "Attribute",
+            "name": "Thuộc tính",
             "type": "text"
           },
           {
             "key": "details",
-            "name": "Details",
+            "name": "Chi tiết",
             "type": "textarea",
             "rows": 2,
             "span": true
           },
           {
             "key": "infill",
-            "name": "Infill",
+            "name": "Lấp chỗ trống",
             "type": "textarea",
             "rows": 2,
             "span": true
           },
           {
             "key": "reference",
-            "name": "Reference",
+            "name": "Ảnh tham chiếu",
             "type": "text"
           },
           {
             "key": "lighting",
-            "name": "Lighting",
+            "name": "Ánh sáng",
             "type": "textarea",
             "rows": 2,
             "span": true
           },
           {
             "key": "perspective_and_depth",
-            "name": "Perspective & depth",
+            "name": "Phối cảnh & độ sâu",
             "type": "textarea",
             "rows": 2,
             "span": true
           },
           {
             "key": "realism",
-            "name": "Realism",
+            "name": "Chân thực",
             "type": "textarea",
             "rows": 2,
             "span": true
           },
           {
             "key": "keep_unchanged",
-            "name": "Keep unchanged",
+            "name": "Giữ nguyên",
             "type": "list",
             "span": true
           }
@@ -580,19 +622,19 @@
         "fields": [
           {
             "key": "text_in_image",
-            "name": "Text in image",
+            "name": "Chữ trong ảnh",
             "type": "text",
             "span": true
           },
           {
             "key": "references",
-            "name": "Reference links",
+            "name": "Link ảnh tham chiếu",
             "type": "list",
             "span": true
           },
           {
             "key": "notes",
-            "name": "Notes",
+            "name": "Ghi chú thêm",
             "type": "textarea",
             "rows": 3,
             "span": true

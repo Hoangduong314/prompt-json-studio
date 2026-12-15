@@ -135,6 +135,12 @@ const SCHEMA = [
       { key: "category", type: "text", label: "general.category", ph: "general.category.ph" },
       { key: "building_type", type: "text", label: "general.buildingType", ph: "general.buildingType.ph" },
       { key: "design_style", type: "text", label: "general.designStyle", ph: "general.designStyle.ph" },
+      { key: "art_movement", type: "text", label: "general.artMovement", ph: "general.artMovement.ph" },
+      { key: "reference_style", type: "text", label: "general.referenceStyle", ph: "general.referenceStyle.ph" },
+      { key: "artist_reference", type: "text", span: true, label: "general.artistReference", ph: "general.artistReference.ph" },
+      { key: "materials_and_textures", type: "list", span: true, label: "general.materials", ph: "general.materials.ph" },
+      { key: "detail_level", type: "text", span: true, label: "general.detailLevel", ph: "general.detailLevel.ph" },
+      { key: "mood", type: "text", label: "general.mood", ph: "general.mood.ph" },
       { key: "special_notes", type: "list", span: true, label: "general.specialNotes", ph: "general.specialNotes.ph" }
     ]
   },
@@ -180,14 +186,13 @@ const SCHEMA = [
     ]
   },
   {
-    id: "style",
+    id: "post_processing",
     fields: [
-      { key: "art_movement", type: "text", label: "style.artMovement", ph: "style.artMovement.ph" },
-      { key: "reference_style", type: "text", label: "style.referenceStyle", ph: "style.referenceStyle.ph" },
-      { key: "artist_reference", type: "text", span: true, label: "style.artistReference", ph: "style.artistReference.ph" },
-      { key: "materials_and_textures", type: "list", span: true, label: "style.materials", ph: "style.materials.ph" },
-      { key: "detail_level", type: "text", span: true, label: "style.detailLevel", ph: "style.detailLevel.ph" },
-      { key: "mood", type: "text", label: "style.mood", ph: "style.mood.ph" }
+      { key: "atmosphere", type: "list", span: true, label: "post.atmosphere", ph: "post.atmosphere.ph" },
+      { key: "color_contrast", type: "list", span: true, label: "post.color", ph: "post.color.ph" },
+      { key: "glow_flare", type: "list", span: true, label: "post.glow", ph: "post.glow.ph" },
+      { key: "grain", type: "list", span: true, label: "post.grain", ph: "post.grain.ph" },
+      { key: "vignetting", type: "list", span: true, label: "post.vignette", ph: "post.vignette.ph" }
     ]
   },
   {
@@ -235,7 +240,7 @@ const PRESERVE_FIELD = {
   "general.category": ["preserve original category"],
   "general.building_type": ["preserve original building type"],
   "general.design_style": ["preserve original design style"],
-  "style.mood": ["preserve original mood"],
+  "general.mood": ["preserve original mood"],
   "environment.location": ["preserve original location"],
   "environment.weather": ["preserve original weather"],
   "environment.time_of_day": ["preserve original time of day"],
@@ -252,11 +257,11 @@ const PRESERVE_FIELD = {
   "lighting.direction": ["preserve original light direction"],
   "lighting.color_palette": ["preserve original colour palette"],
   "lighting.color_grading": ["preserve original colour grading"],
-  "style.materials_and_textures": ["preserve original materials and textures"],
-  "style.art_movement": ["preserve original art movement"],
-  "style.reference_style": ["preserve original reference style"],
-  "style.artist_reference": ["preserve original artist reference"],
-  "style.detail_level": ["preserve original detail level"],
+  "general.materials_and_textures": ["preserve original materials and textures"],
+  "general.art_movement": ["preserve original art movement"],
+  "general.reference_style": ["preserve original reference style"],
+  "general.artist_reference": ["preserve original artist reference"],
+  "general.detail_level": ["preserve original detail level"],
   "other.text_in_image": ["preserve original text in image"],
   other: ["preserve original reference notes"]
 };
@@ -400,6 +405,16 @@ const I18N = {
     "general.buildingType.ph": "residential, school, factory, office, hotel…",
     "general.designStyle": "Design style",
     "general.specialNotes": "Special notes",
+    "post.atmosphere": "Atmosphere",
+    "post.atmosphere.ph": "volumetric fog, god rays…",
+    "post.color": "Colour & contrast",
+    "post.color.ph": "teal and orange, crushed blacks…",
+    "post.glow": "Glow & flare",
+    "post.glow.ph": "lens flare, bloom…",
+    "post.grain": "Grain & cleanliness",
+    "post.grain.ph": "35mm film grain, clean render…",
+    "post.vignette": "Vignetting",
+    "post.vignette.ph": "vignette…",
     "general.designStyle.ph": "classical, modern, minimalist, brutalist…",
     "general.specialNotes.ph": "rules the prompt must respect: branding, do-nots, fixed props…",
     "sec.subjects": "Subjects",
@@ -407,6 +422,7 @@ const I18N = {
     "sec.camera": "Camera",
     "sec.lighting": "Lighting",
     "sec.style": "Style",
+    "sec.post_processing": "Post-processing",
     "sec.inpaint": "Inpaint",
     "inpaint.action": "Action",
     "inpaint.action.ph": "replace / add / remove / modify",
@@ -470,10 +486,10 @@ const I18N = {
     "meta.name": "Name",
     "meta.name.ph": "Golden hour portrait",
     "camera.aspectRatio": "Aspect ratio",
-            "style.materials": "Materials & textures",
-    "style.materials.ph": "exposed concrete, warm oak, brushed brass…",
-    "style.mood": "Mood / atmosphere",
-    "style.mood.ph": "calm, tense, nostalgic…",
+            "general.materials": "Materials & textures",
+    "general.materials.ph": "exposed concrete, warm oak, brushed brass…",
+    "general.mood": "Mood / atmosphere",
+    "general.mood.ph": "calm, tense, nostalgic…",
     "subjects.subject": "Subject",
     "subjects.subject.ph": "who or what is the focus",
     "subjects.outfit": "Outfit",
@@ -514,14 +530,14 @@ const I18N = {
     "lighting.colorGrading.ph": "warm Kodak Portra 400 tones, muted earthy palette, high-contrast desaturated…",
     "lighting.colorPalette": "Colour palette",
     "lighting.colorPalette.ph": "pick a colour",
-    "style.artMovement": "Art movement",
-    "style.artMovement.ph": "minimalist tropical modernism, brutalist…",
-    "style.referenceStyle": "Reference style",
-    "style.referenceStyle.ph": "ArchDaily editorial photography…",
-    "style.artistReference": "Artist reference",
-    "style.artistReference.ph": "in the style of …",
-    "style.detailLevel": "Detail treatment",
-    "style.detailLevel.ph": "micro-textures on stone and plaster…",
+    "general.artMovement": "Art movement",
+    "general.artMovement.ph": "minimalist tropical modernism, brutalist…",
+    "general.referenceStyle": "Reference style",
+    "general.referenceStyle.ph": "ArchDaily editorial photography…",
+    "general.artistReference": "Artist reference",
+    "general.artistReference.ph": "in the style of …",
+    "general.detailLevel": "Detail treatment",
+    "general.detailLevel.ph": "micro-textures on stone and plaster…",
     "exclude.items": "Excluded elements",
     "exclude.items.ph": "distorted perspective, warped verticals…",
     "other.textInImage": "Text in image",
@@ -694,6 +710,16 @@ const I18N = {
     "general.buildingType.ph": "nhà ở, trường học, nhà máy, văn phòng, khách sạn…",
     "general.designStyle": "Phong cách",
     "general.specialNotes": "Lưu ý đặc biệt",
+    "post.atmosphere": "Hiệu ứng không khí",
+    "post.atmosphere.ph": "sương thể tích, tia sáng…",
+    "post.color": "Bảng màu & Tương phản",
+    "post.color.ph": "teal and orange, đen đặc…",
+    "post.glow": "Hiệu ứng ánh sáng quang học",
+    "post.glow.ph": "lens flare, bloom…",
+    "post.grain": "Chất hạt bề mặt",
+    "post.grain.ph": "hạt phim 35mm, render sạch…",
+    "post.vignette": "Tối góc",
+    "post.vignette.ph": "tối 4 góc khung hình…",
     "general.designStyle.ph": "cổ điển, hiện đại, tối giản, brutalist…",
     "general.specialNotes.ph": "điều bắt buộc phải theo: nhận diện thương hiệu, điều cấm, đạo cụ cố định…",
     "sec.subjects": "Đối tượng",
@@ -701,6 +727,7 @@ const I18N = {
     "sec.camera": "Máy ảnh",
     "sec.lighting": "Ánh sáng",
     "sec.style": "Phong cách",
+    "sec.post_processing": "Hậu kỳ",
     "sec.inpaint": "Sửa ảnh (Inpaint)",
     "inpaint.action": "Thao tác",
     "inpaint.action.ph": "replace / add / remove / modify",
@@ -764,10 +791,10 @@ const I18N = {
     "meta.name": "Tên",
     "meta.name.ph": "Chân dung giờ vàng",
     "camera.aspectRatio": "Tỷ lệ khung hình",
-            "style.materials": "Chất liệu bề mặt",
-    "style.materials.ph": "bê tông trần, gỗ sồi ấm, đồng xước…",
-    "style.mood": "Mood / không khí",
-    "style.mood.ph": "yên tĩnh, căng thẳng, hoài niệm…",
+            "general.materials": "Chất liệu bề mặt",
+    "general.materials.ph": "bê tông trần, gỗ sồi ấm, đồng xước…",
+    "general.mood": "Mood / không khí",
+    "general.mood.ph": "yên tĩnh, căng thẳng, hoài niệm…",
     "subjects.subject": "Nhân vật / vật thể",
     "subjects.subject.ph": "ai hoặc cái gì là tâm điểm",
     "subjects.outfit": "Trang phục",
@@ -808,14 +835,14 @@ const I18N = {
     "lighting.colorGrading.ph": "tông ấm Kodak Portra 400, đất trầm, tương phản cao nhưng nhạt màu…",
     "lighting.colorPalette": "Tông màu chủ đạo",
     "lighting.colorPalette.ph": "chọn một màu",
-    "style.artMovement": "Trường phái nghệ thuật",
-    "style.artMovement.ph": "modernism nhiệt đới tối giản, brutalist…",
-    "style.referenceStyle": "Phong cách tham chiếu",
-    "style.referenceStyle.ph": "nhiếp ảnh biên tập kiểu ArchDaily…",
-    "style.artistReference": "Hoạ sĩ tham chiếu",
-    "style.artistReference.ph": "theo phong cách của …",
-    "style.detailLevel": "Xử lý chi tiết",
-    "style.detailLevel.ph": "vi bề mặt trên đá và vữa…",
+    "general.artMovement": "Trường phái nghệ thuật",
+    "general.artMovement.ph": "modernism nhiệt đới tối giản, brutalist…",
+    "general.referenceStyle": "Phong cách tham chiếu",
+    "general.referenceStyle.ph": "nhiếp ảnh biên tập kiểu ArchDaily…",
+    "general.artistReference": "Hoạ sĩ tham chiếu",
+    "general.artistReference.ph": "theo phong cách của …",
+    "general.detailLevel": "Xử lý chi tiết",
+    "general.detailLevel.ph": "vi bề mặt trên đá và vữa…",
     "exclude.items": "Các yếu tố loại trừ",
     "exclude.items.ph": "méo phối cảnh, đường đứng nghiêng…",
     "other.textInImage": "Chữ trong ảnh",
@@ -990,10 +1017,10 @@ const TAG_LIBRARY = {
     "soft pastel haze",
     "rich contrast, deep shadows"
   ],
-  "style.art_movement": ["minimalist tropical modernism", "brutalism", "art nouveau", "bauhaus", "japandi", "industrial"],
-  "style.reference_style": ["ArchDaily editorial", "Kinfolk magazine", "architectural digest", "cinematic still", "documentary photo"],
-  "style.artist_reference": ["in the style of Tadao Ando", "in the style of Peter Zumthor", "in the style of Gregory Crewdson"],
-  "style.materials_and_textures": [
+  "general.art_movement": ["minimalist tropical modernism", "brutalism", "art nouveau", "bauhaus", "japandi", "industrial"],
+  "general.reference_style": ["ArchDaily editorial", "Kinfolk magazine", "architectural digest", "cinematic still", "documentary photo"],
+  "general.artist_reference": ["in the style of Tadao Ando", "in the style of Peter Zumthor", "in the style of Gregory Crewdson"],
+  "general.materials_and_textures": [
     "exposed board-formed concrete",
     "warm oak grain",
     "brushed brass",
@@ -1003,13 +1030,18 @@ const TAG_LIBRARY = {
     "matte powder-coated steel",
     "dark timber slats"
   ],
-  "style.detail_level": ["micro-textures on stone", "clean minimal surfaces", "fine fabric weave", "highly detailed"],
-  "style.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
+  "general.detail_level": ["micro-textures on stone", "clean minimal surfaces", "fine fabric weave", "highly detailed"],
+  "general.mood": ["calm", "tense", "nostalgic", "serene", "dramatic", "melancholic", "airy"],
   "exclude.exclude": [
     "distorted perspective", "crooked vertical lines", "blurry textures", "cartoonish",
     "oversaturated", "watermark", "floating objects", "extra fingers", "text artifacts",
     "low resolution", "jpeg artifacts", "plastic-looking surfaces", "waxy skin"
   ],
+  "post_processing.atmosphere": ["volumetric fog", "atmospheric haze", "god rays / light shafts", "dust motes"],
+  "post_processing.color_contrast": ["teal and orange", "muted tones / desaturated", "high contrast", "crushed blacks", "faded film look / lifted blacks"],
+  "post_processing.glow_flare": ["lens flare", "anamorphic flare", "bloom / glowing highlights"],
+  "post_processing.grain": ["35mm film grain", "clean architectural render", "Octane render", "Unreal Engine 5"],
+  "post_processing.vignetting": ["vignette / darkened edges"],
   "other.text_in_image": ["no text", "signage only"],
   "other.notes": ["keep geometry true to the 3D model", "do not add or remove openings"]
 };
@@ -1492,8 +1524,8 @@ const DEFAULT_SECTIONS = JSON.parse(JSON.stringify(SCHEMA));
 
 const SCHEMA_KEY = "prompt-json-studio-schema-v1";
 /* bump when a built-in section is added, so existing saved layouts pick it up once */
-const SCHEMA_VERSION = 4;
-const BUILTIN_ON_UPGRADE = ["inpaint"];
+const SCHEMA_VERSION = 5;
+const BUILTIN_ON_UPGRADE = ["inpaint", "post_processing"];
 /* fields added to a built-in section after a layout was saved */
 const FIELD_ON_UPGRADE = { general: ["special_notes"] };
 
@@ -1591,6 +1623,26 @@ function applySchemaOverrides() {
 
     /* a layout saved by an older build lacks the newer built-in tabs */
     if ((map.version || 1) < SCHEMA_VERSION) {
+      /* the Style section folded into General; its slot becomes Post-processing */
+      const styleSec = next.find((s) => s.id === "style");
+      if (styleSec) {
+        const gen = next.find((s) => s.id === "general");
+        const stock = SCHEMA.find((x) => x.id === "general");
+        if (gen) {
+          styleSec.fields.forEach((f) => {
+            if (!gen.fields.some((x) => x.key === f.key)) gen.fields.push(f);
+          });
+          /* keep the stock order: the moved fields slot in where the default list puts them */
+          const order = stock.fields.map((f) => f.key);
+          gen.fields.sort((a, b) => {
+            const ia = order.indexOf(a.key);
+            const ib = order.indexOf(b.key);
+            return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+          });
+        }
+        next.splice(next.indexOf(styleSec), 1);
+      }
+
       BUILTIN_ON_UPGRADE.forEach((id) => {
         if (next.some((s) => s.id === id)) return;
         const base = SCHEMA.find((s) => s.id === id);
@@ -3848,7 +3900,7 @@ function defaultShots() {
   d1.general.building_type = "residential";
   d1.general.design_style = "tropical modernism";
   d1.camera.aspect_ratio = "4:5";
-  d1.style.mood = "yên tĩnh, hoài niệm, ấm áp";
+  d1.general.mood = "yên tĩnh, hoài niệm, ấm áp";
   d1.subjects.subject = "nữ, 25 tuổi, tóc dài đen";
   d1.subjects.outfit = "sơ mi linen trắng, quần ống rộng màu be";
   d1.subjects.expression = "mắt nhìn xa, môi hơi mỉm";
@@ -3869,12 +3921,15 @@ function defaultShots() {
   d1.lighting.light_source = "nắng chiều tự nhiên";
   d1.lighting.direction = "sáng xiên từ phải, ngược nhẹ";
   d1.lighting.color_palette = ["#F4E3C8", "#C08B5C", "#3D5A40", "#E8DDD0", "#2B2B2B"];
-  d1.style.art_movement = "tropical modernism, quiet editorial photography";
-  d1.style.materials_and_textures = ["linen weave", "warm oak grain", "rough lime plaster"];
+  d1.general.art_movement = "tropical modernism, quiet editorial photography";
+  d1.general.materials_and_textures = ["linen weave", "warm oak grain", "rough lime plaster"];
   d1.lighting.color_grading = "warm Kodak Portra 400 film tones";
-  d1.style.reference_style = "biên tập tạp chí Kinfolk";
-  d1.style.artist_reference = "";
-  d1.style.detail_level = "chi tiết cao, da và vải rõ thớ";
+  d1.general.reference_style = "biên tập tạp chí Kinfolk";
+  d1.general.artist_reference = "";
+  d1.general.detail_level = "chi tiết cao, da và vải rõ thớ";
+  d1.post_processing.atmosphere = ["volumetric fog", "god rays / light shafts"];
+  d1.post_processing.color_contrast = ["teal and orange"];
+  d1.post_processing.grain = ["35mm film grain"];
 
   const s2 = blankShot(2);
   const d2 = soft(s2);
@@ -3883,7 +3938,7 @@ function defaultShots() {
   d2.general.building_type = "office building";
   d2.general.design_style = "minimalist, brutalist";
   d2.camera.aspect_ratio = "4:5";
-  d2.style.mood = "hiện đại, sạch, sang trọng";
+  d2.general.mood = "hiện đại, sạch, sang trọng";
   d2.subjects.subject = "biệt thự 3 tầng khối hộp";
   d2.subjects.outfit = "tường trắng, khung kim loại đen, vách kính lớn";
   d2.subjects.pose_and_action = "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động.";
@@ -3903,12 +3958,14 @@ function defaultShots() {
   d2.lighting.light_source = "ánh sáng ban ngày tự nhiên";
   d2.lighting.direction = "sáng bên, khối kiến trúc nổi rõ";
   d2.lighting.color_palette = ["#F8F9FA", "#E9ECEF", "#1F2124", "#3D6B4F", "#A0C4D8"];
-  d2.style.art_movement = "minimalist tropical modernism";
-  d2.style.materials_and_textures = ["exposed board-formed concrete", "matte powder-coated steel", "honed stone"];
+  d2.general.art_movement = "minimalist tropical modernism";
+  d2.general.materials_and_textures = ["exposed board-formed concrete", "matte powder-coated steel", "honed stone"];
   d2.lighting.color_grading = "muted earthy tones, high-contrast desaturated";
-  d2.style.reference_style = "nhiếp ảnh kiến trúc biên tập";
-  d2.style.artist_reference = "";
-  d2.style.detail_level = "vi bề mặt đá và vữa";
+  d2.general.reference_style = "nhiếp ảnh kiến trúc biên tập";
+  d2.general.artist_reference = "";
+  d2.general.detail_level = "vi bề mặt đá và vữa";
+  d2.post_processing.atmosphere = ["atmospheric haze"];
+  d2.post_processing.grain = ["clean architectural render", "Octane render"];
   d2.other.notes = "bật toàn bộ đèn hắt mái và đèn nội thất ấm nhìn qua kính";
 
   return [s0, s1, s2];
@@ -4042,20 +4099,25 @@ function normalizeShot(raw, fallbackName) {
   }
 
   /* older files kept these keys in style / rendering / look blocks */
-  /* style arrives as one block now; older files spread it over style / rendering / look */
+  /* the old style block now lives in General; older files spread it over style / rendering / look */
   const STYLE_KEYS = [
     "art_movement",
     "reference_style",
     "artist_reference",
+    "materials_and_textures",
     "detail_level",
     "mood"
   ];
   ["style", "rendering", "look"].forEach((blockId) => {
     const block = readSection(blockId, STYLE_KEYS);
-    if (block) data.style = { ...data.style, ...block };
+    if (!block) return;
+    Object.keys(block).forEach((k) => {
+      if (k === "materials_and_textures") return; // list, normalised below
+      if (!data.general[k]) data.general[k] = block[k];
+    });
   });
   if (src.style && Array.isArray(src.style.materials_and_textures)) {
-    data.style.materials_and_textures = toStringArray(src.style.materials_and_textures);
+    data.general.materials_and_textures = toStringArray(src.style.materials_and_textures);
   }
 
   const other = readSection("other", ["text_in_image", "notes"]);
