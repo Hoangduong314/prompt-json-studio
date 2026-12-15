@@ -887,7 +887,7 @@ function cacheElements() {
     "addShotBtn", "resetBtn", "importInput", "importBtn", "yamlBtn", "yamlCaret", "yamlMenu",
     "jsonBtn", "jsonCaret", "jsonMenu",
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
-    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempAdd", "tagTempNative",
+    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempHex", "tagTempAdd", "tagTempNative",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
     "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn", "weightLevels",
@@ -1331,11 +1331,26 @@ function bindTagPanel() {
   el.tagAddBtn.addEventListener("click", commit);
 
   if (el.tagColorBtn && el.tagColorPicker) {
+    /* the slider track wears the temperature scale itself */
+    const paintTempTrack = () => {
+      const min = Number(el.tagTempRange.min);
+      const max = Number(el.tagTempRange.max);
+      const stops = [];
+      for (let i = 0; i <= 8; i += 1) {
+        const k = min + ((max - min) * i) / 8;
+        stops.push(`${kelvinToHex(k)} ${(i / 8) * 100}%`);
+      }
+      el.tagTempRange.style.setProperty("--temp-track", `linear-gradient(90deg, ${stops.join(", ")})`);
+    };
+    paintTempTrack();
+
     const syncTemp = () => {
       const k = Number(el.tagTempRange.value);
       const hex = kelvinToHex(k);
       el.tagTempLabel.textContent = `${k}K`;
       el.tagTempDot.style.backgroundColor = hex;
+      el.tagTempRange.style.setProperty("--temp-thumb", hex);
+      if (el.tagTempHex) el.tagTempHex.textContent = hex;
       return hex;
     };
 

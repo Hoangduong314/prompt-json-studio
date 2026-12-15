@@ -124,11 +124,17 @@
             </div>
             <div class="temp-pick is-hidden" id="tagTempPick">
               <div class="temp-row">
-                <span class="temp-label" data-i18n="tags.temperature">Colour temperature</span>
+                <i class="temp-swatch" id="tagTempDot"></i>
+                <div class="temp-readout">
+                  <span class="temp-hex" id="tagTempHex">#FFFEFA</span>
+                  <span class="temp-label" data-i18n="tags.temperature">Colour temperature</span>
+                </div>
                 <span class="temp-value" id="tagTempLabel">5600K</span>
-                <i class="chip-dot" id="tagTempDot"></i>
               </div>
               <input class="temp-range" id="tagTempRange" type="range" min="2000" max="10000" step="100" value="5600" />
+              <div class="temp-scale">
+                <span>2000K</span><span>5600K</span><span>10000K</span>
+              </div>
               <div class="temp-actions">
                 <button class="btn btn--sm btn--primary" id="tagTempAdd" type="button" data-i18n="btn.add">Add</button>
                 <button class="btn btn--sm" id="tagTempNative" type="button" data-i18n="tags.pickPalette">Colour wheel…</button>
