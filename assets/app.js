@@ -46,6 +46,42 @@ function normalizeHex(value) {
   return `#${hex.toUpperCase()}`;
 }
 
+function hslToHex(h, s, l) {
+  const hue = ((h % 360) + 360) % 360 / 360;
+  const sat = Math.min(1, Math.max(0, s / 100));
+  const lig = Math.min(1, Math.max(0, l / 100));
+  const q = lig < 0.5 ? lig * (1 + sat) : lig + sat - lig * sat;
+  const p = 2 * lig - q;
+  const channel = (t) => {
+    let x = t;
+    if (x < 0) x += 1;
+    if (x > 1) x -= 1;
+    if (x < 1 / 6) return p + (q - p) * 6 * x;
+    if (x < 1 / 2) return q;
+    if (x < 2 / 3) return p + (q - p) * (2 / 3 - x) * 6;
+    return p;
+  };
+  const to180 = (v) => Math.round(v * 255).toString(16).padStart(2, "0");
+  return `#${to180(channel(hue + 1 / 3))}${to180(channel(hue))}${to180(channel(hue - 1 / 3))}`.toUpperCase();
+}
+
+/* "#fff", "rgb(192, 139, 92)", "hsl(30, 50%, 55%)" → "#C08B5C" */
+function parseColorValue(value) {
+  const raw = String(value || "").trim();
+  const hex = normalizeHex(raw);
+  if (hex) return hex;
+
+  const rgb = raw.match(/^rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})/i);
+  if (rgb) {
+    const parts = rgb.slice(1, 4).map((n) => Math.min(255, Number(n)));
+    return `#${parts.map((n) => n.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+  }
+
+  const hsl = raw.match(/^hsla?\(\s*(-?[\d.]+)\s*(?:deg)?\s*[, ]\s*([\d.]+)%?\s*[, ]\s*([\d.]+)%?/i);
+  if (hsl) return hslToHex(Number(hsl[1]), Number(hsl[2]), Number(hsl[3]));
+  return null;
+}
+
 function hexToRgb(hex) {
   const h = normalizeHex(hex);
   if (!h) return null;
@@ -223,6 +259,7 @@ const I18N = {
     "tags.newPlaceholder": "New value",
     "tags.levelsHint": "Pick a level, then type what it applies to: the tag keeps both.",
     "tags.levelPlaceholder": "what this level applies to…",
+    "tags.colorTip": "Pick a colour (or type #hex, rgb(...) or hsl(...))",
     "msg.tagAdded": "Value tag added.",
     "msg.tagSaved": "Tag updated.",
     "msg.tagDeleted": "Tag removed.",
@@ -513,6 +550,7 @@ const I18N = {
     "tags.newPlaceholder": "Giá trị mới",
     "tags.levelsHint": "Chọn mức, rồi nhập tính chất: thẻ tạo ra giữ cả hai.",
     "tags.levelPlaceholder": "mức này áp cho tính chất nào…",
+    "tags.colorTip": "Chọn màu (hoặc gõ #hex, rgb(...) hay hsl(...))",
     "msg.tagAdded": "Đã thêm tag giá trị.",
     "msg.tagSaved": "Đã cập nhật tag.",
     "msg.tagDeleted": "Đã xoá tag.",
@@ -823,7 +861,7 @@ function cacheElements() {
     "addShotBtn", "resetBtn", "importInput", "importBtn", "yamlBtn", "yamlCaret", "yamlMenu",
     "jsonBtn", "jsonCaret", "jsonMenu",
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
-    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn",
+    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagColorPicker",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
     "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn", "weightLevels",
@@ -1234,8 +1272,9 @@ function bindTagPanel() {
     const shot = activeShot();
     if (!shot) return;
     const target = resolveTarget(shot);
-    const value = el.tagNewInput.value.trim();
-    if (!target || !value || target.locked) return;
+    const typed = el.tagNewInput.value.trim();
+    if (!target || !typed || target.locked) return;
+    const value = parseColorValue(typed) || typed;
 
     /* the typed value becomes a chip on the selected key … */
     if (target.isList) {
@@ -1264,6 +1303,24 @@ function bindTagPanel() {
   };
 
   el.tagAddBtn.addEventListener("click", commit);
+
+  if (el.tagColorBtn && el.tagColorPicker) {
+    el.tagColorBtn.addEventListener("click", () => {
+      const target = activeShot() ? resolveTarget(activeShot()) : null;
+      if (!target || target.locked) return;
+      el.tagColorPicker.value = normalizeHex(el.tagNewInput.value.trim()) || "#c08b5c";
+      el.tagColorPicker.click();
+    });
+    el.tagColorPicker.addEventListener("input", () => {
+      el.tagColorPicker.dataset.touched = "1";
+    });
+    el.tagColorPicker.addEventListener("change", () => {
+      if (!el.tagColorPicker.dataset.touched) return;
+      el.tagColorPicker.dataset.touched = "";
+      el.tagNewInput.value = el.tagColorPicker.value.toUpperCase();
+      commit();
+    });
+  }
   el.tagNewInput.addEventListener("keydown", (event) => {
     if (event.key === "Enter") commit();
   });
@@ -1768,6 +1825,13 @@ function renderTags() {
     btn.className = "tag";
     btn.disabled = target.locked;
     if (isOn(tag.text)) btn.classList.add("is-on");
+
+    if (!tag.image && normalizeHex(tag.text)) {
+      const dot = document.createElement("i");
+      dot.className = "chip-dot";
+      dot.style.backgroundColor = normalizeHex(tag.text);
+      btn.appendChild(dot);
+    }
 
     if (tag.image) {
       const thumb = document.createElement("img");
@@ -2912,7 +2976,17 @@ function buildValueChips(shot, section, field, rawValue, locked, opts = {}) {
     const chip = document.createElement("span");
     chip.className = "chip";
 
-    if (field.type === "colors") {
+    if (field.type !== "colors" && normalizeHex(item)) {
+      const dot = document.createElement("i");
+      dot.className = "chip-dot";
+      dot.style.backgroundColor = normalizeHex(item);
+      chip.appendChild(dot);
+      const txt = document.createElement("em");
+      txt.className = "chip-name";
+      txt.textContent = item;
+      txt.title = item;
+      chip.appendChild(txt);
+    } else if (field.type === "colors") {
       const dot = document.createElement("i");
       dot.className = "chip-dot";
       dot.style.backgroundColor = normalizeHex(item) || item;
