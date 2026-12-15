@@ -65,11 +65,33 @@ function hslToHex(h, s, l) {
   return `#${to180(channel(hue + 1 / 3))}${to180(channel(hue))}${to180(channel(hue - 1 / 3))}`.toUpperCase();
 }
 
-/* "#fff", "rgb(192, 139, 92)", "hsl(30, 50%, 55%)" → "#C08B5C" */
+/* colour temperature: black-body approximation, 2000K amber → 10000K blue */
+function kelvinToHex(kelvin) {
+  const temp = Math.min(40000, Math.max(1000, Number(kelvin) || 6500)) / 100;
+  const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+  let r;
+  let g;
+  let b;
+  if (temp <= 66) {
+    r = 255;
+    g = 99.4708025861 * Math.log(temp) - 161.1195681661;
+    b = temp <= 19 ? 0 : 138.5177312231 * Math.log(temp - 10) - 305.0447927307;
+  } else {
+    r = 329.698727446 * (temp - 60) ** -0.1332047592;
+    g = 288.1221695283 * (temp - 60) ** -0.0755148492;
+    b = 255;
+  }
+  return `#${[r, g, b].map((v) => clamp(v).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+}
+
+/* "#fff", "rgb(192, 139, 92)", "hsl(30, 50%, 55%)", "5600K" → "#C08B5C" */
 function parseColorValue(value) {
   const raw = String(value || "").trim();
   const hex = normalizeHex(raw);
   if (hex) return hex;
+
+  const kelvin = raw.match(/^(\d{4,5})\s*k$/i);
+  if (kelvin) return kelvinToHex(Number(kelvin[1]));
 
   const rgb = raw.match(/^rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})/i);
   if (rgb) {
@@ -259,7 +281,9 @@ const I18N = {
     "tags.newPlaceholder": "New value",
     "tags.levelsHint": "Pick a level, then type what it applies to: the tag keeps both.",
     "tags.levelPlaceholder": "what this level applies to…",
-    "tags.colorTip": "Pick a colour (or type #hex, rgb(...) or hsl(...))",
+    "tags.colorTip": "Pick a colour: temperature, palette, or type #hex, rgb(...), hsl(...), 5600K",
+    "tags.temperature": "Colour temperature",
+    "tags.pickPalette": "Colour wheel…",
     "msg.tagAdded": "Value tag added.",
     "msg.tagSaved": "Tag updated.",
     "msg.tagDeleted": "Tag removed.",
@@ -550,7 +574,9 @@ const I18N = {
     "tags.newPlaceholder": "Giá trị mới",
     "tags.levelsHint": "Chọn mức, rồi nhập tính chất: thẻ tạo ra giữ cả hai.",
     "tags.levelPlaceholder": "mức này áp cho tính chất nào…",
-    "tags.colorTip": "Chọn màu (hoặc gõ #hex, rgb(...) hay hsl(...))",
+    "tags.colorTip": "Chọn màu: nhiệt độ màu, bảng màu, hoặc gõ #hex, rgb(...), hsl(...), 5600K",
+    "tags.temperature": "Nhiệt độ màu",
+    "tags.pickPalette": "Bảng màu…",
     "msg.tagAdded": "Đã thêm tag giá trị.",
     "msg.tagSaved": "Đã cập nhật tag.",
     "msg.tagDeleted": "Đã xoá tag.",
@@ -861,7 +887,7 @@ function cacheElements() {
     "addShotBtn", "resetBtn", "importInput", "importBtn", "yamlBtn", "yamlCaret", "yamlMenu",
     "jsonBtn", "jsonCaret", "jsonMenu",
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
-    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagColorPicker",
+    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempAdd", "tagTempNative",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
     "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn", "weightLevels",
@@ -1305,9 +1331,33 @@ function bindTagPanel() {
   el.tagAddBtn.addEventListener("click", commit);
 
   if (el.tagColorBtn && el.tagColorPicker) {
+    const syncTemp = () => {
+      const k = Number(el.tagTempRange.value);
+      const hex = kelvinToHex(k);
+      el.tagTempLabel.textContent = `${k}K`;
+      el.tagTempDot.style.backgroundColor = hex;
+      return hex;
+    };
+
     el.tagColorBtn.addEventListener("click", () => {
       const target = activeShot() ? resolveTarget(activeShot()) : null;
       if (!target || target.locked) return;
+      el.tagTempPick.classList.toggle("is-hidden");
+      if (!el.tagTempPick.classList.contains("is-hidden")) syncTemp();
+    });
+
+    el.tagTempRange.addEventListener("input", syncTemp);
+
+    el.tagTempAdd.addEventListener("click", () => {
+      if (!guardEdit()) return;
+      const hex = syncTemp();
+      el.tagNewInput.value = hex;
+      commit();
+      el.tagTempPick.classList.add("is-hidden");
+    });
+
+    el.tagTempNative.addEventListener("click", () => {
+      el.tagTempPick.classList.add("is-hidden");
       el.tagColorPicker.value = normalizeHex(el.tagNewInput.value.trim()) || "#c08b5c";
       el.tagColorPicker.click();
     });

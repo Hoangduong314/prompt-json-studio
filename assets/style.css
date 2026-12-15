@@ -1121,3 +1121,18 @@ body[data-role="user"] .doc-act--fields { display: none; }
 .frame-main { grid-column: 2; grid-row: 1; }
 .frame-actions { grid-column: 2; grid-row: 2; justify-self: end; gap: 4px; }
 .frame-name { font-size: 14px; line-height: 1.3; }
+
+/* ── colour temperature picker under the tag input ────── */
+.temp-pick {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.temp-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.temp-label { font-size: 12px; color: var(--text-faint); }
+.temp-value { font-size: 12px; color: var(--amber); margin-left: auto; }
+.temp-range { width: 100%; accent-color: var(--amber); }
+.temp-actions { display: flex; gap: 6px; margin-top: 8px; }
+.temp-actions .btn { flex: 1 1 auto; }
