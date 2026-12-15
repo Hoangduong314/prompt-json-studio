@@ -357,6 +357,10 @@ const I18N = {
     "fields.title": "Section fields",
     "fields.note": "Add, rename or remove the keys of this section. Applies to every shot.",
     "fields.addRow": "Add field",
+    "fields.moveUp": "Move up",
+    "fields.moveDown": "Move down",
+    "fields.dragTip": "Drag to reorder",
+    "fields.reorderHint": "The order of the rows is the order of the fields: use ▲▼ or drag with ⋮⋮.",
     "fields.openTip": "Edit the fields of this section",
     "fields.namePh": "Display name",
     "fields.typeText": "Text",
@@ -656,6 +660,10 @@ const I18N = {
     "fields.title": "Các trường của mục",
     "fields.note": "Thêm, đổi tên hoặc bỏ các khoá của mục này. Áp dụng cho mọi shot.",
     "fields.addRow": "Thêm trường",
+    "fields.moveUp": "Đưa lên",
+    "fields.moveDown": "Đưa xuống",
+    "fields.dragTip": "Kéo để đổi vị trí",
+    "fields.reorderHint": "Thứ tự các dòng là thứ tự các trường: dùng ▲▼ hoặc kéo bằng ⋮⋮.",
     "fields.openTip": "Sửa các trường của mục này",
     "fields.namePh": "Tên hiển thị",
     "fields.typeText": "Chữ",
@@ -1094,6 +1102,13 @@ function openFieldEditor(section) {
   }
 }
 
+function moveWrap(up, down) {
+  const wrap = document.createElement("div");
+  wrap.className = "field-moves";
+  wrap.append(up, down);
+  return wrap;
+}
+
 function fieldEditorRow(entry = { key: "", name: "", type: "text" }) {
   const row = document.createElement("div");
   row.className = "field-row";
@@ -1123,6 +1138,68 @@ function fieldEditorRow(entry = { key: "", name: "", type: "text" }) {
   });
   typeSelect.value = entry.type || "text";
 
+  /* the order of the rows is the order of the fields: ▲▼ buttons and drag both move a row */
+  const move = (delta) => {
+    const rows = [...el.fieldRows.querySelectorAll(".field-row")];
+    const at = rows.indexOf(row);
+    const to = at + delta;
+    if (to < 0 || to >= rows.length) return;
+    if (delta < 0) el.fieldRows.insertBefore(row, rows[to]);
+    else el.fieldRows.insertBefore(row, rows[to].nextSibling);
+  };
+
+  const up = document.createElement("button");
+  up.type = "button";
+  up.className = "btn btn--sm field-move field-move--up";
+  up.textContent = "▲";
+  up.title = t("fields.moveUp");
+  up.setAttribute("aria-label", t("fields.moveUp"));
+  up.addEventListener("click", () => move(-1));
+
+  const down = document.createElement("button");
+  down.type = "button";
+  down.className = "btn btn--sm field-move field-move--down";
+  down.textContent = "▼";
+  down.title = t("fields.moveDown");
+  down.setAttribute("aria-label", t("fields.moveDown"));
+  down.addEventListener("click", () => move(1));
+
+  const grip = document.createElement("span");
+  grip.className = "field-grip";
+  grip.textContent = "⋮⋮";
+  grip.title = t("fields.dragTip");
+  grip.setAttribute("aria-hidden", "true");
+  grip.draggable = true;
+  row.addEventListener("dragstart", (event) => {
+    if (!event.target.closest || !event.target.closest(".field-grip")) return;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", "field");
+    row.classList.add("is-dragging");
+  });
+  row.addEventListener("dragend", () => {
+    row.classList.remove("is-dragging");
+    el.fieldRows.querySelectorAll(".is-drop-before, .is-drop-after").forEach((n) => n.classList.remove("is-drop-before", "is-drop-after"));
+  });
+  row.addEventListener("dragover", (event) => {
+    if (!el.fieldRows.querySelector(".field-row.is-dragging")) return;
+    if (row.classList.contains("is-dragging")) return;
+    event.preventDefault();
+    const box = row.getBoundingClientRect();
+    const after = event.clientY > box.top + box.height / 2;
+    row.classList.toggle("is-drop-after", after);
+    row.classList.toggle("is-drop-before", !after);
+  });
+  row.addEventListener("dragleave", () => row.classList.remove("is-drop-before", "is-drop-after"));
+  row.addEventListener("drop", (event) => {
+    event.preventDefault();
+    const dragged = el.fieldRows.querySelector(".field-row.is-dragging");
+    if (!dragged || dragged === row) return;
+    const box = row.getBoundingClientRect();
+    const after = event.clientY > box.top + box.height / 2;
+    el.fieldRows.insertBefore(dragged, after ? row.nextSibling : row);
+    row.classList.remove("is-drop-before", "is-drop-after");
+  });
+
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "btn btn--sm btn--danger field-remove";
@@ -1133,7 +1210,7 @@ function fieldEditorRow(entry = { key: "", name: "", type: "text" }) {
     row.remove();
   });
 
-  row.append(keyInput, nameInput, typeSelect, remove);
+  row.append(grip, keyInput, nameInput, typeSelect, moveWrap(up, down), remove);
   return row;
 }
 
