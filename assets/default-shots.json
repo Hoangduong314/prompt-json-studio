@@ -8,17 +8,16 @@
           "category": "",
           "building_type": "",
           "design_style": "",
+          "art_style": "",
           "materials_and_textures": [],
           "detail_level": "",
           "mood": "",
-          "special_notes": [],
-          "art_style": ""
+          "special_notes": []
         },
         "subjects": {
           "subject": "",
-          "outfit": "",
-          "expression": "",
-          "pose_and_action": ""
+          "foreground_1": "",
+          "background_1": ""
         },
         "environment": {
           "location": "",
@@ -39,9 +38,7 @@
         },
         "lighting": {
           "light_source": "",
-          "direction": "",
-          "color_palette": [],
-          "color_grading": ""
+          "direction": ""
         },
         "post_processing": {
           "atmosphere": [],
@@ -51,11 +48,11 @@
           "vignetting": []
         },
         "inpaint": {
-          "keep_unchanged": [],
           "remove": "",
           "add": "",
           "replace": "",
-          "edit": ""
+          "edit": "",
+          "keep_unchanged": []
         },
         "other": {
           "text_in_image": "",
@@ -88,26 +85,26 @@
       "data": {
         "general": {
           "category": "architecture",
-          "building_type": "residential",
-          "design_style": "tropical modernism",
+          "building_type": "factory",
+          "design_style": "industrial",
+          "art_style": "",
           "materials_and_textures": [
-            "linen weave",
-            "warm oak grain",
-            "rough lime plaster"
+            "Bê tông",
+            "Kính",
+            "Gỗ",
+            "Thép"
           ],
-          "detail_level": "chi tiết cao, da và vải rõ thớ",
-          "mood": "yên tĩnh, hoài niệm, ấm áp",
-          "special_notes": [],
-          "art_style": ""
+          "detail_level": "",
+          "mood": "Công nghệ",
+          "special_notes": []
         },
         "subjects": {
           "subject": "nữ, 25 tuổi, tóc dài đen",
-          "outfit": "sơ mi linen trắng, quần ống rộng màu be",
-          "expression": "mắt nhìn xa, môi hơi mỉm",
-          "pose_and_action": "đứng nghiêng ba phần tư, vai thả lỏng, một tay chạm nhẹ lên lá."
+          "foreground_1": "",
+          "background_1": ""
         },
         "environment": {
-          "location": "khu vườn nhiệt đới ven phố",
+          "location": "",
           "weather": "trời quang, gió nhẹ",
           "time_of_day": "giờ vàng, khoảng 17h30",
           "entourage": [
@@ -127,16 +124,8 @@
           "depth_of_field": "nông, hậu cảnh xoá mềm"
         },
         "lighting": {
-          "light_source": "nắng chiều tự nhiên",
-          "direction": "sáng xiên từ phải, ngược nhẹ",
-          "color_palette": [
-            "#F4E3C8",
-            "#C08B5C",
-            "#3D5A40",
-            "#E8DDD0",
-            "#2B2B2B"
-          ],
-          "color_grading": "warm Kodak Portra 400 film tones"
+          "light_source": "neon sign",
+          "direction": ""
         },
         "post_processing": {
           "atmosphere": [],
@@ -146,11 +135,11 @@
           "vignetting": []
         },
         "inpaint": {
-          "keep_unchanged": [],
           "remove": "",
           "add": "",
           "replace": "",
-          "edit": ""
+          "edit": "",
+          "keep_unchanged": []
         },
         "other": {
           "text_in_image": "",
@@ -158,7 +147,7 @@
           "notes": ""
         },
         "meta": {
-          "name": "Chân dung giờ vàng"
+          "name": "Nhà máy_Góc cao"
         }
       },
       "enabled": {
@@ -185,6 +174,7 @@
           "category": "architecture",
           "building_type": "office building",
           "design_style": "minimalist, brutalist",
+          "art_style": "",
           "materials_and_textures": [
             "exposed board-formed concrete",
             "matte powder-coated steel",
@@ -192,14 +182,12 @@
           ],
           "detail_level": "vi bề mặt đá và vữa",
           "mood": "hiện đại, sạch, sang trọng",
-          "special_notes": [],
-          "art_style": ""
+          "special_notes": []
         },
         "subjects": {
           "subject": "biệt thự 3 tầng khối hộp",
-          "outfit": "tường trắng, khung kim loại đen, vách kính lớn",
-          "expression": "",
-          "pose_and_action": "công trình chiếm trung tâm khung hình, đứng yên, không có chuyển động."
+          "foreground_1": "",
+          "background_1": ""
         },
         "environment": {
           "location": "khu phố nhiệt đới",
@@ -223,15 +211,7 @@
         },
         "lighting": {
           "light_source": "ánh sáng ban ngày tự nhiên",
-          "direction": "sáng bên, khối kiến trúc nổi rõ",
-          "color_palette": [
-            "#F8F9FA",
-            "#E9ECEF",
-            "#1F2124",
-            "#3D6B4F",
-            "#A0C4D8"
-          ],
-          "color_grading": "muted earthy tones, high-contrast desaturated"
+          "direction": "sáng bên, khối kiến trúc nổi rõ"
         },
         "post_processing": {
           "atmosphere": [],
@@ -241,11 +221,11 @@
           "vignetting": []
         },
         "inpaint": {
-          "keep_unchanged": [],
           "remove": "",
           "add": "",
           "replace": "",
-          "edit": ""
+          "edit": "",
+          "keep_unchanged": []
         },
         "other": {
           "text_in_image": "",
@@ -435,18 +415,6 @@
             "key": "direction",
             "name": "Hướng sáng",
             "type": "text"
-          },
-          {
-            "key": "color_palette",
-            "name": "Tông màu chủ đạo",
-            "type": "colors",
-            "span": true
-          },
-          {
-            "key": "color_grading",
-            "name": "Xử lý màu hậu kỳ",
-            "type": "text",
-            "span": true
           }
         ]
       },
