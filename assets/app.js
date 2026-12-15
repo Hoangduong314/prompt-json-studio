@@ -854,14 +854,14 @@ const I18N = {
   }
 };
 
-const state = { shots: [], activeId: null, tab: "subjects", secTab: null, field: null, subjectIndex: 0, collapsed: {}, lang: "en", search: "" };
+const state = { shots: [], activeId: null, tab: "subjects", secTab: null, field: null, subjectIndex: 0, collapsed: {}, lang: "vi", search: "" };
 const el = {};
 const LOCK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const LOCK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg>';
 
 
 function t(key) {
-  const dict = I18N[state.lang] || I18N.en;
+  const dict = I18N.vi || I18N.en;
   return dict[key] ?? I18N.en[key] ?? key;
 }
 
@@ -889,7 +889,7 @@ function cacheElements() {
     "addShotBtn", "resetBtn", "importInput", "importBtn", "yamlBtn", "yamlCaret", "yamlMenu",
     "jsonBtn", "jsonCaret", "jsonMenu",
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
-    "tagList", "tagTarget", "tagHint", "tagAdd", "tagLevelSelect", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagWheelBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempHex", "tagTempAdd",
+    "tagList", "tagTarget", "tagHint", "tagAdd", "tagLevelSelect", "tagNewInput", "tagSuggest", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagWheelBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempHex", "tagTempAdd",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
     "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn",
@@ -1349,7 +1349,54 @@ function bindTagPanel() {
     persist(t("msg.tagAdded"));
   };
 
-  el.tagAddBtn.addEventListener("click", commit);
+  el.tagAddBtn.addEventListener("click", () => {
+    hideSuggest();
+    commit();
+  });
+
+  /* typing suggests the tags already known for this key (library + values in the shot) */
+  function hideSuggest() {
+    if (!el.tagSuggest) return;
+    el.tagSuggest.classList.add("is-hidden");
+    el.tagSuggest.innerHTML = "";
+  }
+
+  const showSuggest = () => {
+    if (!el.tagSuggest) return;
+    const shot = activeShot();
+    const target = shot ? resolveTarget(shot) : null;
+    const q = el.tagNewInput.value.trim().toLowerCase();
+    if (!target || !q) return hideSuggest();
+
+    const pool = new Set(tagsFor(target.key).map((tg) => tg.text));
+    const current = target.get();
+    (Array.isArray(current) ? current : [current]).forEach((v) => {
+      if (typeof v === "string" && v) pool.add(v);
+    });
+
+    const hits = [...pool].filter((v) => v.toLowerCase().includes(q) && v.toLowerCase() !== q).slice(0, 8);
+    el.tagSuggest.innerHTML = "";
+    if (!hits.length) return el.tagSuggest.classList.add("is-hidden");
+
+    hits.forEach((text) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "tag-suggest-item";
+      item.textContent = text;
+      item.addEventListener("mousedown", (event) => {
+        event.preventDefault(); // keep the caret in the input
+        el.tagNewInput.value = text;
+        hideSuggest();
+        el.tagNewInput.focus();
+      });
+      el.tagSuggest.appendChild(item);
+    });
+    el.tagSuggest.classList.remove("is-hidden");
+  };
+
+  el.tagNewInput.addEventListener("input", showSuggest);
+  el.tagNewInput.addEventListener("focus", showSuggest);
+  el.tagNewInput.addEventListener("blur", () => setTimeout(hideSuggest, 120));
 
   if (el.tagColorBtn && el.tagColorPicker) {
     /* the slider track wears the temperature scale itself */
@@ -1413,7 +1460,11 @@ function bindTagPanel() {
     });
   }
   el.tagNewInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") commit();
+    if (event.key === "Enter") {
+      hideSuggest();
+      commit();
+    }
+    if (event.key === "Escape") hideSuggest();
   });
 
   /* admin can drop the edits and fall back to the built-in list for this key */
@@ -1956,6 +2007,11 @@ function renderTags() {
 
   if (tags.length) el.tagList.appendChild(group);
 
+  if (el.tagSuggest) {
+    el.tagSuggest.classList.add("is-hidden");
+    el.tagSuggest.innerHTML = "";
+  }
+
   /* colour wheel is the default; the temperature box only opens on demand */
   if (el.tagTempPick) el.tagTempPick.classList.add("is-hidden");
   fillLevelSelect();
@@ -2101,13 +2157,16 @@ function applyI18n() {
   document.querySelectorAll("[data-i18n-ph]").forEach((node) => {
     node.placeholder = t(node.dataset.i18nPh);
   });
-  el.langSwitch.querySelectorAll(".seg-btn").forEach((b) => {
-    b.classList.toggle("is-active", b.dataset.lang === state.lang);
-    b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang));
-  });
+  if (el.langSwitch) {
+    el.langSwitch.querySelectorAll(".seg-btn").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.lang === state.lang);
+      b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang));
+    });
+  }
 }
 
 function bindLangSwitch() {
+  if (!el.langSwitch) return;
   el.langSwitch.querySelectorAll(".seg-btn").forEach((button) => {
     button.addEventListener("click", () => {
       state.lang = button.dataset.lang === "vi" ? "vi" : "en";
@@ -2510,7 +2569,7 @@ function loadState() {
     state.secTab = saved.secTab || null;
     state.field = saved.field || null;
     state.collapsed = saved.collapsed && typeof saved.collapsed === "object" ? saved.collapsed : {};
-    state.lang = saved.lang === "vi" ? "vi" : "en";
+    state.lang = "vi"; // one language only
     state.restored = true;
   } else {
     try {

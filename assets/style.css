@@ -1189,3 +1189,36 @@ body[data-role="user"] .doc-act--fields { display: none; }
   margin-bottom: 6px;
 }
 #tagNewInput { flex: 1 1 140px; min-width: 0; }
+
+/* tag suggestions while typing */
+.tag-suggest {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 4px;
+  max-height: 168px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.tag-suggest-item {
+  text-align: left;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tag-suggest-item:hover { background: var(--surface-2); color: var(--text); }
+
+/* the Vietnamese column title needs the width: its buttons drop to a second line */
+.nav .col-head { flex-wrap: wrap; row-gap: 6px; }
+.nav .col-head h2 { white-space: nowrap; }

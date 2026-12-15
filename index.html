@@ -39,10 +39,6 @@
           <button class="btn btn--role" id="roleBtn" type="button" data-i18n-title="role.tip">
             <span id="roleLabel" data-i18n="role.signIn">Admin</span>
           </button>
-          <div class="seg seg--lang" id="langSwitch" role="group" aria-label="Language">
-            <button class="seg-btn" data-lang="en" type="button">EN</button>
-            <button class="seg-btn" data-lang="vi" type="button">VI</button>
-          </div>
           <div class="drop" id="yamlDrop">
             <button class="btn drop-main" id="yamlBtn" type="button" data-i18n-title="btn.preview.title">
               <span data-i18n="btn.yaml">YAML</span>
@@ -117,7 +113,8 @@
             <div class="tag-list" id="tagList"></div>
             <div class="tag-add is-hidden" id="tagAdd">
               <select class="input level-select" id="tagLevelSelect" aria-label="Level"></select>
-              <input class="input" id="tagNewInput" type="text" placeholder="New value" data-i18n-ph="tags.newPlaceholder" />
+              <input class="input" id="tagNewInput" type="text" placeholder="New value" data-i18n-ph="tags.newPlaceholder" autocomplete="off" />
+              <div class="tag-suggest is-hidden" id="tagSuggest"></div>
               <button class="btn btn--sm" id="tagAddBtn" type="button" data-i18n="btn.add">Add</button>
               <button class="btn btn--sm btn--icon" id="tagWheelBtn" type="button" data-i18n-title="tags.wheelTip" aria-label="Colour wheel">🎨</button>
               <button class="btn btn--sm btn--icon" id="tagColorBtn" type="button" data-i18n-title="tags.colorTip" aria-label="Colour temperature">◐</button>
