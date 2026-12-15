@@ -1,5 +1,5 @@
 {
-  "rev": 8,
+  "rev": 9,
   "shots": [
     {
       "id": "s179723438507453283",
@@ -11,7 +11,8 @@
           "materials_and_textures": [],
           "detail_level": "",
           "mood": "",
-          "special_notes": []
+          "special_notes": [],
+          "art_style": ""
         },
         "subjects": {
           "subject": "",
@@ -50,19 +51,11 @@
           "vignetting": []
         },
         "inpaint": {
-          "action": "",
-          "enabled": "",
-          "target": "",
-          "location": "",
-          "value": "",
-          "attribute": "",
-          "details": "",
-          "infill": "",
-          "reference": "",
-          "lighting": "",
-          "perspective_and_depth": "",
-          "realism": "",
-          "keep_unchanged": []
+          "keep_unchanged": [],
+          "remove": "",
+          "add": "",
+          "replace": "",
+          "edit": ""
         },
         "other": {
           "text_in_image": "",
@@ -104,7 +97,8 @@
           ],
           "detail_level": "chi tiết cao, da và vải rõ thớ",
           "mood": "yên tĩnh, hoài niệm, ấm áp",
-          "special_notes": []
+          "special_notes": [],
+          "art_style": ""
         },
         "subjects": {
           "subject": "nữ, 25 tuổi, tóc dài đen",
@@ -152,19 +146,11 @@
           "vignetting": []
         },
         "inpaint": {
-          "action": "",
-          "enabled": "",
-          "target": "",
-          "location": "",
-          "value": "",
-          "attribute": "",
-          "details": "",
-          "infill": "",
-          "reference": "",
-          "lighting": "",
-          "perspective_and_depth": "",
-          "realism": "",
-          "keep_unchanged": []
+          "keep_unchanged": [],
+          "remove": "",
+          "add": "",
+          "replace": "",
+          "edit": ""
         },
         "other": {
           "text_in_image": "",
@@ -206,7 +192,8 @@
           ],
           "detail_level": "vi bề mặt đá và vữa",
           "mood": "hiện đại, sạch, sang trọng",
-          "special_notes": []
+          "special_notes": [],
+          "art_style": ""
         },
         "subjects": {
           "subject": "biệt thự 3 tầng khối hộp",
@@ -254,19 +241,11 @@
           "vignetting": []
         },
         "inpaint": {
-          "action": "",
-          "enabled": "",
-          "target": "",
-          "location": "",
-          "value": "",
-          "attribute": "",
-          "details": "",
-          "infill": "",
-          "reference": "",
-          "lighting": "",
-          "perspective_and_depth": "",
-          "realism": "",
-          "keep_unchanged": []
+          "keep_unchanged": [],
+          "remove": "",
+          "add": "",
+          "replace": "",
+          "edit": ""
         },
         "other": {
           "text_in_image": "",
@@ -317,6 +296,11 @@
             "type": "text"
           },
           {
+            "key": "art_style",
+            "name": "Phong cách nghệ thuật",
+            "type": "text"
+          },
+          {
             "key": "materials_and_textures",
             "name": "Chất liệu bề mặt",
             "type": "list",
@@ -325,8 +309,7 @@
           {
             "key": "detail_level",
             "name": "Xử lý chi tiết",
-            "type": "text",
-            "span": true
+            "type": "text"
           },
           {
             "key": "mood",
@@ -350,21 +333,14 @@
             "type": "text"
           },
           {
-            "key": "outfit",
-            "name": "Trang phục",
+            "key": "foreground_1",
+            "name": "Tiền cảnh",
             "type": "text"
           },
           {
-            "key": "expression",
-            "name": "Biểu cảm",
+            "key": "background_1",
+            "name": "Hậu cảnh",
             "type": "text"
-          },
-          {
-            "key": "pose_and_action",
-            "name": "Tư thế & hành động",
-            "type": "textarea",
-            "rows": 2,
-            "span": true
           }
         ]
       },
@@ -513,76 +489,24 @@
         "id": "inpaint",
         "fields": [
           {
-            "key": "action",
-            "name": "Thao tác",
+            "key": "remove",
+            "name": "Loại bỏ",
             "type": "text"
           },
           {
-            "key": "enabled",
-            "name": "Bật",
+            "key": "add",
+            "name": "Thêm mới",
             "type": "text"
           },
           {
-            "key": "target",
-            "name": "Đối tượng",
-            "type": "text",
-            "span": true
-          },
-          {
-            "key": "location",
-            "name": "Vị trí",
+            "key": "replace",
+            "name": "Thay thế",
             "type": "text"
           },
           {
-            "key": "value",
-            "name": "Giá trị",
-            "type": "text",
-            "span": true
-          },
-          {
-            "key": "attribute",
-            "name": "Thuộc tính",
+            "key": "edit",
+            "name": "Chỉnh sửa",
             "type": "text"
-          },
-          {
-            "key": "details",
-            "name": "Chi tiết",
-            "type": "textarea",
-            "rows": 2,
-            "span": true
-          },
-          {
-            "key": "infill",
-            "name": "Lấp chỗ trống",
-            "type": "textarea",
-            "rows": 2,
-            "span": true
-          },
-          {
-            "key": "reference",
-            "name": "Ảnh tham chiếu",
-            "type": "text"
-          },
-          {
-            "key": "lighting",
-            "name": "Ánh sáng",
-            "type": "textarea",
-            "rows": 2,
-            "span": true
-          },
-          {
-            "key": "perspective_and_depth",
-            "name": "Phối cảnh & độ sâu",
-            "type": "textarea",
-            "rows": 2,
-            "span": true
-          },
-          {
-            "key": "realism",
-            "name": "Chân thực",
-            "type": "textarea",
-            "rows": 2,
-            "span": true
           },
           {
             "key": "keep_unchanged",
@@ -619,5 +543,5 @@
     ]
   },
   "tags": {},
-  "instruction": ""
+  "instruction": "Chỉnh sửa prompt chi tiết theo cấu trúc yaml theo nội dung bức ảnh sau:"
 }
