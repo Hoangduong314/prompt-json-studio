@@ -281,9 +281,9 @@ const I18N = {
     "tags.newPlaceholder": "New value",
     "tags.levelsHint": "Pick a level, then type what it applies to: the tag keeps both.",
     "tags.levelPlaceholder": "what this level applies to…",
-    "tags.colorTip": "Pick a colour: temperature, palette, or type #hex, rgb(...), hsl(...), 5600K",
+    "tags.colorTip": "Colour temperature (2000-10000K)",
+    "tags.wheelTip": "Colour wheel (or type #hex, rgb(...), hsl(...))",
     "tags.temperature": "Colour temperature",
-    "tags.pickPalette": "Colour wheel…",
     "msg.tagAdded": "Value tag added.",
     "msg.tagSaved": "Tag updated.",
     "msg.tagDeleted": "Tag removed.",
@@ -574,9 +574,9 @@ const I18N = {
     "tags.newPlaceholder": "Giá trị mới",
     "tags.levelsHint": "Chọn mức, rồi nhập tính chất: thẻ tạo ra giữ cả hai.",
     "tags.levelPlaceholder": "mức này áp cho tính chất nào…",
-    "tags.colorTip": "Chọn màu: nhiệt độ màu, bảng màu, hoặc gõ #hex, rgb(...), hsl(...), 5600K",
+    "tags.colorTip": "Nhiệt độ màu (2000-10000K)",
+    "tags.wheelTip": "Bảng màu (hoặc gõ #hex, rgb(...), hsl(...))",
     "tags.temperature": "Nhiệt độ màu",
-    "tags.pickPalette": "Bảng màu…",
     "msg.tagAdded": "Đã thêm tag giá trị.",
     "msg.tagSaved": "Đã cập nhật tag.",
     "msg.tagDeleted": "Đã xoá tag.",
@@ -887,7 +887,7 @@ function cacheElements() {
     "addShotBtn", "resetBtn", "importInput", "importBtn", "yamlBtn", "yamlCaret", "yamlMenu",
     "jsonBtn", "jsonCaret", "jsonMenu",
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
-    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempHex", "tagTempAdd", "tagTempNative",
+    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagWheelBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempHex", "tagTempAdd",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
     "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn", "weightLevels",
@@ -1371,11 +1371,16 @@ function bindTagPanel() {
       el.tagTempPick.classList.add("is-hidden");
     });
 
-    el.tagTempNative.addEventListener("click", () => {
-      el.tagTempPick.classList.add("is-hidden");
-      el.tagColorPicker.value = normalizeHex(el.tagNewInput.value.trim()) || "#c08b5c";
-      el.tagColorPicker.click();
-    });
+    /* the colour wheel lives in its own button, separate from the temperature box */
+    if (el.tagWheelBtn) {
+      el.tagWheelBtn.addEventListener("click", () => {
+        const target = activeShot() ? resolveTarget(activeShot()) : null;
+        if (!target || target.locked) return;
+        el.tagTempPick.classList.add("is-hidden");
+        el.tagColorPicker.value = normalizeHex(el.tagNewInput.value.trim()) || "#c08b5c";
+        el.tagColorPicker.click();
+      });
+    }
     el.tagColorPicker.addEventListener("input", () => {
       el.tagColorPicker.dataset.touched = "1";
     });
@@ -1933,6 +1938,9 @@ function renderTags() {
   });
 
   if (tags.length) el.tagList.appendChild(group);
+
+  /* colour wheel is the default; the temperature box only opens on demand */
+  if (el.tagTempPick) el.tagTempPick.classList.add("is-hidden");
 
   /* the ladder sits under the shared input of every field */
   el.weightLevels.innerHTML = "";
