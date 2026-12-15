@@ -1,5 +1,5 @@
 {
-  "rev": 7,
+  "rev": 8,
   "shots": [
     {
       "id": "s179723438507453283",
@@ -8,9 +8,6 @@
           "category": "",
           "building_type": "",
           "design_style": "",
-          "art_movement": "",
-          "reference_style": "",
-          "artist_reference": "",
           "materials_and_textures": [],
           "detail_level": "",
           "mood": "",
@@ -100,9 +97,6 @@
           "category": "architecture",
           "building_type": "residential",
           "design_style": "tropical modernism",
-          "art_movement": "tropical modernism, quiet editorial photography",
-          "reference_style": "biên tập tạp chí Kinfolk",
-          "artist_reference": "",
           "materials_and_textures": [
             "linen weave",
             "warm oak grain",
@@ -205,9 +199,6 @@
           "category": "architecture",
           "building_type": "office building",
           "design_style": "minimalist, brutalist",
-          "art_movement": "minimalist tropical modernism",
-          "reference_style": "nhiếp ảnh kiến trúc biên tập",
-          "artist_reference": "",
           "materials_and_textures": [
             "exposed board-formed concrete",
             "matte powder-coated steel",
@@ -305,7 +296,7 @@
     }
   ],
   "schema": {
-    "version": 5,
+    "version": 6,
     "sections": [
       {
         "id": "general",
@@ -324,22 +315,6 @@
             "key": "design_style",
             "name": "Phong cách",
             "type": "text"
-          },
-          {
-            "key": "art_movement",
-            "name": "Trường phái nghệ thuật",
-            "type": "text"
-          },
-          {
-            "key": "reference_style",
-            "name": "Phong cách tham chiếu",
-            "type": "text"
-          },
-          {
-            "key": "artist_reference",
-            "name": "Hoạ sĩ tham chiếu",
-            "type": "text",
-            "span": true
           },
           {
             "key": "materials_and_textures",

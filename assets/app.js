@@ -135,9 +135,6 @@ const SCHEMA = [
       { key: "category", type: "text", label: "general.category", ph: "general.category.ph" },
       { key: "building_type", type: "text", label: "general.buildingType", ph: "general.buildingType.ph" },
       { key: "design_style", type: "text", label: "general.designStyle", ph: "general.designStyle.ph" },
-      { key: "art_movement", type: "text", label: "general.artMovement", ph: "general.artMovement.ph" },
-      { key: "reference_style", type: "text", label: "general.referenceStyle", ph: "general.referenceStyle.ph" },
-      { key: "artist_reference", type: "text", span: true, label: "general.artistReference", ph: "general.artistReference.ph" },
       { key: "materials_and_textures", type: "list", span: true, label: "general.materials", ph: "general.materials.ph" },
       { key: "detail_level", type: "text", span: true, label: "general.detailLevel", ph: "general.detailLevel.ph" },
       { key: "mood", type: "text", label: "general.mood", ph: "general.mood.ph" },
@@ -258,9 +255,6 @@ const PRESERVE_FIELD = {
   "lighting.color_palette": ["preserve original colour palette"],
   "lighting.color_grading": ["preserve original colour grading"],
   "general.materials_and_textures": ["preserve original materials and textures"],
-  "general.art_movement": ["preserve original art movement"],
-  "general.reference_style": ["preserve original reference style"],
-  "general.artist_reference": ["preserve original artist reference"],
   "general.detail_level": ["preserve original detail level"],
   "other.text_in_image": ["preserve original text in image"],
   other: ["preserve original reference notes"]
@@ -1017,9 +1011,6 @@ const TAG_LIBRARY = {
     "soft pastel haze",
     "rich contrast, deep shadows"
   ],
-  "general.art_movement": ["minimalist tropical modernism", "brutalism", "art nouveau", "bauhaus", "japandi", "industrial"],
-  "general.reference_style": ["ArchDaily editorial", "Kinfolk magazine", "architectural digest", "cinematic still", "documentary photo"],
-  "general.artist_reference": ["in the style of Tadao Ando", "in the style of Peter Zumthor", "in the style of Gregory Crewdson"],
   "general.materials_and_textures": [
     "exposed board-formed concrete",
     "warm oak grain",
@@ -1524,7 +1515,7 @@ const DEFAULT_SECTIONS = JSON.parse(JSON.stringify(SCHEMA));
 
 const SCHEMA_KEY = "prompt-json-studio-schema-v1";
 /* bump when a built-in section is added, so existing saved layouts pick it up once */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const BUILTIN_ON_UPGRADE = ["inpaint", "post_processing"];
 /* fields added to a built-in section after a layout was saved */
 const FIELD_ON_UPGRADE = { general: ["special_notes"] };
@@ -1624,6 +1615,12 @@ function applySchemaOverrides() {
     /* a layout saved by an older build lacks the newer built-in tabs */
     if ((map.version || 1) < SCHEMA_VERSION) {
       /* the Style section folded into General; its slot becomes Post-processing */
+      /* three general fields retired: art movement, reference style, artist reference */
+      const retired = ["art_movement", "reference_style", "artist_reference"];
+      next.forEach((sec) => {
+        if (sec.id === "general") sec.fields = sec.fields.filter((f) => !retired.includes(f.key));
+      });
+
       const styleSec = next.find((s) => s.id === "style");
       if (styleSec) {
         const gen = next.find((s) => s.id === "general");
@@ -3921,11 +3918,8 @@ function defaultShots() {
   d1.lighting.light_source = "nắng chiều tự nhiên";
   d1.lighting.direction = "sáng xiên từ phải, ngược nhẹ";
   d1.lighting.color_palette = ["#F4E3C8", "#C08B5C", "#3D5A40", "#E8DDD0", "#2B2B2B"];
-  d1.general.art_movement = "tropical modernism, quiet editorial photography";
   d1.general.materials_and_textures = ["linen weave", "warm oak grain", "rough lime plaster"];
   d1.lighting.color_grading = "warm Kodak Portra 400 film tones";
-  d1.general.reference_style = "biên tập tạp chí Kinfolk";
-  d1.general.artist_reference = "";
   d1.general.detail_level = "chi tiết cao, da và vải rõ thớ";
   d1.post_processing.atmosphere = ["volumetric fog", "god rays / light shafts"];
   d1.post_processing.color_contrast = ["teal and orange"];
@@ -3958,11 +3952,8 @@ function defaultShots() {
   d2.lighting.light_source = "ánh sáng ban ngày tự nhiên";
   d2.lighting.direction = "sáng bên, khối kiến trúc nổi rõ";
   d2.lighting.color_palette = ["#F8F9FA", "#E9ECEF", "#1F2124", "#3D6B4F", "#A0C4D8"];
-  d2.general.art_movement = "minimalist tropical modernism";
   d2.general.materials_and_textures = ["exposed board-formed concrete", "matte powder-coated steel", "honed stone"];
   d2.lighting.color_grading = "muted earthy tones, high-contrast desaturated";
-  d2.general.reference_style = "nhiếp ảnh kiến trúc biên tập";
-  d2.general.artist_reference = "";
   d2.general.detail_level = "vi bề mặt đá và vữa";
   d2.post_processing.atmosphere = ["atmospheric haze"];
   d2.post_processing.grain = ["clean architectural render", "Octane render"];
@@ -4100,14 +4091,7 @@ function normalizeShot(raw, fallbackName) {
 
   /* older files kept these keys in style / rendering / look blocks */
   /* the old style block now lives in General; older files spread it over style / rendering / look */
-  const STYLE_KEYS = [
-    "art_movement",
-    "reference_style",
-    "artist_reference",
-    "materials_and_textures",
-    "detail_level",
-    "mood"
-  ];
+  const STYLE_KEYS = ["materials_and_textures", "detail_level", "mood"];
   ["style", "rendering", "look"].forEach((blockId) => {
     const block = readSection(blockId, STYLE_KEYS);
     if (!block) return;
