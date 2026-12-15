@@ -280,7 +280,8 @@ const I18N = {
     "tags.noPresets": "No preset tags for this key yet — type a value below.",
     "tags.newPlaceholder": "New value",
     "tags.levelsHint": "Pick a level, then type what it applies to: the tag keeps both.",
-    "tags.levelPlaceholder": "what this level applies to…",
+    "tags.levelNone": "Level: none",
+    "tags.levelTip": "Prefix the tag with an intensity level",
     "tags.colorTip": "Colour temperature (2000-10000K)",
     "tags.wheelTip": "Colour wheel (or type #hex, rgb(...), hsl(...))",
     "tags.temperature": "Colour temperature",
@@ -573,7 +574,8 @@ const I18N = {
     "tags.noPresets": "Chưa có tag sẵn cho khoá này — nhập giá trị ở dưới.",
     "tags.newPlaceholder": "Giá trị mới",
     "tags.levelsHint": "Chọn mức, rồi nhập tính chất: thẻ tạo ra giữ cả hai.",
-    "tags.levelPlaceholder": "mức này áp cho tính chất nào…",
+    "tags.levelNone": "Mức: không",
+    "tags.levelTip": "Gắn mức độ vào trước thẻ",
     "tags.colorTip": "Nhiệt độ màu (2000-10000K)",
     "tags.wheelTip": "Bảng màu (hoặc gõ #hex, rgb(...), hsl(...))",
     "tags.temperature": "Nhiệt độ màu",
@@ -887,10 +889,10 @@ function cacheElements() {
     "addShotBtn", "resetBtn", "importInput", "importBtn", "yamlBtn", "yamlCaret", "yamlMenu",
     "jsonBtn", "jsonCaret", "jsonMenu",
     "langSwitch", "roleBtn", "modeBadge", "roleLabel", "roleGate", "roleForm", "rolePassword", "roleError", "roleCancel",
-    "tagList", "tagTarget", "tagHint", "tagAdd", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagWheelBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempHex", "tagTempAdd",
+    "tagList", "tagTarget", "tagHint", "tagAdd", "tagLevelSelect", "tagNewInput", "tagAddBtn", "tagResetBtn", "tagColorBtn", "tagWheelBtn", "tagColorPicker", "tagTempPick", "tagTempRange", "tagTempLabel", "tagTempDot", "tagTempHex", "tagTempAdd",
     "promptBtn", "promptEditBtn", "promptGate", "promptForm", "promptText", "promptCancel",
     "fieldGate", "fieldForm", "fieldRows", "fieldAddRow", "fieldSave", "fieldCancel", "fieldGateTitle",
-    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn", "weightLevels",
+    "secGate", "secForm", "secKey", "secName", "secError", "secCancel", "docSearch", "collapseAllBtn",
     "previewGate", "previewTitle", "previewBody", "previewCopy", "previewSave", "previewClose", "previewSwitch"
   ].forEach((id) => (el[id] = document.getElementById(id)));
 }
@@ -1292,6 +1294,22 @@ function bindFieldEditor() {
   });
 }
 
+function fillLevelSelect() {
+  if (!el.tagLevelSelect || el.tagLevelSelect.dataset.ready) return;
+  el.tagLevelSelect.dataset.ready = "1";
+  const none = document.createElement("option");
+  none.value = "";
+  none.textContent = t("tags.levelNone");
+  el.tagLevelSelect.appendChild(none);
+  WEIGHT_LEVELS.forEach((level, index) => {
+    const opt = document.createElement("option");
+    opt.value = String(index);
+    opt.textContent = `${level.range} ${level.vi}`;
+    opt.title = level.en;
+    el.tagLevelSelect.appendChild(opt);
+  });
+}
+
 function bindTagPanel() {
   const commit = () => {
     if (!guardEdit()) return;
@@ -1300,7 +1318,10 @@ function bindTagPanel() {
     const target = resolveTarget(shot);
     const typed = el.tagNewInput.value.trim();
     if (!target || !typed || target.locked) return;
-    const value = parseColorValue(typed) || typed;
+    const levelRaw = el.tagLevelSelect ? el.tagLevelSelect.value : "";
+    const level = levelRaw === "" ? null : WEIGHT_LEVELS[Number(levelRaw)];
+    const base = parseColorValue(typed) || typed;
+    const value = level ? `${level.range} ${level.vi} · ${level.en} · ${base}` : base;
 
     /* the typed value becomes a chip on the selected key … */
     if (target.isList) {
@@ -1842,10 +1863,6 @@ function renderTags() {
     el.tagTarget.textContent = "";
     el.tagHint.classList.remove("is-hidden");
     el.tagAdd.classList.add("is-hidden");
-    if (el.weightLevels) {
-      el.weightLevels.innerHTML = "";
-      el.weightLevels.classList.add("is-hidden");
-    }
     return;
   }
 
@@ -1941,80 +1958,9 @@ function renderTags() {
 
   /* colour wheel is the default; the temperature box only opens on demand */
   if (el.tagTempPick) el.tagTempPick.classList.add("is-hidden");
-
-  /* the ladder sits under the shared input of every field */
-  el.weightLevels.innerHTML = "";
-  el.weightLevels.classList.remove("is-hidden");
-  el.weightLevels.appendChild(buildWeightLevels(target));
+  fillLevelSelect();
 }
 
-/* one row per level: the level chip, then its own input; whatever you type becomes
-   a tag made of the level and the text ("0.8–0.9 mạnh · ánh sáng ấm") */
-function buildWeightLevels(target) {
-  const wrap = document.createElement("div");
-  wrap.className = "weight-list";
-
-  const cap = document.createElement("p");
-  cap.className = "weight-cap";
-  cap.textContent = t("tags.levelsHint");
-  wrap.appendChild(cap);
-
-  WEIGHT_LEVELS.forEach((level) => {
-    const row = document.createElement("div");
-    row.className = "weight-row";
-
-    const badge = document.createElement("span");
-    badge.className = "weight-badge";
-    badge.textContent = `${level.range} ${level.vi}`;
-    badge.title = level.en;
-
-    const input = document.createElement("input");
-    input.className = "input weight-input";
-    input.type = "text";
-    input.placeholder = t("tags.levelPlaceholder");
-    input.disabled = target.locked;
-
-    const add = document.createElement("button");
-    add.type = "button";
-    add.className = "btn btn--sm weight-add";
-    add.textContent = t("btn.add");
-    add.disabled = target.locked;
-
-    const commit = () => {
-      if (target.locked || !guardEdit()) return;
-      const text = input.value.trim();
-      const head = `${level.range} ${level.vi} · ${level.en}`;
-      const tag = text ? `${head} · ${text}` : head;
-      const current = target.get();
-      if (target.isList) {
-        const list = Array.isArray(current) ? [...current] : [];
-        if (!list.includes(tag)) list.push(tag);
-        target.set(list);
-      } else {
-        /* a single-text field keeps the notes joined, so several levels can coexist */
-        const existing = String(current ?? "").trim();
-        if (!existing.includes(tag)) target.set(existing ? `${existing}; ${tag}` : tag);
-      }
-      input.value = "";
-      renderDoc();
-      renderTags();
-      renderJson();
-      persistQuiet();
-    };
-
-    input.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter") return;
-      event.preventDefault();
-      commit();
-    });
-    add.addEventListener("click", commit);
-
-    row.append(badge, input, add);
-    wrap.appendChild(row);
-  });
-
-  return wrap;
-}
 
 /* Inline editor: change a tag's text and/or attach an illustration. */
 function openTagEditor(card, target, tags, index) {

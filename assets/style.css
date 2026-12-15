@@ -1178,3 +1178,14 @@ body[data-role="user"] .doc-act--fields { display: none; }
 }
 .temp-actions { display: flex; gap: 6px; margin-top: 8px; }
 .temp-actions .btn { flex: 1 1 auto; }
+
+/* level dropdown sits on its own line above the value input */
+.tag-add { flex-wrap: wrap; align-items: center; }
+.level-select {
+  flex: 1 1 100%;
+  width: 100%;
+  height: 30px;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+#tagNewInput { flex: 1 1 140px; min-width: 0; }
